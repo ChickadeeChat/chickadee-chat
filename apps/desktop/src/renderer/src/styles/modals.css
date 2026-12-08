@@ -281,9 +281,8 @@
   padding-left: var(--s-4);
 }
 
-.settings-row.is-disabled,
-.settings-row--nested.is-disabled {
-  opacity: 0.45;
+.settings-row.is-disabled {
+  opacity: var(--disabled);
   pointer-events: none;
 }
 
@@ -345,6 +344,12 @@
 .switch--mixed .switch__knob {
   transform: translateX(50%);
   background: color-mix(in srgb, var(--orange) 50%, var(--fade));
+}
+
+/* Orange reads as live; a switch that cannot act keeps its position but not its accent. */
+.settings-row.is-disabled .switch__knob,
+.switch:disabled .switch__knob {
+  background: var(--fade);
 }
 
 .switch:disabled {

@@ -4,7 +4,7 @@
  * renderer maps it to and from its own `ChatMessage`.
  */
 import type { DiceRoll } from './dice';
-import type { ChatImageMeta } from './sanitize';
+import type { ChatImageMeta } from './chatSanitize';
 
 /** Prefixes a whisper thread's log key; a room id is a [a-z0-9-] slug, so it cannot collide. */
 export const WHISPER_LOG_PREFIX = '~w:';

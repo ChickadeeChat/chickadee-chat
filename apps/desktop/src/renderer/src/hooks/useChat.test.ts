@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { createElement } from 'react';
+import { act, cleanup, render, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatRoll, rollFromSeed, type ChatImageMeta, type NonMirrorMessage, type ServerMessage } from '@chickadee/shared';
 import { PEER_BOXES, type SeenPeer } from '../lib/peerBoxes';
@@ -8,6 +9,7 @@ import { newIdentity, orderedIdentities } from '../lib/testIdentity';
 import { fromBase64, lineAad, newSpaceKey, openInOrder, openLine, openRollBox, peerAad, publishedWhisperKey, reactionAad, sealBytes, sealLine, spaceLineKey, toBase64, whisperAad } from '../lib/chatCrypto';
 import { resetToasts, readToasts } from '../lib/toasts';
 import { whisperLogKey } from '../lib/whisper';
+import { chatToastId } from '../lib/chatArrival';
 import type { ChatImagesArgs } from './useChatImages';
 
 const spawnFloat = vi.hoisted(() => vi.fn());
@@ -54,10 +56,16 @@ const IMAGE: ChatImageMeta = { hash: 'a'.repeat(64), mime: 'image/webp', width: 
 const history = { load: vi.fn(), loadWhispers: vi.fn(), save: vi.fn(), clear: vi.fn() };
 const setBadge = vi.fn();
 const closeToast = vi.fn();
+type ToastAction = number | 'click' | { reply: string };
+const toastListeners = new Set<(id: string, action: ToastAction) => void>();
+/** A use of the OS toast shown under `id`, as main reports it. */
+const pressToast = (id: string, action: ToastAction): void => act(() => toastListeners.forEach((fn) => fn(id, action)));
 
 // The settings store reads window.chickadee at module load, so the bridge is
 // stubbed before the dynamic imports.
 let useChat: typeof import('./useChat').useChat;
+let ChatEngine: typeof import('./useChat').ChatEngine;
+let liveChat: typeof import('../lib/liveChat');
 let readSetting: typeof import('../lib/settings').readSetting;
 let writeSetting: typeof import('../lib/settings').writeSetting;
 let writeSettings: typeof import('../lib/settings').writeSettings;
@@ -73,9 +81,18 @@ beforeAll(async () => {
     saveSettings: vi.fn(),
     chatHistory: history,
     setBadge,
-    notifications: { close: closeToast },
+    notifications: {
+      close: closeToast,
+      onAction: (fn: (id: string, action: ToastAction) => void) => {
+        toastListeners.add(fn);
+        return () => {
+          toastListeners.delete(fn);
+        };
+      },
+    },
   } as unknown as typeof window.chickadee;
-  ({ useChat } = await import('./useChat'));
+  ({ useChat, ChatEngine } = await import('./useChat'));
+  liveChat = await import('../lib/liveChat');
   ({ readSetting, writeSetting, writeSettings } = await import('../lib/settings'));
   presence = await import('../lib/presence');
   room = await import('../lib/currentRoom');
@@ -113,7 +130,6 @@ function mount(props: Partial<Args> = {}) {
         roomId: 'room-1',
         enabled: true,
         spaceChatOff: false,
-        roomChatOff: false,
         windowFocused: true,
         ...p,
       }),
@@ -382,7 +398,22 @@ describe('chat: badges and the mention toast', () => {
 
     setFocused(false);
     await arrive({ mid: 'm2', text: 'again @Me' });
-    expect(notify).toHaveBeenCalledWith('mention', 'Ada mentioned you', 'again @Me', undefined);
+    expect(notify).toHaveBeenCalledWith('mention', 'Ada mentioned you', 'again @Me', { id: chatToastId(SPACE, 'room-1', 'm2') });
+  });
+
+  it("opens a mention toast's channel at its line, only while its Space and room are open", () => {
+    const { result } = mount();
+    act(() => result.current.setChannel('whispers'));
+    pressToast(chatToastId('space-2', SPACE_CHAT_KEY, 'm1'), 'click');
+    pressToast(chatToastId(SPACE, 'room-2', 'm1'), 'click');
+    expect(result.current.channel).toBe('whispers');
+    expect(readSetting('chatVisible')).toBe(false);
+
+    pressToast(chatToastId(SPACE, SPACE_CHAT_KEY, 'm1'), 'click');
+    expect(readSetting('chatVisible')).toBe(true);
+    expect(result.current).toMatchObject({ channel: 'space', revealId: 'm1' });
+    pressToast(chatToastId(SPACE, 'room-1', 'm2'), 'click');
+    expect(result.current).toMatchObject({ channel: 'room', revealId: 'm2' });
   });
 
   it('resets the title-bar badge on a room change, with chat off, and on clearing the view', async () => {
@@ -831,11 +862,11 @@ describe('chat: whispers', () => {
     writeSetting('whisperThreadPrefs', {});
   });
 
-  it("toasts a whisper only while unfocused, from the opened text, named by its thread's log", async () => {
+  it('toasts a whisper only while unfocused, from the opened text, named by its Space and thread, with a reply box', async () => {
     setFocused(false);
     mount();
     await whisper();
-    expect(notify).toHaveBeenCalledWith('whisper', 'Ada whispered you', 'psst', { id: whisperLogKey(ADA_KEY) });
+    expect(notify).toHaveBeenCalledWith('whisper', 'Ada whispered you', 'psst', { id: chatToastId(SPACE, whisperLogKey(ADA_KEY)), reply: 'Reply' });
   });
 
   it("withdraws a thread's toast once the thread is on screen in a focused window", async () => {
@@ -846,7 +877,7 @@ describe('chat: whispers', () => {
     act(() => result.current.openThread(ADA_KEY));
     expect(closeToast).not.toHaveBeenCalled();
     rerender({ windowFocused: true });
-    expect(closeToast.mock.calls).toEqual([[whisperLogKey(ADA_KEY)]]);
+    expect(closeToast.mock.calls).toEqual([[chatToastId(SPACE, whisperLogKey(ADA_KEY))]]);
   });
 
   it('drops whispers while chat is off, and tells peers it cannot be whispered while still proving its key', async () => {
@@ -1028,18 +1059,52 @@ describe('chat: whispers', () => {
     act(() => result.current.openThread(ADA_KEY, 'w1'));
     expect(result.current.channel).toBe('whispers');
     expect(result.current.whispers.openThread).toBe(ADA_KEY);
-    expect(result.current.whispers.reveal).toEqual({ thread: ADA_KEY, id: 'w1' });
+    expect(result.current.revealId).toBe('w1');
 
     const bob = JSON.stringify([BOB_U]);
     act(() => result.current.openThread(bob));
-    expect(result.current.whispers).toMatchObject({ openThread: bob, reveal: null });
+    expect(result.current.whispers.openThread).toBe(bob);
+    expect(result.current.revealId).toBeNull();
   });
 
-  it('forgets a reveal once the Whispers tab is left', () => {
+  it('forgets a reveal once its log is left, so a return does not replay it', () => {
     const { result } = mount();
     act(() => result.current.openThread(ADA_KEY, 'w1'));
     act(() => result.current.setChannel('room'));
-    expect(result.current.whispers.reveal).toBeNull();
+    expect(result.current.revealId).toBeNull();
+    act(() => result.current.setChannel('whispers'));
+    expect(result.current.revealId).toBeNull();
+  });
+
+  it("opens a whisper toast's thread on a click", async () => {
+    const { result } = mount();
+    await whisper();
+    pressToast(chatToastId(SPACE, whisperLogKey(ADA_KEY)), 'click');
+    expect(readSetting('chatVisible')).toBe(true);
+    expect(result.current.channel).toBe('whispers');
+    expect(result.current.whispers.openThread).toBe(ADA_KEY);
+  });
+
+  it("sends a whisper toast's reply to its thread and marks the thread read, leaving chat as it was", async () => {
+    const { result } = mount();
+    await whisper();
+    pressToast(chatToastId(SPACE, whisperLogKey(ADA_KEY)), { reply: 'on my way' });
+    await flush();
+    expect(result.current.whispers.threads[0]!.messages.map((m) => m.text)).toEqual(['psst', 'on my way']);
+    expect(signaling.send.mock.calls.filter(([m]) => m.type === 'whisper').map(([m]) => (m as { to: string[] }).to)).toEqual([[ADA_U]]);
+    expect(result.current.whispers.unread).toBe(0);
+    expect(readSetting('chatVisible')).toBe(false);
+    expect(result.current.channel).not.toBe('whispers');
+  });
+
+  it("sends no reply from a toast of a Space that is no longer open, and says so", async () => {
+    const { result } = mount();
+    pressToast(chatToastId('space-2', whisperLogKey(ADA_KEY)), { reply: 'on my way' });
+    pressToast(chatToastId('space-2', whisperLogKey(ADA_KEY)), 'click');
+    await flush();
+    expect(signaling.send.mock.calls.some(([m]) => m.type === 'whisper')).toBe(false);
+    expect(result.current.channel).not.toBe('whispers');
+    expect(readToasts().map((t) => t.text)).toEqual(["Reply not sent: that Space isn't open."]);
   });
 
   it('sends on the channel it is given, whatever tab is shown', async () => {
@@ -1055,7 +1120,8 @@ describe('chat: whispers', () => {
   });
 
   it('shows no preview where the room has chat off', async () => {
-    const { result } = mount({ roomChatOff: true });
+    writeSetting('spaces', [{ id: SPACE, name: 'Space', rooms: ROOMS.map((r) => ({ ...r, featuresOff: ['chat' as const] })), spaceKey: KEY }]);
+    const { result } = mount();
     await whisper();
     expect(result.current.room.messages).toEqual([]);
     expect(result.current.whispers.threads[0]!.messages[0]!.shownIn).toBeUndefined();
@@ -1281,5 +1347,21 @@ describe('chat: dice rolls', () => {
     expect(await openRollBox(key, lineAad(SPACE, 'room-1', sent[0]!.mid, ME, 'roll'), sent[0]!.box)).toMatchObject({ spec });
     expect(await openRollBox(key, lineAad(SPACE, SPACE_CHAT_KEY, sent[1]!.mid, ME, 'roll'), sent[1]!.box)).toMatchObject({ spec, replyTo: 'm0' });
     expect(result.current.room.messages).toEqual([]);
+  });
+});
+
+describe('chat: live chat', () => {
+  afterEach(() => liveChat.publishLiveChat(null));
+
+  it('publishes the engine chat, and a reader of the slice sees a new message', async () => {
+    room.resetCurrentRoom();
+    room.joinRoom('room-1');
+    const Reader = (): React.JSX.Element => createElement('span', { 'data-testid': 'count' }, liveChat.useLiveChat((c) => c?.room.messages.length ?? 0));
+    const args = { signaling, iceServers: [], displayName: 'Me', userId: ME, spaceId: SPACE, roomId: 'room-1', enabled: true, spaceChatOff: false, windowFocused: true };
+    const { getByTestId } = render(createElement('div', null, createElement(ChatEngine, args), createElement(Reader)));
+    expect(liveChat.readLiveChat()).not.toBeNull();
+    expect(getByTestId('count').textContent).toBe('0');
+    await arrive();
+    expect(getByTestId('count').textContent).toBe('1');
   });
 });

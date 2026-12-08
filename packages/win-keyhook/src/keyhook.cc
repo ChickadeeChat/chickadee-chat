@@ -16,7 +16,12 @@ bool Down(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
 LRESULT CALLBACK KeyboardProc(int nCode, WPARAM wParam, LPARAM lParam) {
   if (nCode == HC_ACTION) {
     const auto* k = reinterpret_cast<const KBDLLHOOKSTRUCT*>(lParam);
-    uint32_t code = k->scanCode ? k->scanCode : (MapVirtualKeyW(k->vkCode, MAPVK_VK_TO_VSC_EX) & 0xFF);
+    uint32_t code = k->scanCode;
+    if (!code) {
+      // An injected key with no scan code: keep the E0 the mapping returns, or an arrow sent without KEYEVENTF_EXTENDEDKEY reads as its numpad twin.
+      const UINT ex = MapVirtualKeyW(k->vkCode, MAPVK_VK_TO_VSC_EX);
+      code = (ex & 0xFF) | ((ex & 0xFF00) == 0xE000 ? 0xE000 : 0);
+    }
     if (k->flags & LLKHF_EXTENDED) code |= 0xE000;
     const bool down = wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN;
     // Live state, not a tracked mask: a release missed while another window had focus cannot stick.

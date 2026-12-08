@@ -27,16 +27,7 @@ interface SidebarProps {
   onSendFile?: (userId: string) => void;
   /** OS files dropped onto a USERS row (multiple files = one batch). */
   onDropFiles?: (userId: string, files: File[]) => void;
-  /** Stable userIds whose shared folder this client may browse. */
-  browsableUserIds?: ReadonlySet<string>;
-  /** Stable userIds a direct link may open to; the file buttons and drops are offered to these alone. */
-  linkableUserIds?: ReadonlySet<string>;
-  /** Stable userIds this client can whisper; clicking their USERS row opens the thread. */
-  whisperableUserIds?: ReadonlySet<string>;
   onWhisper?: (userId: string) => void;
-
-  /** Open the moderation context menu for a USERS-list entry (right-click). */
-  onUserContextMenu?: (userId: string, name: string, x: number, y: number) => void;
   onToggleSelfMute?: () => void;
   /** Compact-dock slot at the foot of the card: toasts, the transfer tray and the live
    *  strip. A slot rather than threaded props, so the Sidebar stays free of any
@@ -50,11 +41,7 @@ export function Sidebar({
   arrivedUserIds,
   onSendFile,
   onDropFiles,
-  browsableUserIds,
-  linkableUserIds,
-  whisperableUserIds,
   onWhisper,
-  onUserContextMenu,
   onToggleSelfMute,
   footer,
 }: SidebarProps): React.JSX.Element {
@@ -84,7 +71,6 @@ export function Sidebar({
       room={r}
       users={users}
       self={self}
-      onUserContextMenu={onUserContextMenu}
       onToggleSelfMute={onToggleSelfMute}
       // Always opens: SpaceRoom Settings is there for everyone.
       onContextMenu={(room, x, y) => setMenu({ room, x, y })}
@@ -155,11 +141,9 @@ export function Sidebar({
                   key={u.id}
                   user={u}
                   arrived={arrivedUserIds.has(u.id)}
-                  onSendFile={linkableUserIds?.has(u.id) ? onSendFile : undefined}
-                  onDropFiles={linkableUserIds?.has(u.id) ? onDropFiles : undefined}
-                  canBrowse={browsableUserIds?.has(u.id) ?? false}
-                  onWhisper={whisperableUserIds?.has(u.id) ? onWhisper : undefined}
-                  onContextMenu={onUserContextMenu}
+                  onSendFile={onSendFile}
+                  onDropFiles={onDropFiles}
+                  onWhisper={onWhisper}
                 />
               ))}
           </div>

@@ -1,4 +1,5 @@
-import { MAX_DISPLAY_NAME_LEN, clampName, sanitizeSignalingEndpoints } from './sanitize';
+import { MAX_DISPLAY_NAME_LEN, clampName } from './sanitize';
+import { sanitizeSignalingEndpoints } from './spaceSanitize';
 import { MAX_SIGNALING_URL_LEN, isLoopbackEndpoint, isPrivateNetworkEndpoint, normalizeEndpoint } from './signalingEndpoints';
 
 /** A public server a new Space can be pinned to, with the backups that become that Space's own list. */

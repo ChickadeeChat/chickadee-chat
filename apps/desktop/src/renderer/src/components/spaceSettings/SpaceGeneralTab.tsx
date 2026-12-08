@@ -11,6 +11,7 @@ import { ColorPicker } from '../ColorPicker';
 import { useDraft } from '../../hooks/useDraft';
 import { SettingsRow } from '../settings/SettingsRow';
 import { SettingsCard } from '../settings/SettingsCard';
+import { SpaceNoteEditor } from '../chat/SpaceNote';
 import { DEFAULT_UI_ACCENT, UI_ACCENT_COLORS } from '../../lib/userColors';
 import type { SpaceEdit } from '../../lib/spaceSync';
 import { BANNER_OUTPUT_HEIGHT, BANNER_OUTPUT_WIDTH } from '../../lib/spaceHeader';
@@ -46,7 +47,7 @@ export function SpaceGeneralTab({
         {isOwner && (
           <SettingsRow
             label="You own this Space"
-            hint="Ownership lives on this PC. Before you reinstall or switch PCs, use Move to another PC in Settings → App."
+            hint="Ownership lives on this PC. Before you reinstall or switch PCs, use Move to another PC in Settings → System."
           />
         )}
         {!isOwner && (
@@ -54,7 +55,7 @@ export function SpaceGeneralTab({
             label="Managed by the Space Owner"
             hint={
               hasOwner
-                ? 'Only the Space Owner can change the name, banner and accent color.'
+                ? 'Only the Space Owner can change the name, banner, accent color and pinned note.'
                 : isLive
                   ? 'This Space has no owner yet. Claiming it lets you rename it, set its banner and moderate it.'
                   : 'This Space has no owner yet. Connect to it to claim ownership.'
@@ -151,6 +152,16 @@ export function SpaceGeneralTab({
               label="Space UI accent color"
             />
           </div>
+        </SettingsCard>
+      )}
+
+      {isOwner && (
+        <SettingsCard title="Pinned note" wide>
+          <span className="settings-row__label">
+            <span className="hint">Shown above Space chat for everyone in this Space. Links open in your browser.</span>
+          </span>
+          {/* Keyed on the note, so one arriving from the server replaces the draft. */}
+          <SpaceNoteEditor key={space.note ?? ''} note={space.note ?? ''} onSave={(note) => onEdit({ note })} />
         </SettingsCard>
       )}
     </>

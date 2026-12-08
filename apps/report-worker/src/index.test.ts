@@ -184,6 +184,11 @@ describe('helpers', () => {
     expect(issueTitle({ ...manifest, description: 'x'.repeat(70) }, 'ID')).toBe(`[ID] ${'x'.repeat(60)}…`);
   });
 
+  it('issueTitle keeps a mention, a reference or a code span from rendering', () => {
+    expect(issueTitle({ ...manifest, description: 'ask @bob about #12 and `x`' }, 'ID')).toBe("[ID] ask @\u200bbob about #\u200b12 and 'x'");
+    expect(issueTitle({ ...manifest, description: '@'.repeat(70) }, 'ID')).toBe(`[ID] ${'@\u200b'.repeat(60)}…`);
+  });
+
   it('issueBody fences user text past any backtick run', () => {
     const body = issueBody({ ...manifest, description: 'a ```` b', contact: 'me' }, 'ID');
     expect(body).toContain('`````\na ```` b\n`````');

@@ -6,8 +6,10 @@ import { resetMicLevel, setMicAnalyser } from '../lib/micLevel';
 import { localCaptureFake as capture } from '../lib/localCaptureFake';
 import { readTransmitting, resetTransmitting, writeTransmitting } from '../lib/transmit';
 import { readDeafened, resetDeafened } from '../lib/deafen';
-import { resetMuted } from '../lib/mute';
-import { useVoiceGate } from './useVoiceGate';
+import { readMicOff, resetMuted } from '../lib/mute';
+import { joinRoom, leaveRoom, resetCurrentRoom } from '../lib/currentRoom';
+import { readToasts, resetToasts } from '../lib/toasts';
+import { MUTED_TALK_MS, useVoiceGate } from './useVoiceGate';
 
 /**
  * The invariants that used to exist only as comments spread across App: mute is
@@ -20,12 +22,14 @@ import { useVoiceGate } from './useVoiceGate';
  * edges would show gate churn the app never has.
  */
 
-const env = vi.hoisted(() => ({
-  settings: { startMuted: false, startDeafened: false } as Record<string, unknown>,
-  cues: [] as string[],
-}));
+const env = vi.hoisted(() => {
+  /** joinRoom refuses a room the active Space lacks. */
+  const space = { spaces: [{ id: 's', name: 'S', rooms: ['a', 'b'].map((id) => ({ id, label: id, icon: 'i' })) }], activeSpaceId: 's' };
+  return { space, settings: { startMuted: false, startDeafened: false, mutedTalkWarning: true, ...space } as Record<string, unknown>, cues: [] as string[] };
+});
 
-vi.mock('../lib/settings', () => ({
+vi.mock('../lib/settings', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/settings')>()),
   readSetting: (key: string) => env.settings[key],
   writeSetting: (key: string, value: unknown) => {
     env.settings[key] = value;
@@ -49,7 +53,6 @@ const PTT_RELEASE_MS = 100;
 /** inputMode and pttReleaseMs are settings the gate reads; the harness stores them before each render. */
 interface Props {
   inputMode: 'voice' | 'ptt';
-  inRoom: boolean;
   hasStream: boolean;
   pttReleaseMs: number;
 }
@@ -58,7 +61,7 @@ const store = (p: Props): void => {
   Object.assign(env.settings, { inputMode: p.inputMode, pttReleaseMs: p.pttReleaseMs, vadThreshold: 0.25, vadReleaseMs: VAD_RELEASE_MS });
 };
 
-function setup(initial: Partial<Props> = {}) {
+function setup(initial: Partial<Props> & { inRoom?: boolean } = {}) {
   /** Every change the gate asked of the mic, in order. */
   const micCalls: boolean[] = [];
   /** Every mirror it set, as `type:value`. */
@@ -73,7 +76,6 @@ function setup(initial: Partial<Props> = {}) {
 
   const props: Props = {
     inputMode: 'voice',
-    inRoom: true,
     hasStream: true,
     pttReleaseMs: PTT_RELEASE_MS,
     ...initial,
@@ -94,23 +96,25 @@ function setup(initial: Partial<Props> = {}) {
   // A mic acquired before mount is handed over as lib/localCapture.ts hands it over.
   if (props.hasStream) writeTransmitting(mic.enabled);
   store(props);
+  if (initial.inRoom !== false) joinRoom('a');
 
   const view = renderHook(
-    (p: Props) => {
+    () => {
       renders += 1;
       const setMirror = useCallback((type: string, payload: { muted?: boolean; speaking?: boolean; deafened?: boolean }) => {
         sent.push(`${type}:${payload.muted ?? payload.speaking ?? payload.deafened}`);
       }, []);
 
       return useVoiceGate({
-        inRoom: p.inRoom,
         setMirror: setMirror as never,
       });
     },
     { initialProps: props },
   );
 
-  const rerender = (next: Partial<Props>): void => {
+  const rerender = (next: Partial<Props> & { inRoom?: boolean }): void => {
+    if (next.inRoom !== undefined) act(() => (next.inRoom ? void joinRoom('a') : leaveRoom()));
+    delete next.inRoom;
     const acquired = next.hasStream === true && !props.hasStream;
     const released = next.hasStream === false && props.hasStream;
     Object.assign(props, next);
@@ -152,11 +156,12 @@ function setup(initial: Partial<Props> = {}) {
 
 beforeEach(() => {
   capture.reset();
-  env.settings = { startMuted: false, startDeafened: false };
+  env.settings = { startMuted: false, startDeafened: false, mutedTalkWarning: true, ...env.space };
   env.cues.length = 0;
   resetTransmitting();
   resetDeafened();
   resetMuted();
+  resetCurrentRoom();
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'performance'] });
 });
 
@@ -223,6 +228,274 @@ describe('mute as the master switch', () => {
     expect(taken()).toEqual([false]);
     act(() => gate().toggleMute());
     expect(taken()).toEqual([]);
+  });
+});
+
+describe('deafen mutes too', () => {
+  it('cuts transmission and drops a latched push-to-talk', () => {
+    const { gate, taken, settle } = setup({ inputMode: 'ptt' });
+    settle();
+    act(() => gate().actions.pushToTalkKey.toggle());
+    expect(taken()).toEqual([true]);
+
+    act(() => gate().toggleDeafen());
+    expect(taken()).toEqual([false]);
+    act(() => gate().toggleDeafen());
+    expect(taken()).toEqual([]);
+  });
+
+  it('reopens nothing on undeafen until something asks again', () => {
+    const { gate, taken, speak, hush, settle } = setup();
+    settle();
+    speak();
+    expect(taken()).toEqual([true]);
+    act(() => gate().toggleDeafen());
+    expect(taken()).toEqual([false]);
+
+    act(() => gate().toggleDeafen());
+    expect(taken()).toEqual([]);
+    speak();
+    expect(taken()).toEqual([true]);
+    hush();
+    expect(taken()).toEqual([false]);
+  });
+
+  it('opens nothing on a push-to-talk press while deafened, and says so', () => {
+    const { gate, taken, settle } = setup({ inputMode: 'ptt' });
+    settle();
+    act(() => gate().toggleDeafen());
+    taken();
+    env.cues.length = 0;
+
+    act(() => gate().actions.pushToTalkKey.start?.());
+    expect(taken()).toEqual([]);
+    expect(env.cues).toEqual(['ptt-blocked']);
+  });
+
+  it('leaves a muted mic muted after deafen and undeafen', () => {
+    const { gate, settle } = setup();
+    settle();
+    act(() => gate().toggleMute());
+    act(() => gate().toggleDeafen());
+    act(() => gate().toggleDeafen());
+    expect(readDeafened()).toBe(false);
+    expect(readMicOff()).toBe(true);
+  });
+
+  it('undeafens on a mute press while deafened and unmuted, under the undeafen cue alone', () => {
+    const { gate, settle } = setup();
+    settle();
+    act(() => gate().toggleDeafen());
+    env.cues.length = 0;
+
+    act(() => gate().toggleMute());
+    expect(readDeafened()).toBe(false);
+    expect(readMicOff()).toBe(false);
+    expect(env.cues).toEqual(['undeafen']);
+  });
+
+  it('undeafens and unmutes on a mute press while deafened and muted', () => {
+    const { gate, settle } = setup();
+    settle();
+    act(() => gate().toggleMute());
+    act(() => gate().toggleDeafen());
+
+    act(() => gate().toggleMute());
+    expect(readDeafened()).toBe(false);
+    expect(readMicOff()).toBe(false);
+  });
+
+  it('carries muted-or-deafened on the mic-state mirror', () => {
+    const { gate, takenSent, settle } = setup();
+    settle();
+    act(() => gate().toggleDeafen());
+    expect(takenSent()).toContain('mic-state:true');
+    act(() => gate().toggleDeafen());
+    expect(takenSent()).toContain('mic-state:false');
+  });
+});
+
+describe('talking into a muted mic', () => {
+  beforeEach(() => resetToasts());
+  const muted = () => {
+    const made = setup();
+    made.settle();
+    act(() => made.gate().toggleMute());
+    made.taken();
+    env.cues.length = 0;
+    return made;
+  };
+  const toasts = (): string[] => readToasts().map((t) => t.text);
+
+  it('says so once per mute, and opens nothing', () => {
+    const { gate, speak, hush, run, taken } = muted();
+    speak();
+    run(MUTED_TALK_MS);
+    expect(env.cues).toEqual(['ptt-blocked']);
+    expect(toasts()).toEqual(["You're muted"]);
+    expect(taken()).toEqual([]);
+
+    hush();
+    speak();
+    run(MUTED_TALK_MS);
+    expect(env.cues).toEqual(['ptt-blocked']);
+
+    hush();
+    act(() => gate().toggleMute());
+    act(() => gate().toggleMute());
+    speak();
+    run(MUTED_TALK_MS);
+    expect(env.cues).toEqual(['ptt-blocked', 'ptt-blocked']);
+  });
+
+  it('says so again in the next room while still muted', () => {
+    const { speak, hush, run, rerender } = muted();
+    speak();
+    run(MUTED_TALK_MS);
+    hush();
+    rerender({ inRoom: false, hasStream: false });
+    rerender({ inRoom: true, hasStream: true });
+    speak();
+    run(MUTED_TALK_MS);
+    expect(env.cues).toEqual(['ptt-blocked', 'ptt-blocked']);
+  });
+
+  it('says so again after a switch straight to another room while still muted', () => {
+    const { speak, hush, run } = muted();
+    speak();
+    run(MUTED_TALK_MS);
+    hush();
+    act(() => void joinRoom('b'));
+    speak();
+    run(MUTED_TALK_MS);
+    expect(env.cues).toEqual(['ptt-blocked', 'ptt-blocked']);
+  });
+
+  it('stays quiet with the warning turned off', () => {
+    env.settings.mutedTalkWarning = false;
+    const { speak, run } = muted();
+    speak();
+    run(MUTED_TALK_MS);
+    expect(env.cues).toEqual([]);
+    expect(toasts()).toEqual([]);
+  });
+
+  it('lets a short sound pass', () => {
+    const { speak, hush, run } = muted();
+    speak();
+    hush();
+    run(MUTED_TALK_MS);
+    expect(env.cues).toEqual([]);
+  });
+
+  it('says nothing once unmuted or deafened mid-sentence', () => {
+    for (const end of ['toggleMute', 'toggleDeafen'] as const) {
+      const { gate, speak, run } = muted();
+      speak();
+      run(MUTED_TALK_MS / 2);
+      act(() => gate()[end]());
+      env.cues.length = 0;
+      run(MUTED_TALK_MS);
+      expect(env.cues, end).toEqual([]);
+      cleanup();
+      resetDeafened();
+      resetMuted();
+    }
+  });
+
+  describe('as an OS toast', () => {
+    const show = vi.fn();
+    const close = vi.fn();
+    let press: ((id: string, action: unknown) => void) | null = null;
+    let focus: { mockRestore: () => void; mockReturnValue: (v: boolean) => void };
+    beforeEach(() => {
+      show.mockClear();
+      close.mockClear();
+      press = null;
+      window.chickadee = {
+        notifications: { show, close, onAction: (fn: typeof press) => { press = fn; return () => { press = null; }; } },
+      } as unknown as typeof window.chickadee;
+      env.settings.notifyMutedTalk = true;
+      focus = vi.spyOn(document, 'hasFocus');
+      focus.mockReturnValue(false);
+    });
+    afterEach(() => {
+      focus.mockRestore();
+      delete (window as { chickadee?: unknown }).chickadee;
+    });
+
+    it('raises one, silent beside the cue, with Unmute, while unfocused', () => {
+      const { speak, run } = muted();
+      speak();
+      run(MUTED_TALK_MS);
+      expect(env.cues).toEqual(['ptt-blocked']);
+      expect(show.mock.calls).toEqual([[{ title: "You're muted", body: 'Nobody heard that.', id: 'muted-talk', actions: ['Unmute'], silent: true }]]);
+    });
+
+    it('raises none while the window is focused', () => {
+      focus.mockReturnValue(true);
+      const { speak, run } = muted();
+      speak();
+      run(MUTED_TALK_MS);
+      expect(env.cues).toEqual(['ptt-blocked']);
+      expect(show).not.toHaveBeenCalled();
+    });
+
+    it('raises none unless opted in', () => {
+      env.settings.notifyMutedTalk = false;
+      const { speak, run } = muted();
+      speak();
+      run(MUTED_TALK_MS);
+      expect(show).not.toHaveBeenCalled();
+    });
+
+    it('runs alone with the warning off, keeping Windows\' sound', () => {
+      env.settings.mutedTalkWarning = false;
+      const { speak, run } = muted();
+      speak();
+      run(MUTED_TALK_MS);
+      expect(env.cues).toEqual([]);
+      expect(toasts()).toEqual([]);
+      expect(show.mock.calls).toEqual([[expect.objectContaining({ id: 'muted-talk', silent: false })]]);
+    });
+
+    it('unmutes from its button only, and is withdrawn once unmuted', () => {
+      const { speak, run } = muted();
+      speak();
+      run(MUTED_TALK_MS);
+      act(() => press!('muted-talk', 'click'));
+      act(() => press!('other', 0));
+      expect(readMicOff()).toBe(true);
+      expect(close).not.toHaveBeenCalled();
+
+      act(() => press!('muted-talk', 0));
+      expect(readMicOff()).toBe(false);
+      expect(close).toHaveBeenCalledWith('muted-talk');
+    });
+  });
+});
+
+describe('the tray clicks', () => {
+  afterEach(() => {
+    delete (window as { chickadee?: unknown }).chickadee;
+  });
+
+  it('toggle the mute and the deafen', () => {
+    let tray: { mute?: () => void; deafen?: () => void } = {};
+    window.chickadee = {
+      notifications: { onAction: () => () => {} },
+      onTrayMute: (fn: () => void) => ((tray.mute = fn), () => (tray.mute = undefined)),
+      onTrayDeafen: (fn: () => void) => ((tray.deafen = fn), () => (tray.deafen = undefined)),
+    } as unknown as typeof window.chickadee;
+    setup();
+    act(() => tray.deafen!());
+    expect(readDeafened()).toBe(true);
+    act(() => tray.deafen!());
+    expect(readDeafened()).toBe(false);
+    act(() => tray.mute!());
+    expect(readMicOff()).toBe(true);
+    act(() => tray.mute!());
+    expect(readMicOff()).toBe(false);
   });
 });
 
@@ -313,10 +586,10 @@ describe('the stream arriving', () => {
   // The gate decides before any mic exists, and the mic acquired at join starts
   // in that decision: nothing goes out before the gate would let it.
   it('hands a started-muted client its mic closed', () => {
-    env.settings = { startMuted: true, startDeafened: false };
+    env.settings = { startMuted: true, startDeafened: false, mutedTalkWarning: true, ...env.space };
     resetMuted();
-    const { gate, rerender, taken } = setup({ hasStream: false, inRoom: false });
-    expect(gate().muted).toBe(true);
+    const { rerender, taken } = setup({ hasStream: false, inRoom: false });
+    expect(readMicOff()).toBe(true);
 
     rerender({ hasStream: true, inRoom: true });
     expect(taken()).toEqual([]);
@@ -347,7 +620,7 @@ describe('the stream arriving', () => {
 });
 
 describe('the mirrors', () => {
-  it('sends the mute INTENT, and never on a voice-gate edge', () => {
+  it('sends muted-or-deafened, and never on a voice-gate edge', () => {
     const { takenSent, speak, hush, gate } = setup();
     expect(takenSent()).toEqual(['mic-state:false', 'speaking-state:false', 'deafen-state:false']);
 
@@ -371,13 +644,13 @@ describe('the mirrors', () => {
     settle();
 
     act(() => gate().toggleDeafen());
-    expect(gate().deafened).toBe(true);
     expect(readDeafened()).toBe(true);
-    expect(takenSent()).toEqual(['deafen-state:true']);
+    expect(readDeafened()).toBe(true);
+    expect(takenSent()).toEqual(['mic-state:true', 'deafen-state:true']);
     expect(env.cues.at(-1)).toBe('deafen');
 
     act(() => gate().toggleDeafen());
-    expect(takenSent()).toEqual(['deafen-state:false']);
+    expect(takenSent()).toEqual(['mic-state:false', 'deafen-state:false']);
     expect(env.cues.at(-1)).toBe('undeafen');
   });
 
@@ -387,13 +660,13 @@ describe('the mirrors', () => {
 
     act(() => gate().actions.deafenKey.start?.());
     act(() => gate().actions.deafenKey.start?.());
-    expect(gate().deafened).toBe(true);
-    expect(takenSent()).toEqual(['deafen-state:true']);
+    expect(readDeafened()).toBe(true);
+    expect(takenSent()).toEqual(['mic-state:true', 'deafen-state:true']);
 
     act(() => gate().actions.deafenKey.stop?.());
     act(() => gate().actions.deafenKey.stop?.());
-    expect(gate().deafened).toBe(false);
-    expect(takenSent()).toEqual(['deafen-state:false']);
+    expect(readDeafened()).toBe(false);
+    expect(takenSent()).toEqual(['mic-state:false', 'deafen-state:false']);
   });
 
   it('restores the mute and deafen from before a hold-mode press when it is released', () => {
@@ -406,8 +679,8 @@ describe('the mirrors', () => {
     act(() => gate().actions.muteKey.stop?.());
     act(() => gate().actions.deafenKey.start?.());
     act(() => gate().actions.deafenKey.stop?.());
-    expect(gate().muted).toBe(true);
-    expect(gate().deafened).toBe(true);
+    expect(readMicOff()).toBe(true);
+    expect(readDeafened()).toBe(true);
   });
 });
 

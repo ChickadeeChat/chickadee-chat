@@ -1,44 +1,37 @@
-import { AudioLines, AudioLinesOff, Ban, DoorOpen, Eye, EyeOff, FileCheck, FileUp, FolderKey, FolderOpen, MessageCircle, UserX, Volume2, VolumeX } from 'lucide-react';
+import { AudioLines, AudioLinesOff, Ban, DoorOpen, Eye, EyeOff, FileCheck, FileUp, FolderKey, FolderOpen, Gamepad2, MessageCircle, SquareArrowOutUpRight, UserX, Volume2, VolumeX } from 'lucide-react';
 import { ConfirmButton } from './ConfirmButton';
 import { usePersonActions } from '../hooks/usePersonActions';
 import { usePresence } from '../hooks/usePresence';
 import { useSetting } from '../hooks/useSetting';
 import { useWatching } from '../hooks/useVideoSubscriptions';
+import { useCurrentRoom } from '../hooks/useCurrentRoom';
 import { openFolderBrowser } from '../lib/folderBrowser';
+import { emit } from '../lib/outbox';
 import { setVolume, toggleMute, usePeerVolume } from '../lib/peerVolumes';
-import type { PersonReach } from '../lib/personActions';
 import { toggleMutedUser, trustedSenders, trustedViewers } from '../lib/personLists';
+import { playCue } from '../lib/sfx';
+import { writeBan } from '../lib/spaceLedger';
 import { readsChatAloud } from '../lib/ttsTriggers';
-import { isWatchable, toggleWatch } from '../lib/videoSubscriptions';
+import { closeUserMenu, useUserMenu, type UserMenuTarget } from '../lib/userMenu';
+import { popOutStage, useStageWindow } from '../lib/stageWindow';
+import { isWatchable, joinVideo, toggleWatch } from '../lib/videoSubscriptions';
+import { formatStatusLine } from '../lib/customStatus';
+import { useLinkQuality } from '../lib/linkQuality';
+import { useRemoteMedia } from '../lib/remoteMedia';
+import { formatLinkQuality } from '../webrtc/linkQualityPolicy';
 import { ContextMenu, MenuSubmenu, MenuSwitchItem } from './ContextMenu';
 import { TileVolumeControl } from './TileVolumeControl';
-import { BeamedNote, BeamedNoteOff } from './featureIcons';
-
-export interface UserMenuTarget {
-  userId: string;
-  name: string;
-  x: number;
-  y: number;
-  flipY?: number;
-}
+import { BeamedNote, BeamedNoteOff, SignalBars } from './featureIcons';
 
 interface UserContextMenuProps {
   menu: UserMenuTarget;
-  /** Who we can reach of them: App's USERS row sets, read for this one person. */
-  reach: PersonReach;
-  /** In your room, where a volume level applies right now. */
-  inRoom: boolean;
   onWhisper: (userId: string) => void;
   onSendFile: (userId: string) => void;
-  onKickFromRoom: (userId: string) => void;
-  onKickFromSpace: (userId: string) => void;
-  onBan: (userId: string) => void;
-  onToggleModMute: (userId: string, muted: boolean) => void;
   onClose: () => void;
 }
 
 /**
- * Right-click menu for a user (sidebar USERS row or a participant tile). It
+ * Right-click menu for a user (sidebar USERS row, room avatar, tile or stage). It
  * reads what applies from `usePersonActions`, the same `canModerate` matrix the
  * server enforces; the volume slider, the local mutes and the file group are
  * personal preferences shown to everyone,
@@ -48,17 +41,24 @@ interface UserContextMenuProps {
  */
 export function UserContextMenu({
   menu,
-  reach,
-  inRoom,
   onWhisper,
   onSendFile,
-  onKickFromRoom,
-  onKickFromSpace,
-  onBan,
-  onToggleModMute,
   onClose,
 }: UserContextMenuProps): React.JSX.Element {
-  const can = usePersonActions(menu.userId, reach);
+  const inMyRoom = useCurrentRoom() !== null;
+  const theyAreHere = usePresence((s) => s.peers.some((p) => p.userId === menu.userId));
+  // In your room, where a volume level applies right now.
+  const inRoom = inMyRoom && theyAreHere;
+  const customLine = usePresence((s) => {
+    const c = s.spacePresence.find((p) => p.peer.userId === menu.userId)?.peer.customStatus;
+    return formatStatusLine(c?.emoji ?? '', c?.text ?? '');
+  });
+  const game = usePresence((s) => s.spacePresence.find((p) => p.peer.userId === menu.userId)?.peer.playing?.name ?? '');
+  const peerId = usePresence((s) => s.peers.find((p) => p.userId === menu.userId)?.id);
+  const link = formatLinkQuality(useLinkQuality(peerId));
+  const [weakLinkWarnings] = useSetting('weakLinkWarnings');
+  const weak = useRemoteMedia((s) => (peerId ? s.media[peerId]?.weak ?? false : false)) && weakLinkWarnings;
+  const can = usePersonActions(menu.userId);
   // Their VOICE, the same volume-0 silence the tile's volume icon toggles.
   const volume = usePeerVolume('voice', menu.userId);
   const voiceMuted = volume <= 0;
@@ -75,6 +75,9 @@ export function UserContextMenu({
   const watching = useWatching(menu.userId);
   const watchable =
     usePresence((s) => s.peers.some((p) => p.userId === menu.userId && isWatchable(p))) && inRoom;
+  const poppedOut = useStageWindow() !== null;
+  const canPopOut =
+    usePresence((s) => s.peers.some((p) => p.userId === menu.userId && p.id === s.spotlightHolderId)) && inRoom && !poppedOut;
   const hasFileItems = can.sendFile || can.browseFolder || can.trustSender || can.trustViewer;
   const hasMain = watchable || can.whisper || can.localMute || can.modMute || hasFileItems;
   const hasKick = can.kickRoom || can.kickSpace || can.ban;
@@ -83,6 +86,17 @@ export function UserContextMenu({
   return (
     <ContextMenu x={menu.x} y={menu.y} flipY={menu.flipY} onClose={onClose}>
       <>
+        {(customLine || game) && (
+          <div className="ctx-menu__status">
+            {customLine && <div>{customLine}</div>}
+            {game && (
+              <div>
+                <Gamepad2 size={12} className="status-game" />
+                Playing {game}
+              </div>
+            )}
+          </div>
+        )}
         {inRoom && (
           <div className="ctx-menu__volume">
             <TileVolumeControl
@@ -91,9 +105,15 @@ export function UserContextMenu({
               onVolumeChange={(v) => setVolume('voice', menu.userId, v)}
               onToggleMute={() => toggleMute('voice', menu.userId)}
             />
+            {link && (
+              <span className={`ctx-menu__signal${weak ? ' ctx-menu__signal--weak' : ''}`} title={link} aria-label={link}>
+                <SignalBars weak={weak} />
+              </span>
+            )}
           </div>
         )}
-        {inRoom && (hasMain || hasKick) && <hr className="menu-divider" />}
+        {inRoom && weak && link && <div className="ctx-menu__link">{link}</div>}
+        {(inRoom || customLine || game) && (hasMain || hasKick) && <hr className="menu-divider" />}
         {watchable && (
           <button
             className={`menu-item${watching ? ' menu-item--danger' : ''}`}
@@ -104,6 +124,19 @@ export function UserContextMenu({
           >
             {watching ? <EyeOff size={14} /> : <Eye size={14} />}
             {watching ? 'Stop watching' : 'Watch'}
+          </button>
+        )}
+        {canPopOut && (
+          <button
+            className="menu-item"
+            onClick={() => {
+              if (!watching) joinVideo(menu.userId);
+              popOutStage();
+              onClose();
+            }}
+          >
+            <SquareArrowOutUpRight size={14} />
+            Pop out stage
           </button>
         )}
         {can.whisper && (
@@ -163,7 +196,11 @@ export function UserContextMenu({
                 className={`menu-item${modMuted ? ' menu-item--muted' : ''}`}
                 aria-pressed={modMuted}
                 title={`Silences ${menu.name}'s soundboard for everyone in this room until it empties.`}
-                onClick={() => onToggleModMute(menu.userId, !modMuted)}
+                onClick={() => {
+                  // Server-side and room-scoped: unrelated to the local soundboardMutedUsers list.
+                  emit({ type: 'set-soundboard-mute', userId: menu.userId, muted: !modMuted });
+                  playCue('mute-other');
+                }}
               >
                 {modMuted ? <BeamedNoteOff size={14} /> : <BeamedNote size={14} />}
                 {modMuted ? 'Unmute soundboard for room' : 'Mute soundboard for room'}
@@ -224,7 +261,7 @@ export function UserContextMenu({
               <button
                 className="menu-item menu-item--danger"
                 onClick={() => {
-                  onKickFromRoom(menu.userId);
+                  emit({ type: 'kick-user', userId: menu.userId, scope: 'room' });
                   onClose();
                 }}
               >
@@ -239,7 +276,7 @@ export function UserContextMenu({
                 icon={UserX}
                 confirmLabel="Confirm kick?"
                 onConfirm={() => {
-                  onKickFromSpace(menu.userId);
+                  emit({ type: 'kick-user', userId: menu.userId, scope: 'space' });
                   onClose();
                 }}
               >
@@ -253,7 +290,7 @@ export function UserContextMenu({
                 icon={Ban}
                 confirmLabel="Confirm ban?"
                 onConfirm={() => {
-                  onBan(menu.userId);
+                  writeBan(menu.userId);
                   onClose();
                 }}
               >
@@ -265,4 +302,10 @@ export function UserContextMenu({
       </>
     </ContextMenu>
   );
+}
+
+/** Renders the menu `openUserMenu` asked for, if any. */
+export function UserMenuHost({ onWhisper, onSendFile }: Pick<UserContextMenuProps, 'onWhisper' | 'onSendFile'>): React.JSX.Element | null {
+  const menu = useUserMenu();
+  return menu && <UserContextMenu menu={menu} onWhisper={onWhisper} onSendFile={onSendFile} onClose={closeUserMenu} />;
 }

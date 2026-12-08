@@ -10,7 +10,9 @@ export function mintReportId(random: (n: number) => Uint8Array): string {
 
 export function issueTitle(manifest: ReportManifest, id: string): string {
   const line = manifest.description.split('\n')[0]!.replace(/\s+/g, ' ').trim();
-  return `[${id}] ${line.length > 60 ? `${line.slice(0, 60)}…` : line}`;
+  const cut = line.length > 60 ? `${line.slice(0, 60)}…` : line;
+  // A title cannot be fenced like the body: a zero-width space stops @ mentioning and # linking, and no backtick opens a code span.
+  return `[${id}] ${cut.replace(/[@#]/g, '$&\u200b').replace(/`/g, "'")}`;
 }
 
 /** Backtick fence one longer than the longest run inside, so user text can never close it. */

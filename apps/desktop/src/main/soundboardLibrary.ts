@@ -243,10 +243,16 @@ export function configureSoundboard(): Promise<void> {
       const filePaths = paths as string[];
       const errors: string[] = [];
       const supported = filePaths.filter((src) => {
+        const name = src.split(/[/\\]/).pop() ?? 'file';
+        // Drive-letter paths only: opening a UNC or device path makes Windows sign in to that host as the user.
+        if (!/^[a-z]:[/\\]/i.test(src)) {
+          errors.push(`${name}: not a file on this PC`);
+          return false;
+        }
         const dot = src.lastIndexOf('.');
         const ext = dot === -1 ? '' : src.slice(dot).toLowerCase();
         const ok = SUPPORTED_AUDIO_EXTENSIONS.has(ext);
-        if (!ok) errors.push(`${src.split(/[/\\]/).pop() ?? 'file'}: unsupported file type`);
+        if (!ok) errors.push(`${name}: unsupported file type`);
         return ok;
       });
       const result = await ingestFilesIntoGroup(supported, groupId, activate === true);

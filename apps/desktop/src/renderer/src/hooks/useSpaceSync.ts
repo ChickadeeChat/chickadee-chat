@@ -66,6 +66,7 @@ export function useSpaceSync(o: UseSpaceSyncOpts): void {
           type: 'seed-moderation',
           fallbackUrls: known?.fallbackSignalingUrls ?? [],
           ...(known?.boxes?.name ? { spaceNameBox: known.boxes.name } : {}),
+          ...(known?.boxes?.note ? { noteBox: known.boxes.note } : {}),
         });
         seededRef.current = true;
       }

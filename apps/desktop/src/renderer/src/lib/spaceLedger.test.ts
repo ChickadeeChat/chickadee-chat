@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { ledgerStatement, ownerStatement, resetSettingsPatch, type SpaceInfo, type SpaceLedger } from '@chickadee/shared';
+import { ledgerStatement, ownerStatement, resetSettingsPatch, withFingerprint, type SpaceInfo, type SpaceLedger } from '@chickadee/shared';
 import type { OutboxMessage } from './outbox';
+import type { SeenPeer, SeenSpacePresence } from './peerBoxes';
 
 let receiveLedger: typeof import('./spaceLedger').receiveLedger;
 let syncLedger: typeof import('./spaceLedger').syncLedger;
@@ -10,6 +11,7 @@ let writeBan: typeof import('./spaceLedger').writeBan;
 let writeGrant: typeof import('./spaceLedger').writeGrant;
 let writeRevoke: typeof import('./spaceLedger').writeRevoke;
 let writePrimary: typeof import('./spaceLedger').writePrimary;
+let canMakePrimary: typeof import('./spaceLedger').canMakePrimary;
 let readSpace: typeof import('./spaceRecord').readSpace;
 let writeSettings: typeof import('./settings').writeSettings;
 let subscribeOutbox: typeof import('./outbox').subscribeOutbox;
@@ -20,7 +22,7 @@ let resetToasts: typeof import('./toasts').resetToasts;
 
 beforeAll(async () => {
   window.chickadee = { settings: { userId: 'u-test' }, saveSettings: () => {} } as unknown as typeof window.chickadee;
-  ({ receiveLedger, syncLedger, writeLedger, writeBan, writeGrant, writePrimary, writeRevoke } = await import('./spaceLedger'));
+  ({ receiveLedger, syncLedger, writeLedger, writeBan, writeGrant, writePrimary, canMakePrimary, writeRevoke } = await import('./spaceLedger'));
   ({ readSpace } = await import('./spaceRecord'));
   ({ writeSettings } = await import('./settings'));
   ({ subscribeOutbox } = await import('./outbox'));
@@ -43,6 +45,8 @@ async function signed(owner: Pair, rev: number, over: Partial<SpaceLedger> = {})
   const sig = b64url(await crypto.subtle.sign('Ed25519', owner.key, new TextEncoder().encode(ledgerStatement('s1', body))));
   return { ...body, sig };
 }
+
+const online = (userId: string, leftAt?: number): SeenSpacePresence => ({ peer: { id: `s-${userId}`, userId } as unknown as SeenPeer, roomId: null, leftAt });
 
 const BAN = { userId: 'bad', nameBox: 'NB' };
 let owner: Pair;
@@ -164,11 +168,12 @@ describe('writeLedger', () => {
     expect(hosts(4)).toEqual([owner.userId, 'b'.repeat(43), 'c'.repeat(43)]);
   });
 
-  it('signs a promotion that moves a granted host to rank 0, and sends nothing for one already there', async () => {
+  it('signs a promotion that moves a granted host to rank 0, and sends nothing for one already there or one the rule refuses', async () => {
     const box = { userId: 'a'.repeat(43), fp: 'a'.repeat(43) };
     const me = { userId: owner.userId, fp: 'o'.repeat(43) };
-    setup({});
+    setup({ fallbackSignalingUrls: [withFingerprint('wss://box.example:28080', box.fp)] });
     await syncLedger('s1', await signed(owner, 1, { hosts: [me, box] }));
+    writePresence((s) => ({ ...s, spacePresence: [online(box.userId)] }));
     writePrimary(box.userId);
     await expect.poll(() => sent.length).toBe(1);
     expect((sent[0] as { ledger: SpaceLedger }).ledger.hosts).toEqual([box, me]);
@@ -177,6 +182,16 @@ describe('writeLedger', () => {
     writePrimary('z'.repeat(43));
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(sent).toHaveLength(1);
+  });
+
+  it('sends no promotion for a granted member that is online but has published no address', async () => {
+    const box = { userId: 'a'.repeat(43), fp: 'a'.repeat(43) };
+    setup({});
+    await syncLedger('s1', await signed(owner, 1, { hosts: [{ userId: owner.userId, fp: 'o'.repeat(43) }, box] }));
+    writePresence((s) => ({ ...s, spacePresence: [online(box.userId)] }));
+    writePrimary(box.userId);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(sent).toHaveLength(0);
   });
 
   it("signs the owner's unban and Space switch as ledger writes", async () => {
@@ -197,5 +212,33 @@ describe('writeLedger', () => {
     writeBan('bad');
     await expect.poll(() => sent.length).toBe(1);
     expect((sent[0] as { ledger: SpaceLedger }).ledger).toMatchObject({ bans: [{ userId: 'bad', nameBox: '' }], hosts: [{ url: 'wss://h.example' }] });
+  });
+});
+
+describe('canMakePrimary', () => {
+  const box = { userId: 'a'.repeat(43), fp: 'a'.repeat(43) };
+  const address = withFingerprint('wss://box.example:28080', box.fp);
+  const spaceWith = (fallbackSignalingUrls: string[]): SpaceInfo => ({
+    id: 's1',
+    name: 'S',
+    rooms: [],
+    fallbackSignalingUrls,
+    ledger: { gen: 0, rev: 1, hosts: [{ userId: 'o'.repeat(43), fp: 'o'.repeat(43) }, box], bans: [], switches: {}, sig: '' },
+  });
+
+  it("is true for this PC's own entry, online or not, address or not", () => {
+    setup({});
+    expect(canMakePrimary(spaceWith([]), owner.userId, [])).toBe(true);
+  });
+
+  it('is true for an online member with an address under its certificate', () => {
+    expect(canMakePrimary(spaceWith([address]), box.userId, [online(box.userId)])).toBe(true);
+  });
+
+  it('is false for an offline member, one who left, one with no address and one whose address carries another certificate', () => {
+    expect(canMakePrimary(spaceWith([address]), box.userId, [])).toBe(false);
+    expect(canMakePrimary(spaceWith([address]), box.userId, [online(box.userId, 1)])).toBe(false);
+    expect(canMakePrimary(spaceWith([]), box.userId, [online(box.userId)])).toBe(false);
+    expect(canMakePrimary(spaceWith([withFingerprint('wss://box.example:28080', 'b'.repeat(43))]), box.userId, [online(box.userId)])).toBe(false);
   });
 });

@@ -297,8 +297,9 @@
   color: var(--text);
 }
 
-/* Update notification: same .transfer-card shell, own fixed slot (top-right)
-   so it can never collide with the file-transfer tray (bottom-right). */
+/* Update notification: same .transfer-card shell. Full view gives it its own fixed
+   slot top-right, clear of the transfer tray (bottom-right); the compact dock puts it
+   in the sidebar footer like the tray, floating only beside the mini rail (too narrow). */
 .update-card-tray {
   position: fixed;
   /* Clears the title bar (+ its own window-control buttons) below it. */
@@ -312,8 +313,21 @@
   right: var(--s-3);
 }
 
+.sidebar .update-card-tray {
+  position: static;
+  max-width: none;
+  margin: 0 var(--s-2) var(--s-2);
+  flex-shrink: 0;
+}
+
+.update-card__mark {
+  flex-shrink: 0;
+  color: var(--green);
+}
+
 .update-card__action {
-  padding: var(--s-1) var(--s-3);
+  height: var(--h-2);
+  padding: 0 var(--s-3);
   width: 100%;
 }
 

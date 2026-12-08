@@ -24,7 +24,7 @@ amends it here on purpose.
 - **The server can't read your text, names or file names.** Chat lines,
   whispers, reactions, chat image details, file offers and each member's name,
   avatar, accent, voice, status and soundboard clips, and the Space's name,
-  banner, accent and room names, are sealed with the Space key, which rides
+  banner, accent, pinned note and room names, are sealed with the Space key, which rides
   the invite code and never reaches a server. A new Space's or room's id is
   random, so the invite code names nothing. The server still sees what it
   relays in the clear: each member's IP address and one userId per install,
@@ -203,6 +203,16 @@ settings hold it for the mic test; the camera and the share start only in a
 room and end when we leave it, so a direct switch to another room keeps them.
 Not the Local Peer, which is what the server holds about us.
 
+## Remote media
+
+What each linked peer's link brings this client: their camera and voice
+stream, their screen, and the link's connection state and health. It also
+holds the carried peers (a call's links kept across a host change whose peer
+has not arrived yet, see Re-home). It lives in `lib/remoteMedia.ts`; the mesh
+is its only writer, and tiles, the stage view and the relock read it by slice,
+so a link event re-renders only what shows that peer. Not Presence, which is
+what the server says about each peer.
+
 ## Re-home
 
 A call's links kept across a signaling host change: after a reconnect, a
@@ -244,7 +254,9 @@ the session ended lands in the Space with no room. There is one copy
 (`lib/currentRoom.ts`); every join reads it as its socket opens, and the wire,
 local capture and the view follow it rather than being told. Where the server
 actually placed us arrives in Presence. Not the server's room session, which is
-the live room itself.
+the live room itself. A call is one unbroken stay in one Room id: a switch
+straight to another room starts a new one; a Space move or a dropped socket
+that keeps the room does not.
 
 ## Room occupancy
 
@@ -270,14 +282,16 @@ This client's copy of every Space it knows (`SpaceInfo`), which is the `spaces`
 setting itself (`lib/spaceRecord.ts`). There is no second copy: `useSpaces`
 reads it, and every change, local or from the wire, goes through one write,
 `patchSpace`, which reads the record at call time and writes nothing when
-nothing changes. What this PC's own server learns of the Spaces it serves comes
-the same way while a window lives, main handing it to the renderer; with no
-window, main writes it itself. Every join reads the record as its socket opens, since a
+nothing changes. What this PC's own server learns of a served Space has one
+writer at a time (`main/servedRecords.ts`): the renderer that claimed the
+served records as it loaded, through `patchSpace` like any change, else main,
+which takes them back when that renderer is gone (its window closed, crashed or
+reloaded) and writes them itself. Every join reads the record as its socket opens, since a
 restarted server seeds itself from the first join after it.
 
 A local edit is an intent (the Space operations in `lib/spaces.ts`, the room operations in `lib/rooms.ts`), and the record decides
 how it reaches the server: sent while live (connected to that Space). Made
-otherwise, the owner's edits (name, banner, UI accent) are held for the next
+otherwise, the owner's edits (name, banner, UI accent, pinned note) are held for the next
 join, a room edit is only saved (a new room is refused), and connection
 settings never leave this machine.
 
@@ -326,6 +340,12 @@ Space the owner's PC no longer ranks first among them. A backup serves the Space
 only while no host ranked above it says it holds the Space, and stands by
 otherwise, so the Space never splits while its primary is up.
 
+## Served Space
+
+A Space this PC's in-app server serves: a Hosted Space, or one this PC backs up
+under its owner's grant (`servesSpace`). Its record takes what that server
+holds of it (see Space record).
+
 ## Host-only mode
 
 The setting `hostOnly`: the app can run with no window, only the main process
@@ -359,7 +379,8 @@ a shared folder's catalog or files, the files of a push it accepted. The
 that carries every item of the request in order. Each kind has its own
 messages (`*-fetch-request/-signal/-cancel`), and
 all of them run on `webrtc/pull.ts`: it binds every signal and cancel to the
-session the request went to or came from, gives up on a peer gone silent, caps
+session the request went to or came from, routes each kind's messages, ends a
+request to a session that left, gives up on a peer gone silent, caps
 the serving side's links and backlog, and tears down. A kind supplies only what
 to ask for, how to serve it, where the bytes land, and its numbers.
 
@@ -379,6 +400,16 @@ times) sent as one payload to whoever browses; its **audience** is set per Space
 one list across every Space. A share limited to them is announced by a directed
 **notice** to each one online rather than through presence, and the host authorizes every
 request itself, so a notice decides only whether a button shows.
+
+## Person reach
+
+What this client can do with one other member right now: **whisper** them (a
+live session of theirs has whispers on and a whisper key that verifies under
+our Space key, and our own Chat and Allow whispers are on), **link** with them
+directly (a live session whose key verifies), and **browse** their shared folder
+(linkable, and sharing with Everyone or with us by notice, while the owner's
+switch allows it). One module answers it per person (`lib/personReach.ts`), so
+the USERS row, the user menu and the folder browser cannot disagree.
 
 ## Space Owner / Room Moderator
 

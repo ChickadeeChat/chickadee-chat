@@ -2,6 +2,7 @@ import { Fragment, useRef, useState } from 'react';
 import { Columns2 } from 'lucide-react';
 import { PANEL_LABEL } from '@chickadee/shared';
 import { usePanelLayout } from '../hooks/usePanelLayout';
+import { useLiveChat } from '../lib/liveChat';
 import type { VisibleColumn } from '../lib/bentoLayout';
 import { frontPanel, hidePanel, popOutPanel, selectTab, startSplitDrag } from '../lib/panelLayout';
 import type { PanelId } from '../lib/sidePanels';
@@ -14,18 +15,17 @@ interface BentoSlotViewProps {
   columns: VisibleColumn[];
   renderPanel: (panel: PanelId, embedded?: boolean) => React.ReactNode;
   onStartDrag?: (panel: PanelId, e: React.PointerEvent) => void;
-  unread?: Partial<Record<PanelId, number>>;
 }
 
 export function BentoSlotView({
   columns,
   renderPanel,
   onStartDrag,
-  unread,
 }: BentoSlotViewProps): React.JSX.Element | null {
   const splitRefs = useRef<Map<number, HTMLDivElement>>(new Map());
   const twoColumnsFit = usePanelLayout((layout) => layout.twoColumnsFit);
   const [menu, setMenu] = useState<{ panel: PanelId; x: number; y: number } | null>(null);
+  const chatUnread = useLiveChat((c) => c?.unread ?? 0);
 
   if (columns.length === 0) return null;
 
@@ -60,7 +60,7 @@ export function BentoSlotView({
                       }}
                     >
                       {PANEL_LABEL[tab]}
-                      <UnreadBadge count={unread?.[tab] ?? 0} />
+                      <UnreadBadge count={tab === 'chat' ? chatUnread : 0} />
                     </button>
                   ))}
                 </div>

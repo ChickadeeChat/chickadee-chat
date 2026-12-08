@@ -4,7 +4,7 @@
  * `stage`/`presenceEvents`), and pure modules like `emojiData` import it. The
  * one writer is `customStatusWriter.ts`.
  */
-import { sanitizeCustomStatus, type CustomStatus } from '@chickadee/shared';
+import { sanitizeCustomStatus, type CustomStatus, type Playing } from '@chickadee/shared';
 
 export const EXPIRY_CHOICES = ['30m', '4h', 'today', 'never'] as const;
 export type ExpiryChoice = (typeof EXPIRY_CHOICES)[number];
@@ -82,6 +82,19 @@ export function formatStatusExpiry(expiresAt: number | null, now: number): strin
 /** Whether a deadline has already passed (null = never expires). */
 export function isStatusExpired(expiresAt: number | null, now: number): boolean {
   return expiresAt !== null && expiresAt <= now;
+}
+
+/**
+ * The status line and the one it hides, for a tooltip: whichever of the game and the custom status came
+ * last takes the line. A game's line has no emoji, since it is drawn with the gamepad icon.
+ */
+export function statusLineOf(
+  custom: CustomStatus | null | undefined,
+  playing: Playing | null | undefined,
+): { emoji: string; text: string; game: boolean; other: string } {
+  const own = formatStatusLine(custom?.emoji ?? '', custom?.text ?? '');
+  if (playing && (playing.leads || !custom)) return { emoji: '', text: `Playing ${playing.name}`, game: true, other: own };
+  return { emoji: custom?.emoji ?? '', text: custom?.text ?? '', game: false, other: playing ? `Playing ${playing.name}` : '' };
 }
 
 /** One-line rendering of a status for a sidebar row or tile ('🎮 ranked' / '🎮' / 'brb'). */

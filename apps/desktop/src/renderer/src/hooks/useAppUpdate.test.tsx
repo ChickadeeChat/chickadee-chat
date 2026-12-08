@@ -1,116 +1,239 @@
 // @vitest-environment jsdom
-import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UpdateSnapshot } from '../../../ipc/channels';
+import { joinRoom, leaveRoom, resetCurrentRoom } from '../lib/currentRoom';
+import { closeModal, readOpenModal } from '../lib/modals';
+import { writeSettings } from '../lib/settings';
 import { useAppUpdate } from './useAppUpdate';
 
-type Listener = (...args: never[]) => void;
+const snap = (patch: Partial<UpdateSnapshot> = {}): UpdateSnapshot => ({
+  status: 'available',
+  version: '1.0.0',
+  releaseNotes: null,
+  error: null,
+  ...patch,
+});
 
-/** A bridge whose events the test fires, and whose `state()` answers with `found`. */
-function stubBridge(found: Promise<UpdateSnapshot | null> = Promise.resolve(null)): Record<string, Listener> {
-  const on: Record<string, Listener> = {};
-  const subscription = (name: string) => (listener: Listener) => {
-    on[name] = listener;
-    return () => delete on[name];
-  };
+/** A bridge whose pushes the test fires, and whose `state()` answers with `found`. */
+function stubBridge(found: Promise<UpdateSnapshot | null> = Promise.resolve(null)): { push: (s: UpdateSnapshot) => void } {
+  let listener: ((s: UpdateSnapshot) => void) | undefined;
   window.chickadee = {
     update: {
       check: vi.fn(),
       download: vi.fn(() => Promise.resolve()),
       install: vi.fn(),
       state: vi.fn(() => found),
-      onChecking: subscription('checking'),
-      onAvailable: subscription('available'),
-      onNotAvailable: subscription('notAvailable'),
-      onError: subscription('error'),
-      onDownloadProgress: subscription('progress'),
-      onDownloaded: subscription('downloaded'),
+      onChanged: (l: (s: UpdateSnapshot) => void) => {
+        listener = l;
+        return () => (listener = undefined);
+      },
     },
   } as unknown as typeof window.chickadee;
-  return on;
+  return { push: (s) => act(() => listener!(s)) };
 }
 
-const fire = (listener: Listener | undefined, ...args: unknown[]): void => act(() => (listener as (...a: unknown[]) => void)(...args));
+const download = (): ReturnType<typeof vi.fn> => window.chickadee!.update.download as unknown as ReturnType<typeof vi.fn>;
 
-async function mount() {
-  const hook = renderHook(useAppUpdate);
+beforeEach(() => {
+  writeSettings({ spaces: [{ id: 's', name: 'S', rooms: ['a', 'b'].map((id) => ({ id, label: id, icon: 'i' })) }], activeSpaceId: 's' });
+});
+afterEach(() => {
+  cleanup();
+  resetCurrentRoom();
+});
+
+const enter = (id = 'a'): void => void act(() => void joinRoom(id));
+const leave = (): void => act(() => leaveRoom());
+
+async function mount(inRoom = false) {
+  if (inRoom) joinRoom('a');
+  const hook = renderHook(() => useAppUpdate());
   await act(async () => {});
   return hook;
 }
 
 describe('useAppUpdate', () => {
-  it('returns a failed download to its card, where Download tries again', async () => {
-    const on = stubBridge();
-    const { result } = await mount();
-    fire(on.available, { version: '1.0.0', releaseNotes: null });
-    act(() => result.current.download());
+  it('shows what main pushes', async () => {
+    const { push } = stubBridge();
+    const { result } = await mount(true);
 
-    fire(on.error, 'net::ERR_CONNECTION_RESET');
+    push(snap({ status: 'downloaded', releaseNotes: '## 1.0.0' }));
 
-    expect(result.current).toMatchObject({ status: 'available', version: '1.0.0', error: 'net::ERR_CONNECTION_RESET' });
-    act(() => result.current.download());
-    expect(result.current).toMatchObject({ status: 'downloading', percent: 0, error: null });
+    expect(result.current).toMatchObject({ status: 'downloaded', version: '1.0.0', releaseNotes: '## 1.0.0' });
   });
 
-  it('still reads a failed check as an error', async () => {
-    const on = stubBridge();
-    const { result } = await mount();
+  it('asks for the download once an update is available, out of a room', async () => {
+    const { push } = stubBridge();
+    await mount();
 
-    fire(on.error, 'offline');
+    push(snap());
 
-    expect(result.current).toMatchObject({ status: 'error', error: 'offline' });
+    expect(download()).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits while in a room and downloads on leaving', async () => {
+    const { push } = stubBridge();
+    const { result } = await mount(true);
+
+    push(snap());
+    expect(download()).not.toHaveBeenCalled();
+    expect(result.current.status).toBe('available');
+
+    leave();
+    expect(download()).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not retry a failed download until a push without the error', async () => {
+    const { push } = stubBridge();
+    await mount();
+    push(snap());
+    push(snap({ error: 'net::ERR_CONNECTION_RESET' }));
+    expect(download()).toHaveBeenCalledTimes(1);
+
+    push(snap());
+    expect(download()).toHaveBeenCalledTimes(2);
   });
 
   it('picks up an update main found before this renderer loaded', async () => {
-    stubBridge(Promise.resolve({ status: 'downloaded', version: '1.0.0', releaseNotes: '## 1.0.0\n- New' }));
+    stubBridge(Promise.resolve(snap({ status: 'downloaded', releaseNotes: '## 1.0.0\n- New' })));
 
     const { result } = await mount();
 
-    expect(result.current).toMatchObject({ status: 'downloaded', version: '1.0.0', releaseNotes: '## 1.0.0\n- New', percent: 100 });
+    expect(result.current).toMatchObject({ status: 'downloaded', version: '1.0.0', releaseNotes: '## 1.0.0\n- New' });
   });
 
-  it('keeps what an event said over an answer that arrives after it', async () => {
+  it('keeps what a push said over an answer that arrives after it', async () => {
     let answer!: (found: UpdateSnapshot | null) => void;
-    const on = stubBridge(new Promise((resolve) => (answer = resolve)));
-    const { result } = renderHook(useAppUpdate);
+    const { push } = stubBridge(new Promise((resolve) => (answer = resolve)));
+    joinRoom('a');
+    const { result } = renderHook(() => useAppUpdate());
 
-    fire(on.available, { version: '1.0.1', releaseNotes: null });
-    await act(async () => answer({ status: 'available', version: '1.0.0', releaseNotes: null }));
+    push(snap({ version: '1.0.1' }));
+    await act(async () => answer(snap()));
 
     expect(result.current).toMatchObject({ status: 'available', version: '1.0.1' });
   });
 
   it('keeps a dismissed update, so the title bar can bring its card back', async () => {
-    const on = stubBridge();
+    const { push } = stubBridge();
     const { result } = await mount();
-    fire(on.available, { version: '1.0.0', releaseNotes: null });
+    push(snap({ status: 'downloaded' }));
 
     act(() => result.current.dismiss());
-    expect(result.current).toMatchObject({ hidden: true, status: 'available', version: '1.0.0' });
+    expect(result.current).toMatchObject({ cardShown: false, status: 'downloaded', version: '1.0.0' });
 
     act(() => result.current.show());
-    expect(result.current.hidden).toBe(false);
+    expect(result.current.cardShown).toBe(true);
   });
 
   it('shows the card again when a check finds the update again', async () => {
-    const on = stubBridge();
+    const { push } = stubBridge();
     const { result } = await mount();
-    fire(on.available, { version: '1.0.0', releaseNotes: null });
+    push(snap({ status: 'downloaded' }));
     act(() => result.current.dismiss());
 
-    fire(on.available, { version: '1.0.0', releaseNotes: null });
+    push(snap());
+    push(snap({ status: 'downloaded' }));
 
-    expect(result.current.hidden).toBe(false);
+    expect(result.current.cardShown).toBe(true);
   });
 
-  it('cannot hide a download in progress', async () => {
-    const on = stubBridge();
+  it('holds the card during a call and shows it on leaving', async () => {
+    const { push } = stubBridge();
+    const { result } = await mount(true);
+    push(snap({ status: 'downloaded' }));
+    expect(result.current.cardShown).toBe(false);
+
+    leave();
+    expect(result.current.cardShown).toBe(true);
+  });
+
+  it('shows a held card when asked, in a room', async () => {
+    const { push } = stubBridge();
+    const { result } = await mount(true);
+    push(snap({ status: 'downloaded' }));
+
+    act(() => result.current.show());
+
+    expect(result.current.cardShown).toBe(true);
+  });
+
+  it('holds the card again in the next call after one where it was asked for', async () => {
+    const { push } = stubBridge();
+    const { result } = await mount(true);
+    push(snap({ status: 'downloaded' }));
+    act(() => result.current.show());
+
+    leave();
+    expect(result.current.cardShown).toBe(true);
+
+    enter();
+    expect(result.current.cardShown).toBe(false);
+  });
+
+  it('holds the card again in the next room, switched to with no leave between', async () => {
+    const { push } = stubBridge();
+    const { result } = await mount(true);
+    push(snap({ status: 'downloaded' }));
+    act(() => result.current.show());
+    expect(result.current.cardShown).toBe(true);
+
+    enter('b');
+    expect(result.current.cardShown).toBe(false);
+  });
+
+  it.each(['available', 'downloading'] as const)('shows no card while %s', async (status) => {
+    const { push } = stubBridge();
     const { result } = await mount();
-    fire(on.available, { version: '1.0.0', releaseNotes: null });
-    act(() => result.current.download());
+
+    push(snap({ status }));
+
+    expect(result.current).toMatchObject({ ready: false, cardShown: false, arrowShown: false });
+  });
+
+  it('shows the arrow exactly when a ready update has no card', async () => {
+    const { push } = stubBridge();
+    const { result } = await mount(true);
+    push(snap({ status: 'downloaded' }));
+    expect(result.current).toMatchObject({ arrowShown: true, cardShown: false });
+
+    act(() => result.current.show());
+    expect(result.current).toMatchObject({ arrowShown: false, cardShown: true });
+
+    leave();
+    expect(result.current).toMatchObject({ arrowShown: false, cardShown: true });
 
     act(() => result.current.dismiss());
+    expect(result.current).toMatchObject({ arrowShown: true, cardShown: false });
+  });
 
-    expect(result.current.hidden).toBe(false);
+  it('installs a downloaded update, else opens About and checks', async () => {
+    const { push } = stubBridge();
+    const { result } = await mount();
+    const { check, install } = window.chickadee!.update;
+
+    act(() => result.current.update());
+    expect(readOpenModal()).toEqual({ kind: 'about', tab: 'about' });
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(install).not.toHaveBeenCalled();
+    closeModal();
+
+    push(snap({ status: 'downloaded' }));
+    act(() => result.current.update());
+    expect(install).toHaveBeenCalledTimes(1);
+    expect(readOpenModal()).toBeNull();
+  });
+
+  it('keeps a dismissed card hidden after leaving', async () => {
+    const { push } = stubBridge();
+    const { result } = await mount(true);
+    push(snap({ status: 'downloaded' }));
+    act(() => result.current.show());
+    act(() => result.current.dismiss());
+
+    leave();
+
+    expect(result.current.cardShown).toBe(false);
   });
 });

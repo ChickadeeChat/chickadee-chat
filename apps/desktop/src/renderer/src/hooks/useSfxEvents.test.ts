@@ -1,10 +1,20 @@
 // @vitest-environment jsdom
-import { renderHook, act, cleanup } from '@testing-library/react';
+import { createElement } from 'react';
+import { renderHook, render, act, cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { joinRoom, leaveRoom, resetCurrentRoom } from '../lib/currentRoom';
+import { localCaptureFake as capture } from '../lib/localCaptureFake';
+import { resetMuted, writeMuted } from '../lib/mute';
+import { resetPresence, writePresence } from '../lib/presence';
 import { resetTransmitting, writeTransmitting, writeVoicedTransmit } from '../lib/transmit';
-import { useSfxEvents } from './useSfxEvents';
+import { SfxEvents, useSfxEvents } from './useSfxEvents';
 
-const env = vi.hoisted(() => ({ cues: [] as string[], inputMode: 'voice' as 'voice' | 'ptt', listeners: new Set<() => void>() }));
+const ROOMS = ['room', 'other', 'room-2'].map((id) => ({ id, label: id, icon: 'i' }));
+const env = vi.hoisted(() => ({
+  cues: [] as string[],
+  settings: { inputMode: 'voice', activeSpaceId: 'space', startMuted: false, spaces: [] } as Record<string, unknown>,
+  listeners: new Set<() => void>(),
+}));
 
 vi.mock('../lib/sfx', () => ({
   playCue: (cue: string) => {
@@ -14,36 +24,62 @@ vi.mock('../lib/sfx', () => ({
 }));
 
 vi.mock('../lib/settings', () => ({
-  readSetting: (key: string) => (key === 'inputMode' ? env.inputMode : undefined),
+  readSetting: (key: string) => env.settings[key],
   writeSetting: () => {},
   subscribeSetting: (_key: string, notify: () => void) => {
     env.listeners.add(notify);
     return () => env.listeners.delete(notify);
   },
+  onSettingChange: () => () => {},
+  store: { getUserId: () => 'me' },
 }));
 
-type Props = Parameters<typeof useSfxEvents>[0];
+vi.mock('../lib/localCapture', async () => (await import('../lib/localCaptureFake')).localCaptureFake);
+
+interface Props {
+  currentSpaceId: string;
+  currentRoomId: string | null;
+  muted: boolean;
+  spotlightHolderId: string | null;
+  spotlightKind: 'screen' | 'camera' | null;
+}
 
 /** Mounted in a room, past the room-change window, with the mount's own cues dropped. */
 function setup({ inputMode = 'voice', ...initial }: Partial<Props> & { inputMode?: 'voice' | 'ptt' } = {}) {
-  /** The gate's mute intent, which changes before React renders it. */
-  let muted = false;
+  // A second setup in one test replaces the first mount: the stores are shared.
+  cleanup();
   const props: Props = {
     currentSpaceId: 'space',
     currentRoomId: 'room',
-    micButtonOn: true,
-    readMuted: () => muted,
-    inRoom: true,
-    sharingIds: '',
+    muted: false,
     spotlightHolderId: null,
     spotlightKind: null,
     ...initial,
   };
-  env.inputMode = inputMode;
-  const view = renderHook((p: Props) => useSfxEvents(p), { initialProps: props });
+  env.settings.inputMode = inputMode;
+  env.settings.activeSpaceId = props.currentSpaceId;
+  resetCurrentRoom();
+  if (props.currentRoomId) joinRoom(props.currentRoomId);
+  resetMuted();
+  resetPresence();
+  const writeSpotlight = (): void =>
+    writePresence((s) => ({ ...s, spotlightHolderId: props.spotlightHolderId, spotlightKind: props.spotlightKind }));
+  writeSpotlight();
+  renderHook(() => useSfxEvents());
   const set = (next: Partial<Props>): void => {
     Object.assign(props, next);
-    act(() => view.rerender({ ...props }));
+    act(() => {
+      if ('currentSpaceId' in next) {
+        env.settings.activeSpaceId = props.currentSpaceId;
+        env.listeners.forEach((notify) => notify());
+      }
+      if ('currentRoomId' in next) {
+        if (props.currentRoomId) joinRoom(props.currentRoomId);
+        else leaveRoom();
+      }
+      if ('muted' in next) writeMuted(props.muted);
+      if ('spotlightHolderId' in next || 'spotlightKind' in next) writeSpotlight();
+    });
   };
   const wait = (ms: number): void => {
     act(() => {
@@ -58,14 +94,13 @@ function setup({ inputMode = 'voice', ...initial }: Partial<Props> & { inputMode
   /** A mute that closes an open gate, in the app's order: the gate closes inside the handler, before React renders the intent. */
   const muteWhileOpen = (): void => {
     act(() => {
-      muted = true;
+      writeMuted(true);
       writeTransmitting(false);
     });
-    set({ micButtonOn: false });
   };
   /** A mode change that closes an open voice gate: the gate re-derives after the render that carries the mode. */
   const switchToPtt = (): void => {
-    env.inputMode = 'ptt';
+    env.settings.inputMode = 'ptt';
     act(() => env.listeners.forEach((notify) => notify()));
     transmit(false);
   };
@@ -75,6 +110,8 @@ function setup({ inputMode = 'voice', ...initial }: Partial<Props> & { inputMode
 
 beforeEach(() => {
   env.cues.length = 0;
+  env.settings.spaces = ['space', 'other'].map((id) => ({ id, name: id, rooms: ROOMS }));
+  capture.reset();
   resetTransmitting();
   vi.useFakeTimers();
 });
@@ -135,7 +172,7 @@ describe('the transmit sound', () => {
   });
 
   it('is silent out of a room', () => {
-    const { transmit } = setup({ currentRoomId: null, inRoom: false });
+    const { transmit } = setup({ currentRoomId: null });
     transmit(true);
     transmit(false);
     expect(env.cues).toEqual([]);
@@ -156,8 +193,8 @@ describe('the transmit sound', () => {
 
 describe('the spotlight sound', () => {
   it('plays only the join sound when the joined room already has a camera on the stage', () => {
-    const { set } = setup({ currentRoomId: null, inRoom: false });
-    set({ currentRoomId: 'room', inRoom: true });
+    const { set } = setup({ currentRoomId: null });
+    set({ currentRoomId: 'room' });
     // The welcome lands a moment later, carrying the room's existing camera spotlight.
     set({ spotlightHolderId: 'p1', spotlightKind: 'camera' });
     expect(env.cues).toEqual(['join']);
@@ -165,7 +202,7 @@ describe('the spotlight sound', () => {
 
   it('plays no lose sound when leaving a room or switching Spaces with a camera on the stage', () => {
     const { set } = setup({ spotlightHolderId: 'p1', spotlightKind: 'camera' });
-    set({ currentRoomId: null, inRoom: false });
+    set({ currentRoomId: null });
     set({ spotlightHolderId: null, spotlightKind: null });
     expect(env.cues).not.toContain('spotlight-lose');
 
@@ -181,5 +218,21 @@ describe('the spotlight sound', () => {
     set({ spotlightHolderId: 'p1', spotlightKind: 'camera' });
     set({ spotlightHolderId: null, spotlightKind: null });
     expect(env.cues).toEqual(['spotlight-claim', 'spotlight-lose']);
+  });
+});
+
+describe('the SfxEvents leaf', () => {
+  it('renders nothing and plays the join sound for a room joined past the settle window', () => {
+    resetCurrentRoom();
+    resetPresence();
+    resetMuted();
+    const { container } = render(createElement(SfxEvents));
+    expect(container.innerHTML).toBe('');
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    env.cues.length = 0;
+    act(() => void joinRoom('room'));
+    expect(env.cues).toEqual(['join']);
   });
 });

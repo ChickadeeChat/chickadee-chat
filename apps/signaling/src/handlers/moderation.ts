@@ -2,7 +2,7 @@ import { SERVER_CLOSE_CODES, SPACE_SWITCH_NAMES, canModerate, ledgerAbove, ledge
 import {
   broadcast,
   broadcastSpace,
-  ROSTER_EXPIRY_MS,
+  endLockGrace,
   evict,
   roomLocks,
   roomModeratorId,
@@ -13,10 +13,9 @@ import {
   spaceConnections,
   spaceFallbacks,
   spaceLedgers,
-  spaceLockGrace,
+  openLockGrace,
   markMoved,
   movedMark,
-  spaceNames,
   spaceOwners,
   spaceOwnerChains,
   ownerChainOf,
@@ -25,6 +24,8 @@ import {
   spaceChat,
   spaces,
   writeRoomList,
+  writeFallbacks,
+  writeLedger,
   spaceSwitches,
   type Connection,
 } from '../state';
@@ -32,6 +33,7 @@ import { signedBy } from '../identity';
 import { logTag } from '../logTag';
 import { handleJoinRoom } from './room';
 import { composeBackups } from './hosts';
+import { adoptSpaceSeed } from '../stickySpace';
 
 /**
  * Every entry point opens with the pure `canModerate` matrix and is a silent
@@ -79,6 +81,7 @@ function bareRoomId(spaceId: string, fullRoomId: string): string {
 function closeModerated(target: Connection, reason: 'kicked' | 'banned'): void {
   // A deliberate exit like a room kick, which handleDisconnect would read as a blip.
   if (target.room) roomLocks.get(target.room)?.delete(target.peer.userId);
+  target.moderated = true;
   send(target.socket, { type: 'kicked', scope: 'space', spaceId: target.space, reason });
   target.socket.close(SERVER_CLOSE_CODES.moderated, reason);
 }
@@ -183,7 +186,7 @@ export function setSpaceFallbacks(spaceId: string, next: string[], by: string): 
   const current = spaceFallbacks.get(spaceId);
   // Re-sent on every reconnect and every host address change, so an unchanged list must not fan out to the whole Space for nothing.
   if (current && current.length === next.length && current.every((u, i) => u === next[i])) return;
-  spaceFallbacks.set(spaceId, next);
+  writeFallbacks(spaceId, next);
   broadcastSpace(spaceId, { type: 'space-fallbacks-state', spaceId, urls: next });
   console.log(`[space-fallbacks] ${by} set ${next.length} backup server(s) for space ${logTag(spaceId)}`);
 }
@@ -226,36 +229,9 @@ export function handleMoveSpace(conn: Connection, msg: Extract<ClientMessage, { 
   console.log(`[move-space] space ${logTag(conn.space)} moved by its owner, ${told} session(s) told`);
 }
 
-/**
- * Apply-if-absent, part by part (an empty backup list counts as absent): owners, bans and switches are sticky and only
- * vanish together on a full server restart, so "no record" precisely identifies
- * the restart case, and duplicate or late seeds are harmless no-ops. Only a
- * part off its default is broadcast, since members already assume the default.
- */
 export function handleSeedModeration(conn: Connection, msg: Extract<ClientMessage, { type: 'seed-moderation' }>): void {
   if (spaceOwners.get(conn.space) !== conn.peer.userId) return;
-  adoptModerationSeed(conn.space, msg);
-}
-
-export function adoptModerationSeed(spaceId: string, parts: Pick<Extract<ClientMessage, { type: 'seed-moderation' }>, 'fallbackUrls' | 'spaceNameBox'>): void {
-  const adopted: string[] = [];
-  const heldFallbacks = spaceFallbacks.get(spaceId);
-  // An empty list fills too: an owner who added backups after an earlier seed of [] still gets them taken.
-  if (!heldFallbacks || (heldFallbacks.length === 0 && parts.fallbackUrls.length > 0)) {
-    spaceFallbacks.set(spaceId, parts.fallbackUrls);
-    if (parts.fallbackUrls.length > 0) broadcastSpace(spaceId, { type: 'space-fallbacks-state', spaceId, urls: parts.fallbackUrls });
-    adopted.push('fallbacks');
-  }
-  // Owner-only, unlike the banner's any-joiner reseed: the owner set the name,
-  // so the owner's copy is the one that cannot be a joiner's placeholder.
-  if (!spaceNames.has(spaceId) && parts.spaceNameBox) {
-    spaceNames.set(spaceId, parts.spaceNameBox);
-    broadcastSpace(spaceId, { type: 'space-renamed', spaceId, box: parts.spaceNameBox });
-    adopted.push('name');
-  }
-  if (adopted.length > 0) {
-    console.log(`[seed-moderation] space ${logTag(spaceId)} restored ${adopted.join(', ')} from owner's persisted copy`);
-  }
+  adoptSpaceSeed(conn.space, { fallbackUrls: msg.fallbackUrls, spaceNameBox: msg.spaceNameBox, noteBox: msg.noteBox });
 }
 
 /**
@@ -268,8 +244,8 @@ export function adoptLedger(spaceId: string, ledger: SpaceLedger, live: boolean)
   if (!head || head.gen !== ledger.gen || !ledgerAbove(ledger, spaceLedgers.get(spaceId))) return false;
   if (!signedBy(head.ownerId, ledgerStatement(spaceId, ledger), ledger.sig)) return false;
   // Whatever its lock: a later re-seed that locks shares this window, and a server already holding a ledger kept its roster.
-  if (!live && !spaceLedgers.has(spaceId)) spaceLockGrace.set(spaceId, Date.now() + ROSTER_EXPIRY_MS);
-  spaceLedgers.set(spaceId, ledger);
+  if (!live && !spaceLedgers.has(spaceId)) openLockGrace(spaceId);
+  writeLedger(spaceId, ledger);
 
   const before = spaceBans.get(spaceId);
   const bans = new Map(ledger.bans.map((b) => [b.userId, b.nameBox]));
@@ -284,7 +260,7 @@ export function adoptLedger(spaceId: string, ledger: SpaceLedger, live: boolean)
     const on = ledger.switches[name];
     const held = spaceSwitches.get(spaceId)?.[name];
     if (on === undefined || held === on) continue;
-    if (name === 'locked' && live) spaceLockGrace.delete(spaceId);
+    if (name === 'locked' && live) endLockGrace(spaceId);
     recordSwitch(spaceId, name, on);
     if (on || held !== undefined) broadcastSpace(spaceId, { type: 'space-switch-state', spaceId, name, on });
   }

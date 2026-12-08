@@ -4,9 +4,12 @@ import { Avatar } from './Avatar';
 import { contextMenuAnchor } from './ContextMenu';
 import { useOwnCustomStatus } from '../hooks/useCustomStatus';
 import { usePresence } from '../hooks/usePresence';
-import { formatStatusLine } from '../lib/customStatus';
+import { formatStatusLine, statusLineOf } from '../lib/customStatus';
+import { usePlaying } from '../lib/playing';
 import { setVolume, toggleMute, usePeerVolume } from '../lib/peerVolumes';
 import type { StageView } from '../lib/stage';
+import { popOutStage } from '../lib/stageWindow';
+import { openUserMenu } from '../lib/userMenu';
 import { joinVideo, leaveVideo } from '../lib/videoSubscriptions';
 import { ScreenView } from './ScreenView';
 
@@ -16,12 +19,10 @@ interface StageProps {
   holder: StageHolder;
   fillScreen: boolean;
   onToggleFillScreen: () => void;
-  selfMuted: boolean;
-  selfDeafened: boolean;
   windowVisible: boolean;
   watcherNames: string[];
-  /** Opens the holder's user menu on a right-click of the stage. */
-  onUserContextMenu?: (userId: string, name: string, x: number, y: number) => void;
+  /** In the stage window: no Pop out, and no right-click menu, which would open in the main window. */
+  inWindow?: boolean;
 }
 
 /** The stage slot: the holder's stream, a Watch offer, or the wait for a subscribed stream with Stop watching. */
@@ -31,25 +32,25 @@ export function Stage({
   holder,
   fillScreen,
   onToggleFillScreen,
-  selfMuted,
-  selfDeafened,
   windowVisible,
   watcherNames,
-  onUserContextMenu,
+  inWindow = false,
 }: StageProps): React.JSX.Element {
   const screenAudioLevel = usePeerVolume('screen', holder.userId);
   const peerStatusLine = usePresence((s) => {
-    const c = s.peers.find((p) => p.id === holder.peerId)?.customStatus;
-    return formatStatusLine(c?.emoji ?? '', c?.text ?? '');
+    const p = s.peers.find((q) => q.id === holder.peerId);
+    const line = statusLineOf(p?.customStatus, p?.playing);
+    return formatStatusLine(line.emoji, line.text);
   });
   const { customStatus: ownStatus } = useOwnCustomStatus();
-  const statusLine = holder.self ? formatStatusLine(ownStatus?.emoji ?? '', ownStatus?.text ?? '') : peerStatusLine;
+  const ownLine = statusLineOf(ownStatus, usePlaying((s) => s.playing));
+  const statusLine = holder.self ? formatStatusLine(ownLine.emoji, ownLine.text) : peerStatusLine;
   const onContextMenu =
-    !holder.self && onUserContextMenu
+    !holder.self && !inWindow
       ? (e: React.MouseEvent) => {
           e.preventDefault();
           const p = contextMenuAnchor(e);
-          onUserContextMenu(holder.userId, holder.name, p.x, p.y);
+          openUserMenu(holder.userId, holder.name, p.x, p.y);
         }
       : undefined;
   if (view.show === 'stream') {
@@ -72,10 +73,10 @@ export function Stage({
         onLeave={!view.self ? () => leaveVideo(holder.userId) : undefined}
         onContextMenu={onContextMenu}
         canTakeOffStage={view.self && view.kind === 'camera'}
+        canSwitchSource={view.self && view.kind === 'screen' && !inWindow}
         fillScreen={fillScreen}
         onToggleFillScreen={onToggleFillScreen}
-        selfMuted={selfMuted}
-        selfDeafened={selfDeafened}
+        onPopOut={inWindow ? undefined : popOutStage}
       />
     );
   }

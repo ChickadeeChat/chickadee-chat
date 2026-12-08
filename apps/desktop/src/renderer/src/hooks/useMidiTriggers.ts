@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { parseBindingId } from '../lib/keybindConflicts';
 import { parseMidiMessage } from '../lib/midi';
 import { normalizeKeybindMidiNotes, resolveNoteBindings } from '../lib/midiBindings';
-import { armMidiLearn, readMidiLearn, setMidiStatus } from '../lib/midiLearn';
+import { armMidiLearn, readMidiLearn, setMidiLastNote, setMidiStatus } from '../lib/midiLearn';
 import { readSetting, writeSetting } from '../lib/settings';
 import { setGroupNote, setNoteAt, useSoundboardBindings } from './useSoundboardBindings';
 import { useSetting } from './useSetting';
@@ -92,6 +92,7 @@ export function useMidiTriggers({ onPress, onRelease }: MidiTriggersArgs): void 
 
     let cancelled = false;
     let access: MIDIAccess | null = null;
+    let loggedInputs: string | null = null;
     // input id -> note -> the id it pressed, so an unplugged pad still releases its hold.
     const held = new Map<string, Map<number, string>>();
     const releaseHeld = (inputId: string): void => {
@@ -103,39 +104,49 @@ export function useMidiTriggers({ onPress, onRelease }: MidiTriggersArgs): void 
     const handleMessage = (inputId: string, event: MIDIMessageEvent): void => {
       const parsed = parseMidiMessage(event.data);
       if (!parsed) return;
-      const learning = readMidiLearn().learnTarget;
-      if (learning !== null) {
-        // Capture on the DOWN edge only, so lifting off the pad that just bound
-        // a note cannot immediately rebind whatever is armed next.
-        if (parsed.type === 'press') bindLearnedNote(learning, parsed.note);
+      const notes = held.get(inputId);
+      if (parsed.type === 'release') {
+        const heldId = notes?.get(parsed.note);
+        // No press recorded here (a learned pad's lift, a pad held before attach): a stray release would end a hold-mode Mute.
+        if (heldId === undefined) return;
+        notes?.delete(parsed.note);
+        releaseRef.current(heldId);
         return;
       }
-      const notes = held.get(inputId);
-      const heldId = notes?.get(parsed.note);
-      const id = heldId ?? bindingsRef.current.get(parsed.note);
-      if (id === undefined) return;
-      if (parsed.type === 'press') {
-        if (notes) notes.set(parsed.note, id);
-        else held.set(inputId, new Map([[parsed.note, id]]));
-        pressRef.current(id);
-      } else {
-        notes?.delete(parsed.note);
-        releaseRef.current(id);
+      setMidiLastNote(parsed.note);
+      // Capture on the DOWN edge only, so lifting off the pad that just bound
+      // a note cannot immediately rebind whatever is armed next.
+      const learning = readMidiLearn().learnTarget;
+      if (learning !== null) {
+        bindLearnedNote(learning, parsed.note);
+        return;
       }
+      const id = notes?.get(parsed.note) ?? bindingsRef.current.get(parsed.note);
+      if (id === undefined) return;
+      if (notes) notes.set(parsed.note, id);
+      else held.set(inputId, new Map([[parsed.note, id]]));
+      pressRef.current(id);
     };
 
     /** Re-attach to every input; called again on statechange so hot-plug works. */
     const attach = (): void => {
       if (!access || cancelled) return;
       const live = new Set<string>();
+      const list: string[] = [];
       access.inputs.forEach((input, inputId) => {
         // Chromium can keep an unplugged port in the map, marked disconnected.
         if (input.state === 'disconnected') return;
         input.onmidimessage = (event) => handleMessage(inputId, event);
         live.add(inputId);
+        list.push(input.name ?? 'unnamed');
       });
       for (const inputId of [...held.keys()]) if (!live.has(inputId)) releaseHeld(inputId);
       setMidiStatus(true, live.size);
+      const names = list.join(', ');
+      if (names !== loggedInputs) {
+        loggedInputs = names;
+        console.info(`[midi] ${live.size} input${live.size === 1 ? '' : 's'}${names ? `: ${names}` : ''}`);
+      }
     };
 
     void requestAccess({ sysex: false })
@@ -145,8 +156,10 @@ export function useMidiTriggers({ onPress, onRelease }: MidiTriggersArgs): void 
         granted.onstatechange = attach;
         attach();
       })
-      .catch(() => {
-        if (!cancelled) setMidiStatus(false, 0);
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        console.warn(`[midi] access refused: ${err instanceof Error ? err.name : 'unknown'}`);
+        setMidiStatus(false, 0);
       });
 
     return () => {

@@ -14,6 +14,7 @@ import {
   rebuiltHealth,
   receiveRelink,
   reconcileMesh,
+  selectedPairRttMs,
   selectedPairTypes,
   sumInboundAudioPackets,
   type HealthPhase,
@@ -44,6 +45,15 @@ describe('sumInboundAudioPackets', () => {
     expect(sumInboundAudioPackets([])).toBe(0);
     expect(sumInboundAudioPackets([{ type: 'transport' }])).toBe(0);
   });
+
+  it('sums the lost packets of the same entries when asked', () => {
+    const entries = [
+      { type: 'inbound-rtp', kind: 'audio', packetsReceived: 100, packetsLost: 3 },
+      { type: 'inbound-rtp', kind: 'audio', packetsReceived: 40 },
+      { type: 'inbound-rtp', kind: 'video', packetsLost: 50 },
+    ];
+    expect(sumInboundAudioPackets(entries, 'packetsLost')).toBe(3);
+  });
 });
 
 describe('selectedPairTypes', () => {
@@ -72,6 +82,13 @@ describe('selectedPairTypes', () => {
 
   it('is null with no selected pair', () => {
     expect(selectedPairTypes(new Map<string, unknown>(candidates))).toBeNull();
+  });
+
+  it("reads the selected pair's round trip in whole ms, or null before one is measured", () => {
+    const report = (pair: object) => new Map<string, unknown>([['p', { type: 'candidate-pair', ...pair }], ['t', { type: 'transport', selectedCandidatePairId: 'p' }]]);
+    expect(selectedPairRttMs(report({ currentRoundTripTime: 0.0426 }))).toBe(43);
+    expect(selectedPairRttMs(report({}))).toBeNull();
+    expect(selectedPairRttMs(new Map())).toBeNull();
   });
 });
 
@@ -149,6 +166,21 @@ describe('evaluateHealth: connect timeout (lost offer/answer)', () => {
     const t = T0 + MESH_CONNECT_TIMEOUT_MS;
     const { next } = evaluateHealth(initialHealth(T0), 'connecting', 0, t);
     expect(next.createdAt).toBe(t);
+  });
+});
+
+describe('evaluateHealth: a stuck offer', () => {
+  it('relinks a live link whose offer went unanswered even when sent again, though its audio still flows', () => {
+    const { next, action } = evaluateHealth(liveHealth(), 'connected', 600, T0 + 2000, true);
+    expect(action).toBe('relink');
+    expect(next).toMatchObject({ phase: 'relinking', relinkAttempts: 1, deadline: T0 + 2000 + RELINK_VERIFY_MS });
+  });
+
+  it('leaves a link already recovering or given up to its own ladder', () => {
+    for (const phase of ['restarting', 'relinking', 'failed'] as const) {
+      const h: LinkHealth = { ...liveHealth(), phase, deadline: T0 + 60_000 };
+      expect(evaluateHealth(h, 'connected', 500, T0 + 2000, true).action).toBe('none');
+    }
   });
 });
 

@@ -736,7 +736,7 @@ describe('when we leave the room', () => {
     expect(latest(captured.mic, 'audio').stop).toHaveBeenCalled();
     expect(latest(captured.camera, 'video').stop).toHaveBeenCalled();
     expect(latest(captured.screen, 'video').stop).toHaveBeenCalled();
-    expect(readLocalCapture()).toEqual({ mic: null, micFailed: false, camera: null, screen: null });
+    expect(readLocalCapture()).toEqual({ mic: null, micFailed: false, camera: null, screen: null, screenSource: null });
     expect(readOutbound()).toEqual({ mic: null, camera: null, screen: null });
   });
 
@@ -1106,6 +1106,104 @@ describe('the screen share', () => {
 
     expect(captured.screen).toHaveLength(0);
     expect(readLocalCapture().screen).toBeNull();
+  });
+
+  describe('a source switch', () => {
+    const rawOf = (stream: MediaStream) => stream.getTracks();
+
+    function processAudio() {
+      const generators: { stop: ReturnType<typeof vi.fn>; kind: string }[] = [];
+      vi.stubGlobal(
+        'MediaStreamTrackGenerator',
+        class {
+          kind = 'audio';
+          id = `gen-${generators.length}`;
+          stop = vi.fn();
+          writable = { getWriter: () => ({ write: () => Promise.resolve(), close: () => Promise.resolve() }) };
+          constructor() {
+            generators.push(this);
+          }
+        },
+      );
+      return generators;
+    }
+
+    async function sharing(mode: string) {
+      const devices = withDevices();
+      const setShareSource = vi.fn(() => Promise.resolve(mode));
+      Object.assign(window.chickadee, {
+        stopScreenAudioCapture,
+        setShareSource,
+        onScreenAudioFrame: () => vi.fn(),
+        onScreenAudioCaptureEnded: () => vi.fn(),
+      });
+      joinRoom('room-1');
+      startScreenShare('screen:1', true);
+      await flush();
+      return { ...devices, setShareSource };
+    }
+
+    it('keeps the wire stream, swaps in the new tracks and stops the old capture', async () => {
+      const { captured } = await sharing('system');
+      const wire = readOutbound().screen!;
+      const first = rawOf(captured.screen[0]!);
+      const sent: (MediaStream | null)[] = [];
+      const off = subscribeOutbound((out) => sent.push(out.screen));
+
+      startScreenShare('screen:2', true);
+      await flush();
+      off();
+
+      expect(readOutbound().screen).toBe(wire);
+      expect(sent).toEqual([wire]);
+      expect(wire.getTracks()).toEqual(rawOf(captured.screen[1]!));
+      for (const track of first) expect(track.stop).toHaveBeenCalled();
+      expect(readLocalCapture().screenSource).toBe('screen:2');
+      expect(readLocalCapture().screen).toBe(captured.screen[1]);
+    });
+
+    it('keeps the process-audio generator from window to window, and drops it for none', async () => {
+      const generators = processAudio();
+      const { captured, setShareSource } = await sharing('process');
+      const wire = readOutbound().screen!;
+      expect(generators).toHaveLength(1);
+
+      startScreenShare('window:2:0', true);
+      await flush();
+      expect(generators).toHaveLength(1);
+      expect(wire.getTracks()).toContain(generators[0]);
+      expect(generators[0]!.stop).not.toHaveBeenCalled();
+      expect(wire.getTracks()).toHaveLength(rawOf(captured.screen[1]!).length + 1);
+
+      setShareSource.mockResolvedValueOnce('none');
+      startScreenShare('screen:1', false);
+      await flush();
+      expect(wire.getTracks()).not.toContain(generators[0]);
+      expect(generators[0]!.stop).toHaveBeenCalled();
+    });
+
+    it('ends the share when the new capture fails', async () => {
+      const { setShareSource } = await sharing('system');
+      setShareSource.mockResolvedValueOnce('none');
+      vi.spyOn(navigator.mediaDevices, 'getDisplayMedia').mockRejectedValueOnce(new Error('denied'));
+      startScreenShare('screen:2', false);
+      await flush();
+
+      expect(readLocalCapture().screen).toBeNull();
+      expect(readOutbound().screen).toBeNull();
+    });
+
+    it('discards the new capture when the share is stopped meanwhile', async () => {
+      const { captured } = await sharing('system');
+      const pick = pendingPick();
+      startScreenShare('screen:2', false);
+      stopScreenShare();
+      pick.answer('system');
+      await flush();
+
+      expect(readLocalCapture().screen).toBeNull();
+      for (const track of rawOf(captured.screen[1]!)) expect(track.stop).toHaveBeenCalled();
+    });
   });
 
   it('records the share as stopped, and sends the same wire stream after a restart', async () => {

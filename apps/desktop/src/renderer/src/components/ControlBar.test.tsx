@@ -3,6 +3,8 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 import { readSetting, store, writeSettings } from '../lib/settings';
 import { resetPresence, writePresence } from '../lib/presence';
+import { resetMuted, writeMuted } from '../lib/mute';
+import { resetDeafened } from '../lib/deafen';
 import { resetTransmitting, writeTransmitting } from '../lib/transmit';
 import { joinRoom, leaveRoom, resetCurrentRoom } from '../lib/currentRoom';
 import { closeModal, readOpenModal } from '../lib/modals';
@@ -21,6 +23,8 @@ describe('ControlBar', () => {
   beforeEach(() => {
     capture.reset();
     resetTransmitting();
+    resetMuted();
+    resetDeafened();
     writeSettings({
       spaces: [{ id: 's', name: 'S', rooms: [{ id: 'general', label: 'General', icon: 'i' }] }],
       activeSpaceId: 's',
@@ -46,8 +50,6 @@ describe('ControlBar', () => {
   });
 
   const voice = (over: Partial<Props['voice']> = {}): Props['voice'] => ({
-    muted: false,
-    deafened: false,
     toggleMute: vi.fn(),
     toggleDeafen: vi.fn(),
     ...over,
@@ -56,7 +58,6 @@ describe('ControlBar', () => {
     online: true,
     voice: voice(),
     onReact: vi.fn(),
-    reactionsOff: false,
     onLeave: vi.fn(),
     fillScreen: false,
   };
@@ -66,6 +67,7 @@ describe('ControlBar', () => {
   describe('the video menu spotlights our camera', () => {
     const SPOTLIGHT = 'Spotlight your camera';
     const openVideoMenu = (): void => void fireEvent.click(screen.getByTitle('Video settings'));
+    beforeEach(() => writeSettings({ defaultVideoAction: 'camera' }));
 
     it('while it is on and off the stage, closing as it does', () => {
       const sent: OutboxMessage[] = [];
@@ -85,12 +87,90 @@ describe('ControlBar', () => {
       expect(screen.queryByText(SPOTLIGHT)).toBeNull();
     });
 
+    it('never under the Screen tab', () => {
+      writeSettings({ defaultVideoAction: 'screen' });
+      capture.set({ camera: STREAM });
+      render(<ControlBar {...baseProps} />);
+      openVideoMenu();
+      expect(screen.queryByText(SPOTLIGHT)).toBeNull();
+    });
+
     it('never while it already holds the stage', () => {
       capture.set({ camera: STREAM });
       act(() => writePresence((s) => ({ ...s, selfId: 'me-sess', spotlightHolderId: 'me-sess', spotlightKind: 'camera' })));
       render(<ControlBar {...baseProps} />);
       openVideoMenu();
       expect(screen.queryByText(SPOTLIGHT)).toBeNull();
+    });
+  });
+
+  describe('the bar stays live under its menus', () => {
+    // Not by title: the open menu's cog shares it.
+    const videoChevron = (): HTMLElement => document.querySelector<HTMLElement>('.control-bar__stage .ctrl-btn--chevron')!;
+    const videoMenuOpen = (): boolean => document.querySelector('.audio-menu') !== null;
+
+    it('a button closes the menu and still acts', () => {
+      const toggleMute = vi.fn();
+      render(<ControlBar {...baseProps} voice={voice({ toggleMute })} />);
+      fireEvent.click(videoChevron());
+      expect(videoMenuOpen()).toBe(true);
+      fireEvent.click(screen.getByRole('button', { name: 'Mute' }));
+      expect(toggleMute).toHaveBeenCalledTimes(1);
+      expect(videoMenuOpen()).toBe(false);
+    });
+
+    it("the open menu's chevron closes it, another chevron switches to its own", () => {
+      render(<ControlBar {...baseProps} />);
+      fireEvent.click(videoChevron());
+      fireEvent.click(videoChevron());
+      expect(videoMenuOpen()).toBe(false);
+
+      fireEvent.click(videoChevron());
+      fireEvent.click(screen.getByRole('button', { name: 'Input settings' }));
+      expect(videoChevron().getAttribute('aria-expanded')).toBe('false');
+      expect(screen.getByRole('button', { name: 'Input settings' }).getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('the status menu closes on a bar button, and its own button toggles it', () => {
+      const toggleDeafen = vi.fn();
+      render(<ControlBar {...baseProps} voice={voice({ toggleDeafen })} />);
+      const profile = screen.getByRole('button', { name: 'Change status' });
+      const statusOpen = (): boolean => document.querySelector('.self-status-menu') !== null;
+      fireEvent.click(profile);
+      fireEvent.click(profile);
+      expect(statusOpen()).toBe(false);
+
+      fireEvent.click(profile);
+      fireEvent.click(screen.getByRole('button', { name: 'Deafen' }));
+      expect(toggleDeafen).toHaveBeenCalledTimes(1);
+      expect(statusOpen()).toBe(false);
+    });
+  });
+
+  describe('the video menu switches the share source', () => {
+    const SWITCH = 'Switch source';
+    const openVideoMenu = (): void => void fireEvent.click(screen.getByTitle('Video settings'));
+
+    it('while sharing, opening the picker', () => {
+      capture.set({ screen: STREAM });
+      render(<ControlBar {...baseProps} />);
+      openVideoMenu();
+      fireEvent.click(screen.getByText(SWITCH));
+      expect(readOpenModal()).toEqual({ kind: 'screenPicker' });
+    });
+
+    it('never when not sharing', () => {
+      render(<ControlBar {...baseProps} />);
+      openVideoMenu();
+      expect(screen.queryByText(SWITCH)).toBeNull();
+    });
+
+    it('never under the Camera tab', () => {
+      writeSettings({ defaultVideoAction: 'camera' });
+      capture.set({ screen: STREAM });
+      render(<ControlBar {...baseProps} />);
+      openVideoMenu();
+      expect(screen.queryByText(SWITCH)).toBeNull();
     });
   });
 
@@ -121,6 +201,7 @@ describe('ControlBar', () => {
 
   it('renders Stop Cam in live state and still leaves on one click while camera is on', () => {
     const onLeave = vi.fn();
+    writeSettings({ defaultVideoAction: 'camera' });
     capture.set({ camera: STREAM });
     render(<ControlBar {...baseProps} onLeave={onLeave} />);
 
@@ -240,12 +321,12 @@ describe('ControlBar', () => {
   });
 
   it('flags the open menu on its chevron and styles an off mic as muted', () => {
-    const { rerender } = render(<ControlBar {...baseProps} />);
+    render(<ControlBar {...baseProps} />);
     fireEvent.click(screen.getByRole('button', { name: 'Input settings' }));
     expect(screen.getByRole('button', { name: 'Input settings' }).getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByRole('button', { name: 'Output settings' }).getAttribute('aria-expanded')).toBe('false');
 
-    rerender(<ControlBar {...baseProps} voice={voice({ muted: true })} />);
+    act(() => writeMuted(true));
     expect(screen.getByRole('button', { name: 'Unmute' }).classList.contains('ctrl-btn--muted')).toBe(true);
   });
 
@@ -258,6 +339,52 @@ describe('ControlBar', () => {
     expect(screen.queryByText('Max resolution')).toBeNull();
     act(() => writeSettings({ compactMode: false }));
     expect(screen.queryByText('Max resolution')).toBeNull();
+  });
+
+  it('shows the menu tab a dot while its source runs unpicked, and the bar its stop beside the tab source', () => {
+    capture.set({ camera: STREAM });
+    const { container } = render(<ControlBar {...baseProps} />);
+    const labels = (): (string | null)[] =>
+      [...container.querySelectorAll('.control-bar__stage .ctrl-group > .ctrl-btn')].map((b) => b.getAttribute('aria-label'));
+    expect(labels()).toEqual(['Share', 'Stop Cam']);
+    fireEvent.click(screen.getByRole('button', { name: 'Video settings' }));
+    expect(screen.getByText('Camera').querySelector('.live-dot')).not.toBeNull();
+    fireEvent.click(screen.getByText('Camera'));
+    expect(labels()).toEqual(['Stop Cam']);
+    const stopCam = screen.getByRole('button', { name: 'Stop Cam' });
+    expect(stopCam.classList.contains('ctrl-btn--live')).toBe(true);
+    expect(container.querySelector('.live-dot')).toBeNull();
+
+    fireEvent.click(stopCam);
+    expect(capture.toggleCamera).toHaveBeenCalledTimes(1);
+    expect(readOpenModal()).toBeNull();
+  });
+
+  it('splits Share | Camera while both run, each half stopping its own source', () => {
+    capture.set({ camera: STREAM, screen: STREAM });
+    const { container } = render(<ControlBar {...baseProps} />);
+    const halves = [...container.querySelectorAll('.control-bar__stage .ctrl-group > .ctrl-btn')];
+    expect(halves.map((b) => b.getAttribute('aria-label'))).toEqual(['Stop Share', 'Stop Cam']);
+    expect(halves.every((b) => b.classList.contains('ctrl-btn--live'))).toBe(true);
+
+    fireEvent.click(halves[0]);
+    expect(capture.stopScreenShare).toHaveBeenCalledTimes(1);
+    fireEvent.click(halves[1]);
+    expect(capture.toggleCamera).toHaveBeenCalledTimes(1);
+  });
+
+  it('under the Camera tab with a share live, shows Stop Share beside Camera, which starts the camera', () => {
+    writeSettings({ defaultVideoAction: 'camera' });
+    capture.set({ screen: STREAM });
+    const { container } = render(<ControlBar {...baseProps} />);
+    const halves = [...container.querySelectorAll('.control-bar__stage .ctrl-group > .ctrl-btn')];
+    expect(halves.map((b) => b.getAttribute('aria-label'))).toEqual(['Stop Share', 'Camera']);
+    expect(halves[0].classList.contains('ctrl-btn--live')).toBe(true);
+    expect(halves[1].classList.contains('ctrl-btn--default')).toBe(true);
+
+    fireEvent.click(halves[1]);
+    expect(capture.toggleCamera).toHaveBeenCalledTimes(1);
+    expect(readOpenModal()).toBeNull();
   });
 
   it('opens the screen picker from the share button, and stops an active share instead', () => {

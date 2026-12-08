@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { useFolderBrowserTarget } from '../hooks/useFolderBrowserTarget';
 import type { FileTransfers } from '../hooks/useFileTransfers';
 import { closeFolderBrowser } from '../lib/folderBrowser';
+import { usePersonReach } from '../lib/personReach';
 import { showToast } from '../lib/toasts';
 
 const SharedFolderBrowser = lazy(() =>
@@ -10,18 +11,17 @@ const SharedFolderBrowser = lazy(() =>
 );
 
 interface FolderBrowserHostProps {
-  /** Who shares a folder this client may browse; the browser closes when its host leaves it. */
-  browsable: ReadonlySet<string>;
   loadCatalog: FileTransfers['loadCatalog'];
   download: FileTransfers['download'];
   poll: boolean;
 }
 
 /** The peer's shared folder, open over the shell wherever a row or menu asked for it. */
-export function FolderBrowserHost({ browsable, loadCatalog, download, poll }: FolderBrowserHostProps): React.JSX.Element | null {
+export function FolderBrowserHost({ loadCatalog, download, poll }: FolderBrowserHostProps): React.JSX.Element | null {
   const target = useFolderBrowserTarget();
+  const { browsable } = usePersonReach(target?.userId ?? '');
   useEffect(() => {
-    if (!target || browsable.has(target.userId)) return;
+    if (!target || browsable) return;
     closeFolderBrowser();
     showToast(`${target.name}'s shared folder is no longer available.`, { ms: 4000, icon: FolderX });
   }, [target, browsable]);

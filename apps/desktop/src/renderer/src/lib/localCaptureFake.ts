@@ -1,8 +1,8 @@
-import { useSyncExternalStore } from 'react';
 import { vi, type Mock } from 'vitest';
+import { useSlice } from '../hooks/useSlice';
 import type { LocalCapture } from './localCapture';
 
-const INITIAL: LocalCapture = { mic: null, micFailed: false, camera: null, screen: null };
+const INITIAL: LocalCapture = { mic: null, micFailed: false, camera: null, screen: null, screenSource: null };
 let state = INITIAL;
 const listeners = new Set<() => void>();
 
@@ -16,7 +16,7 @@ const subscribeLocalCapture = (listener: () => void): (() => void) => {
 interface LocalCaptureFake {
   readLocalCapture: () => LocalCapture;
   subscribeLocalCapture: (listener: () => void) => () => void;
-  useLocalCapture: <T>(select: (capture: LocalCapture) => T) => T;
+  useLocalCapture: <T>(select: (capture: LocalCapture) => T, isEqual?: (a: T, b: T) => boolean) => T;
   toggleCamera: Mock<() => void>;
   stopCamera: Mock<() => void>;
   startScreenShare: Mock<(sourceId: string, withAudio: boolean) => void>;
@@ -31,7 +31,8 @@ interface LocalCaptureFake {
 export const localCaptureFake: LocalCaptureFake = {
   readLocalCapture: (): LocalCapture => state,
   subscribeLocalCapture,
-  useLocalCapture: <T>(select: (capture: LocalCapture) => T): T => useSyncExternalStore(subscribeLocalCapture, () => select(state)),
+  useLocalCapture: <T>(select: (capture: LocalCapture) => T, isEqual?: (a: T, b: T) => boolean): T =>
+    useSlice(subscribeLocalCapture, () => state, select, isEqual),
   toggleCamera: vi.fn(),
   stopCamera: vi.fn(),
   startScreenShare: vi.fn(),
@@ -44,6 +45,7 @@ export const localCaptureFake: LocalCaptureFake = {
   },
   reset(): void {
     state = INITIAL;
+    for (const listener of listeners) listener();
     for (const fn of [this.toggleCamera, this.stopCamera, this.startScreenShare, this.stopScreenShare, this.setMicEnabled]) fn.mockReset();
     this.holdMic.mockReset().mockImplementation(() => () => {});
   },

@@ -352,7 +352,7 @@ describe('push offers', () => {
 });
 
 describe('member boxes', () => {
-  const DND: StatusBody = { status: 'dnd', customStatus: { emoji: '', text: 'raid' } };
+  const DND: StatusBody = { status: 'dnd', customStatus: { emoji: '', text: 'raid' }, playing: null };
   /** A member as their own client publishes them, before anything has opened. */
   const wire = async (userId: string, name: string, status: StatusBody, key = KEY) =>
     see({
@@ -812,18 +812,34 @@ describe('linkVerdict', () => {
     seat('');
     const { spacePresence } = presence.readPresence();
     const gated = cipher.directLinkSummary(spacePresence);
-    expect(gated).toMatchObject({ linkable: '', gates: 'peer-ada\ttheirs' });
+    expect([...gated.linkable]).toEqual([]);
+    expect([...gated.gates]).toEqual([['peer-ada', 'theirs']]);
     expect(cipher.directLinkSummary(spacePresence)).toBe(gated);
 
     seat(await proof(U_ada));
-    await vi.waitFor(() => expect(cipher.directLinkSummary(presence.readPresence().spacePresence)).toMatchObject({ linkable: U_ada, gates: '' }));
+    await vi.waitFor(() => {
+      const now = cipher.directLinkSummary(presence.readPresence().spacePresence);
+      expect([...now.linkable]).toEqual([U_ada]);
+      expect(now.gates.size).toBe(0);
+    });
   });
 
   it('leaves a member who left out of who we link with', async () => {
     seat(await proof(U_ada));
-    await vi.waitFor(() => expect(cipher.directLinkSummary(presence.readPresence().spacePresence).linkable).toBe(U_ada));
+    await vi.waitFor(() => expect([...cipher.directLinkSummary(presence.readPresence().spacePresence).linkable]).toEqual([U_ada]));
     presence.writePresence((p) => ({ ...p, spacePresence: p.spacePresence.map((e) => ({ ...e, leftAt: 1 })) }));
-    expect(cipher.directLinkSummary(presence.readPresence().spacePresence).linkable).toBe('');
+    expect(cipher.directLinkSummary(presence.readPresence().spacePresence).linkable.size).toBe(0);
+  });
+
+  it('links with a member whose whispers are off but does not whisper to them', async () => {
+    const whisperKey = await proof(U_ada);
+    presence.writePresence((p) => ({
+      ...p,
+      selfId: 'peer-me',
+      spacePresence: [{ peer: { id: 'peer-ada', userId: U_ada, displayName: 'ada', whisperKey, whispersOff: true } as SeenPeer, roomId: null }],
+    }));
+    await vi.waitFor(() => expect(cipher.directLinkSummary(presence.readPresence().spacePresence).linkable.has(U_ada)).toBe(true));
+    expect(cipher.directLinkSummary(presence.readPresence().spacePresence).whisperable.has(U_ada)).toBe(false);
   });
 });
 

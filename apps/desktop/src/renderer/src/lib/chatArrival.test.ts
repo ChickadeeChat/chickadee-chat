@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ChatImageMeta, ChatReplay, ServerMessage } from '@chickadee/shared';
 import type { SeenPeer } from './peerBoxes';
-import { STALE_LINE_MS, arrivalOf as arrivalOrDrop, isStaleLine, ownMessage, replayOf, rollArrival, type ArrivalLog, type Scene } from './chatArrival';
+import { STALE_LINE_MS, arrivalOf as arrivalOrDrop, chatToastId, chatToastOf, isStaleLine, ownMessage, replayOf, rollArrival, type ArrivalLog, type Scene } from './chatArrival';
 import { SPACE_CHAT_KEY } from './chatTypes';
 import { whisperLogKey } from './whisper';
 
@@ -143,7 +143,7 @@ describe('arrivalOf: a whisper', () => {
           expect(a.countUnread).toBe(!shown);
           expect(a.cue).toBe(muted ? null : shown ? 'chat' : 'chat-mention');
           expect(a.taskbar).toBe(!muted && !focused);
-          expect(a.notify).toEqual(!muted && !focused ? { kind: 'whisper', title: 'Ada whispered you', body: text, id: whisperLogKey('t1') } : null);
+          expect(a.notify).toEqual(!muted && !focused ? { kind: 'whisper', title: 'Ada whispered you', body: text } : null);
           expect(a.speak).toBe(false);
         });
       }
@@ -158,8 +158,19 @@ describe('arrivalOf: a whisper', () => {
 
   it('shows a photo-only whisper as "Photo" and names an absent sender "Someone"', () => {
     const a = arrivalOf(whisper(), wire, { text: '', image }, scene({ focused: false, peers: [] }));
-    expect(a.notify).toEqual({ kind: 'whisper', title: 'Someone whispered you', body: 'Photo', id: whisperLogKey('t1') });
+    expect(a.notify).toEqual({ kind: 'whisper', title: 'Someone whispered you', body: 'Photo' });
     expect(a.message.image).toEqual(image);
+  });
+});
+
+describe('chatToastId', () => {
+  it('names a mention by its line and a whisper by its thread, and reads both back', () => {
+    expect(chatToastOf(chatToastId('s1', SPACE_CHAT_KEY, 'm1'))).toEqual({ spaceId: 's1', logKey: SPACE_CHAT_KEY, mid: 'm1' });
+    expect(chatToastOf(chatToastId('s1', whisperLogKey('t1')))).toEqual({ spaceId: 's1', logKey: whisperLogKey('t1') });
+  });
+
+  it("reads another feature's toast id as none", () => {
+    expect(chatToastOf('3b241101-e2bb-4255-8caf-4136c566a962')).toBeNull();
   });
 });
 

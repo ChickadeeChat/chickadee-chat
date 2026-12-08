@@ -44,6 +44,7 @@ export interface AboutModalProps {
   updateVersion: string | null;
   updateError: string | null;
   onCheckForUpdates: () => void;
+  onInstall: () => void;
   initialTab?: AboutTabId;
 }
 
@@ -55,11 +56,11 @@ function updateStatusLabel(status: UpdateStatus, version: string | null, error: 
     case 'not-available':
       return "You're up to date.";
     case 'available':
-      return `Update available (v${version})`;
+      return `Update available · v${version}`;
     case 'downloading':
       return 'Downloading update…';
     case 'downloaded':
-      return `Update v${version} ready. Restart to install.`;
+      return `Update ready · v${version}`;
     case 'error':
       return `Couldn't check for updates${error ? `: ${error}` : ''}`;
     default:
@@ -73,6 +74,7 @@ export function AboutModal({
   updateVersion,
   updateError,
   onCheckForUpdates,
+  onInstall,
   initialTab = 'about',
 }: AboutModalProps): React.JSX.Element {
   const [activeTab, setActiveTab] = useState<AboutTabId>(initialTab);
@@ -127,6 +129,11 @@ export function AboutModal({
                 Report a problem
               </button>
               {statusLabel && <p className="about-modal__update-status">{statusLabel}</p>}
+              {updateStatus === 'downloaded' && (
+                <button className="btn btn--primary btn--compact" onClick={onInstall}>
+                  Restart &amp; Update
+                </button>
+              )}
             </div>
           </SettingsCard>
 

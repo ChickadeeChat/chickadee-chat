@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UpdateCard } from './UpdateCard';
 
 const noop = (): void => {};
@@ -8,17 +8,20 @@ const noop = (): void => {};
 afterEach(cleanup);
 
 describe('UpdateCard', () => {
-  it('says a download failed and offers Download again', () => {
-    render(<UpdateCard status="available" version="1.0.0" percent={0} error="net::ERR_CONNECTION_RESET" releaseNotes={null} onDownload={noop} onInstall={noop} onDismiss={noop} />);
+  it('shows the downloaded update with Restart & Update', () => {
+    render(<UpdateCard version="1.0.0" releaseNotes={null} onInstall={noop} onDismiss={noop} />);
 
-    expect(screen.getByText('Download failed · Try again')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Download' })).toBeTruthy();
-    expect(screen.queryByText(/ERR_CONNECTION_RESET/)).toBeNull();
+    expect(screen.getByText('Update ready · v1.0.0')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Restart & Update' })).toBeTruthy();
   });
 
-  it('says nothing of a failure before any download', () => {
-    render(<UpdateCard status="available" version="1.0.0" percent={0} error={null} releaseNotes={null} onDownload={noop} onInstall={noop} onDismiss={noop} />);
+  it('offers Later, which keeps the update for the next quit', () => {
+    const onDismiss = vi.fn();
+    render(<UpdateCard version="1.0.0" releaseNotes={null} onInstall={noop} onDismiss={onDismiss} />);
 
-    expect(screen.queryByText(/Download failed/)).toBeNull();
+    const later = screen.getByRole('button', { name: 'Later' });
+    expect(later.getAttribute('title')).toBe('Later · installs when you quit');
+    fireEvent.click(later);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 });

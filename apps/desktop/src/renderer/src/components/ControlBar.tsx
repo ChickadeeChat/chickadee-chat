@@ -13,6 +13,7 @@ import {
   Headphones,
   HeadphoneOff,
   FolderOpen,
+  Gamepad2,
 } from 'lucide-react';
 import { AvatarBadge } from './AvatarBadge';
 import { AudioDeviceMenu } from './AudioDeviceMenu';
@@ -23,6 +24,8 @@ import { RoleStar } from './RoleStar';
 import { SelfStatusMenu } from './sidebar/SelfStatusMenu';
 import { INPUT_MODE_ICONS, INPUT_MODE_LABELS } from '../lib/inputModes';
 import { useOverlayOpen } from '../lib/overlays';
+import { useMicOff } from '../lib/mute';
+import { useDeafened } from '../lib/deafen';
 import { useSetting } from '../hooks/useSetting';
 import { useTransmitting } from '../hooks/useTransmitting';
 import { useOwnCustomStatus } from '../hooks/useCustomStatus';
@@ -30,13 +33,15 @@ import { useSelfUser } from '../hooks/useProfileSync';
 import { useShareHost } from '../hooks/useSharedFolderHost';
 import { cycleInputMode, type VoiceGate } from '../hooks/useVoiceGate';
 import { useRole } from '../lib/roles';
+import { useRoomFeatureOff } from '../lib/roomFeatures';
 import { store } from '../lib/settings';
-import { formatStatusExpiry, formatStatusLine } from '../lib/customStatus';
+import { formatStatusExpiry, formatStatusLine, statusLineOf } from '../lib/customStatus';
+import { usePlaying } from '../lib/playing';
 import { shareLabel } from '../lib/sharedFolderPolicy';
 import { useCurrentRoom } from '../hooks/useCurrentRoom';
-import { stopScreenShare, toggleCamera, useLocalCapture } from '../lib/localCapture';
+import { toggleCamera, useLocalCapture } from '../lib/localCapture';
+import { toggleScreenShare, videoHalves, type VideoSource } from '../lib/videoButton';
 import { useControlBarMenus, type BarMenu } from '../hooks/useControlBarMenus';
-import { openModal } from '../lib/modals';
 
 export type ButtonState = 'default' | 'muted' | 'leave' | 'fade' | 'live';
 
@@ -48,6 +53,7 @@ export function ControlButton({
   title,
   onClick,
   speaking,
+  expanded,
   onContextMenu,
 }: {
   icon: LucideIcon;
@@ -57,6 +63,8 @@ export function ControlButton({
   title?: string;
   onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
   speaking?: boolean;
+  /** Its popover is open: a click on it toggles that popover rather than closing it as an outside click. */
+  expanded?: boolean;
   onContextMenu?: (e: React.MouseEvent<HTMLButtonElement>) => void;
 }): React.JSX.Element {
   return (
@@ -67,6 +75,7 @@ export function ControlButton({
       disabled={disabled}
       title={title ?? label}
       aria-label={label}
+      aria-expanded={expanded}
     >
       <Icon size={20} className={speaking ? 'ctrl-btn__icon--speaking' : undefined} />
     </button>
@@ -88,7 +97,8 @@ function BarProfile({ online }: { online: boolean }): React.JSX.Element {
   const role = useRole(store.getUserId());
   const [menu, setMenu] = useState<{ anchor: DOMRect; focusStatus: boolean } | null>(null);
 
-  const statusLine = formatStatusLine(customStatus?.emoji ?? '', customStatus?.text ?? '');
+  const line = statusLineOf(customStatus, usePlaying((s) => s.playing));
+  const statusLine = formatStatusLine(line.emoji, line.text);
   // Only the local user sees the countdown: the deadline is a client-only
   // timestamp, so no peer could render it even if we wanted them to.
   const countdown = formatStatusExpiry(customStatusExpiresAt, Date.now());
@@ -107,7 +117,8 @@ function BarProfile({ online }: { online: boolean }): React.JSX.Element {
           setMenu((prev) => (prev ? null : { anchor, focusStatus }));
         }}
         aria-label="Change status"
-        title={statusLine ? `${name || 'You'}\n${statusLine}` : name || 'You'}
+        aria-expanded={menu !== null}
+        title={[name || 'You', statusLine, line.other].filter(Boolean).join('\n')}
       >
         <AvatarBadge
           avatarUrl={avatarUrl}
@@ -127,8 +138,11 @@ function BarProfile({ online }: { online: boolean }): React.JSX.Element {
           </span>
           {statusLine && (
             <span className="control-bar__status">
-              <span className="control-bar__status-text">{statusLine}</span>
-              {countdown && <span className="control-bar__status-expiry">{countdown}</span>}
+              <span className="control-bar__status-text">
+                {line.game && <Gamepad2 size={12} className="status-game" />}
+                {statusLine}
+              </span>
+              {countdown && !line.game && <span className="control-bar__status-expiry">{countdown}</span>}
             </span>
           )}
         </span>
@@ -140,12 +154,15 @@ function BarProfile({ online }: { online: boolean }): React.JSX.Element {
   );
 }
 
+const VIDEO_BUTTON: Record<VideoSource, Record<'live' | 'idle', { icon: LucideIcon; label: string }>> = {
+  camera: { live: { icon: VideoOff, label: 'Stop Cam' }, idle: { icon: Video, label: 'Camera' } },
+  screen: { live: { icon: ScreenShareOff, label: 'Stop Share' }, idle: { icon: ScreenShare, label: 'Share' } },
+};
+
 interface ControlBarProps {
   online: boolean;
-  voice: Pick<VoiceGate, 'muted' | 'deafened' | 'toggleMute' | 'toggleDeafen'>;
+  voice: Pick<VoiceGate, 'toggleMute' | 'toggleDeafen'>;
   onReact: (emoji: string) => void;
-  /** The room's settings switch reactions off: the button stays, disabled, and says why. */
-  reactionsOff: boolean;
   onLeave: () => void;
   /** Fill screen (toggled from the stage video itself) puts the bar into floating/auto-hide mode. */
   fillScreen: boolean;
@@ -156,10 +173,11 @@ export function ControlBar({
   online,
   voice,
   onReact,
-  reactionsOff,
   onLeave,
   fillScreen,
 }: ControlBarProps): React.JSX.Element {
+  // The room's settings switch reactions off: the button stays, disabled, and says why.
+  const reactionsOff = useRoomFeatureOff('reactions');
   // The stage group and Leave exist only in a room; the dock has no stage, so no stage group.
   const inRoom = useCurrentRoom() !== null;
   const [compact] = useSetting('compactMode');
@@ -169,12 +187,13 @@ export function ControlBar({
   const cameraEnabled = useLocalCapture((s) => s.camera != null);
   const sharingScreen = useLocalCapture((s) => s.screen != null);
   const overlayOpen = useOverlayOpen();
-  const micEnabled = !voice.muted;
+  const micEnabled = !useMicOff();
+  const deafened = useDeafened();
   const [activeVideoMode] = useSetting('defaultVideoAction');
   const [inputMode] = useSetting('inputMode');
   const [reactionsEnabled] = useSetting('reactionsEnabled');
   const [reactionsButtonEnabled] = useSetting('reactionsButtonEnabled');
-  const isBroadcasting = cameraEnabled || sharingScreen;
+  const halves = videoHalves({ camera: cameraEnabled, screen: sharingScreen }, activeVideoMode);
   const showStage = inRoom && !compact;
   const showReact = showStage && reactionsEnabled && reactionsButtonEnabled;
   const { closeMenu } = menus;
@@ -185,15 +204,14 @@ export function ControlBar({
     if (reactionsOff) closeMenu('reaction');
   }, [reactionsOff, closeMenu]);
 
-  const toggleShare = (): void => {
+  const shareClick = (): void => {
     menus.close();
-    if (sharingScreen) stopScreenShare();
-    else openModal({ kind: 'screenPicker' });
+    toggleScreenShare();
   };
 
   const menuOnRightClick = (menu: BarMenu) => (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
-    menus.openMenu(menu, e.currentTarget.getBoundingClientRect());
+    menus.toggleMenu(menu, e.currentTarget.getBoundingClientRect());
   };
 
   // Published on the shell so the compact dock's sidebar resize handle can run on past the bar beside it.
@@ -235,7 +253,7 @@ export function ControlBar({
               title="Input settings"
               aria-label="Input settings"
               aria-expanded={menu === 'input'}
-              onClick={(e) => menus.openMenu('input', e.currentTarget.getBoundingClientRect())}
+              onClick={(e) => menus.toggleMenu('input', e.currentTarget.getBoundingClientRect())}
             >
               <ChevronDown size={12} />
             </button>
@@ -243,10 +261,10 @@ export function ControlBar({
 
           <div className="ctrl-group">
             <ControlButton
-              icon={voice.deafened ? HeadphoneOff : Headphones}
-              label={voice.deafened ? 'Undeafen' : 'Deafen'}
-              state={voice.deafened ? 'muted' : 'default'}
-              title={voice.deafened ? 'Undeafen' : 'Deafen'}
+              icon={deafened ? HeadphoneOff : Headphones}
+              label={deafened ? 'Undeafen' : 'Deafen'}
+              state={deafened ? 'muted' : 'default'}
+              title={deafened ? 'Undeafen' : 'Deafen'}
               onClick={voice.toggleDeafen}
               onContextMenu={menuOnRightClick('output')}
             />
@@ -255,7 +273,7 @@ export function ControlBar({
               title="Output settings"
               aria-label="Output settings"
               aria-expanded={menu === 'output'}
-              onClick={(e) => menus.openMenu('output', e.currentTarget.getBoundingClientRect())}
+              onClick={(e) => menus.toggleMenu('output', e.currentTarget.getBoundingClientRect())}
             >
               <ChevronDown size={12} />
             </button>
@@ -276,7 +294,7 @@ export function ControlBar({
               className="ctrl-btn--chevron"
               title="Input mode settings"
               aria-expanded={menu === 'inputMode'}
-              onClick={(e) => menus.openMenu('inputMode', e.currentTarget.getBoundingClientRect())}
+              onClick={(e) => menus.toggleMenu('inputMode', e.currentTarget.getBoundingClientRect())}
             >
               <ChevronDown size={12} />
             </button>
@@ -286,30 +304,24 @@ export function ControlBar({
         {showStage && (
           <div className="control-bar__stage">
             <div className="ctrl-group">
-              <ControlButton
-                icon={cameraEnabled ? VideoOff : (sharingScreen ? ScreenShareOff : (activeVideoMode === 'screen' ? ScreenShare : Video))}
-                label={cameraEnabled ? 'Stop Cam' : (sharingScreen ? 'Stop Share' : (activeVideoMode === 'screen' ? 'Share' : 'Camera'))}
-                state={isBroadcasting ? 'live' : 'default'}
-                onClick={() => {
-                  if (cameraEnabled) {
-                    toggleCamera();
-                  } else if (sharingScreen) {
-                    toggleShare();
-                  } else {
-                    if (activeVideoMode === 'screen') {
-                      toggleShare();
-                    } else {
-                      toggleCamera();
-                    }
-                  }
-                }}
-                onContextMenu={menuOnRightClick('video')}
-              />
+              {halves.map((h) => {
+                const { icon, label } = VIDEO_BUTTON[h.source][h.live ? 'live' : 'idle'];
+                return (
+                  <ControlButton
+                    key={h.source}
+                    icon={icon}
+                    label={label}
+                    state={h.live ? 'live' : 'default'}
+                    onClick={h.source === 'camera' ? toggleCamera : shareClick}
+                    onContextMenu={menuOnRightClick('video')}
+                  />
+                );
+              })}
               <button
                 className="ctrl-btn--chevron"
                 title="Video settings"
                 aria-expanded={menu === 'video'}
-                onClick={(e) => menus.openMenu('video', e.currentTarget.getBoundingClientRect())}
+                onClick={(e) => menus.toggleMenu('video', e.currentTarget.getBoundingClientRect())}
               >
                 <ChevronDown size={12} />
               </button>
@@ -326,7 +338,8 @@ export function ControlBar({
                   label="React"
                   disabled={reactionsOff}
                   title={reactionsOff ? 'Reactions are off for this room' : undefined}
-                  onClick={(e) => menus.openMenu('reaction', e.currentTarget.getBoundingClientRect())}
+                  expanded={menu === 'reaction'}
+                  onClick={(e) => menus.toggleMenu('reaction', e.currentTarget.getBoundingClientRect())}
                 />
               </div>
             )}

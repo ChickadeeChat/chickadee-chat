@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { readDeafened, subscribeDeafened } from './deafen';
 import { readSetting } from './settings';
 
 /**
@@ -24,6 +25,24 @@ export function subscribeMuted(listener: () => void): () => void {
 /** A component shared with peers passes `isSelf` false for theirs, so our own mute never re-renders it. */
 export function useMuted(isSelf = true): boolean {
   return useSyncExternalStore(subscribeMuted, () => isSelf && readMuted());
+}
+
+/** Muted or deafened: what the gate, the mic button, our own row and peers go by; cues and the talking-while-muted nudge go by the mute intent alone. */
+export function readMicOff(): boolean {
+  return muted || readDeafened();
+}
+
+export function subscribeMicOff(listener: () => void): () => void {
+  const offMuted = subscribeMuted(listener);
+  const offDeafened = subscribeDeafened(listener);
+  return () => {
+    offMuted();
+    offDeafened();
+  };
+}
+
+export function useMicOff(isSelf = true): boolean {
+  return useSyncExternalStore(subscribeMicOff, () => isSelf && readMicOff());
 }
 
 export function writeMuted(next: boolean): void {

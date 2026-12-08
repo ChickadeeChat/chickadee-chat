@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { NonMirrorMessage } from '@chickadee/shared';
 import { readShareHost, subscribeShareHost, writeShareHost } from '../lib/sharedFolderHost';
 import { noticeTargets, shareHost, type ShareHost } from '../lib/sharedFolderPolicy';
@@ -7,12 +7,13 @@ import type { SetMirror } from '../lib/localPeer';
 import { usePresence } from './usePresence';
 import { useSetting } from './useSetting';
 import { useSharedFolderStatus } from './useSharedFolderStatus';
+import { useSlice } from './useSlice';
 
 const NO_TARGETS = { sessionIds: [] as string[], key: '' };
 
 /** A slice of this client's share, for a leaf that shows it. */
-export function useShareHost<T>(select: (host: ShareHost) => T): T {
-  return useSyncExternalStore(subscribeShareHost, () => select(readShareHost()));
+export function useShareHost<T>(select: (host: ShareHost) => T, isEqual?: (a: T, b: T) => boolean): T {
+  return useSlice(subscribeShareHost, readShareHost, select, isEqual);
 }
 
 /**

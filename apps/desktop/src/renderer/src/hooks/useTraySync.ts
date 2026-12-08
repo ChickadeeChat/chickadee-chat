@@ -1,28 +1,21 @@
 import { useEffect } from 'react';
-import { generateTrayIcon } from '../lib/trayIcon';
+import { generateThumbarIcons, generateTrayIcon } from '../lib/trayIcon';
+import { useMicOff } from '../lib/mute';
+import { useDeafened } from '../lib/deafen';
 
-interface UseSyncOpts {
-  currentRoomLabel: string | null;
-  handleToggleMic: () => void;
-  toggleDeafen: () => void;
-}
+/** The tray's clicks land in `useVoiceGate`; `muted` is the composite on purpose, so the tooltip reads "Muted · Deafened" while deafened. */
+export function useTraySync(roomLabel: string | null): void {
+  const muted = useMicOff();
+  const deafened = useDeafened();
 
-export function useTraySync({ currentRoomLabel, handleToggleMic, toggleDeafen }: UseSyncOpts): void {
   useEffect(() => {
     void generateTrayIcon().then((url) => {
-      if (url) window.chickadee?.setTrayIcon?.(url);
+      const thumbar = generateThumbarIcons();
+      if (url && thumbar) window.chickadee?.setTrayIcon?.(url, thumbar);
     });
   }, []);
 
   useEffect(() => {
-    window.chickadee?.setTrayRoom?.(currentRoomLabel);
-  }, [currentRoomLabel]);
-
-  useEffect(() => {
-    return window.chickadee?.onTrayMute?.(() => handleToggleMic());
-  }, [handleToggleMic]);
-
-  useEffect(() => {
-    return window.chickadee?.onTrayDeafen?.(() => toggleDeafen());
-  }, [toggleDeafen]);
+    window.chickadee?.setTrayState?.({ room: roomLabel, muted, deafened });
+  }, [roomLabel, muted, deafened]);
 }

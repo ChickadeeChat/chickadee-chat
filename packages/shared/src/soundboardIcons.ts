@@ -1,7 +1,7 @@
 /**
  * The NAME half of a deliberate split: `lucide-react` can never be imported
  * into shared (it is React, and the Bun signaling server has no DOM), yet
- * `sanitize.ts` lives here and must validate what peers send. So the names live
+ * `soundboardSanitize.ts` lives here and must validate what peers send. So the names live
  * here and the name -> component map lives in the renderer. That map is
  * annotated `Record<SoundboardIconName, LucideIcon>`, which fails typecheck on
  * both a missing and an unknown key: that annotation IS the anti-drift guard,

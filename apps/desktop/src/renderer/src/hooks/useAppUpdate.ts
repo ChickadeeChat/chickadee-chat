@@ -1,88 +1,91 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { UpdateSnapshot } from '../../../ipc/channels';
+import { openModal } from '../lib/modals';
+import { useCurrentRoom } from './useCurrentRoom';
 
-export type UpdateStatus =
-  | 'idle'
-  | 'checking'
-  | 'not-available'
-  | 'available'
-  | 'downloading'
-  | 'downloaded'
-  | 'error';
+export type UpdateStatus = 'idle' | UpdateSnapshot['status'];
 
-export interface AppUpdateState {
+export type AppUpdateState = Omit<UpdateSnapshot, 'status'> & {
   status: UpdateStatus;
-  version: string | null;
-  percent: number;
-  error: string | null;
-  /** The incoming version's CHANGELOG section, in parseChangelog() format, or null. */
-  releaseNotes: string | null;
-}
+};
 
 const IDLE_STATE: AppUpdateState = {
   status: 'idle',
   version: null,
-  percent: 0,
   error: null,
   releaseNotes: null,
 };
 
 export interface AppUpdateActions {
   check: () => void;
-  download: () => void;
   install: () => void;
-  /** Hides the floating card, keeping the update (available/downloaded only, not mid-download). */
+  /** Hides the downloaded update's card, keeping the update. */
   dismiss: () => void;
+  /** Shows the card, during a call too, until the user next changes room, a switch straight to another included. */
   show: () => void;
+  /** Installs a downloaded update, else opens About and checks. */
+  update: () => void;
 }
 
 /**
+ * Downloads a found update in the background whenever the user is outside a room.
+ * The downloaded card waits during a call until the user leaves or asks for it.
  * A no-op on portable/dev builds: preload always defines window.chickadee.update
  * but main never emits there, so status simply stays 'idle' forever.
  */
-export function useAppUpdate(): AppUpdateState & AppUpdateActions & { hidden: boolean } {
+export function useAppUpdate(): AppUpdateState & AppUpdateActions & { ready: boolean; cardShown: boolean; arrowShown: boolean } {
+  const room = useCurrentRoom();
+  const inRoom = room !== null;
   const [state, setState] = useState<AppUpdateState>(IDLE_STATE);
-  const [hidden, setHidden] = useState(false);
+  const [view, setView] = useState<'auto' | 'dismissed' | 'summoned'>('auto');
+  const pushed = useRef(false);
 
   useEffect(() => {
     const update = window.chickadee?.update;
     if (!update) return;
-    const unsubs = [
-      update.onChecking(() => setState((s) => ({ ...s, status: 'checking', error: null }))),
-      update.onAvailable(({ version, releaseNotes }) => {
-        setState((s) => ({ ...s, status: 'available', version, error: null, releaseNotes }));
-        setHidden(false);
-      }),
-      update.onNotAvailable(() => setState((s) => ({ ...s, status: 'not-available', error: null }))),
-      // A failed download goes back to its card, whose Download tries again; a failed check is About's.
-      update.onError((message) =>
-        setState((s) => ({ ...s, status: s.status === 'downloading' ? 'available' : 'error', error: message })),
-      ),
-      update.onDownloadProgress(({ percent }) =>
-        setState((s) => ({ ...s, status: 'downloading', percent })),
-      ),
-      update.onDownloaded(({ version }) =>
-        setState((s) => ({ ...s, status: 'downloaded', version, percent: 100 })),
-      ),
-    ];
-    // A reload, a crash recovery included, starts idle; an event that beat the answer is newer.
-    void update.state().then((found) => {
-      if (found) setState((s) => (s.status === 'idle' ? { ...s, ...found, percent: found.status === 'downloaded' ? 100 : 0 } : s));
+    const unsub = update.onChanged((snapshot) => {
+      pushed.current = true;
+      setState(snapshot);
+      if (snapshot.status === 'available') setView('auto');
     });
-    return () => unsubs.forEach((unsub) => unsub());
+    // A reload, a crash recovery included, starts idle; a push that beat the answer is newer.
+    void update.state().then((snapshot) => {
+      if (snapshot && !pushed.current) setState(snapshot);
+    });
+    return unsub;
   }, []);
+
+  // Never in a room: an Electron bump is ~110 MB against the call's downlink. Main refuses a second ask while one runs.
+  useEffect(() => {
+    if (state.status !== 'available' || state.error || inRoom) return;
+    void window.chickadee?.update?.download();
+  }, [state.status, state.error, inRoom]);
+
+  useEffect(() => {
+    setView((v) => (v === 'summoned' ? 'auto' : v));
+  }, [room]);
+
+  const ready = state.status === 'downloaded';
+  const cardShown = ready && (view === 'summoned' || (view === 'auto' && !inRoom));
+  const check = (): void => void window.chickadee?.update?.check();
+  const install = (): void => void window.chickadee?.update?.install();
 
   return {
     ...state,
-    hidden,
-    check: () => window.chickadee?.update?.check(),
-    download: () => {
-      setState((s) => ({ ...s, status: 'downloading', percent: 0, error: null }));
-      void window.chickadee?.update?.download();
+    ready,
+    cardShown,
+    arrowShown: ready && !cardShown,
+    check,
+    install,
+    update: () => {
+      if (ready) {
+        install();
+        return;
+      }
+      openModal({ kind: 'about', tab: 'about' });
+      check();
     },
-    install: () => window.chickadee?.update?.install(),
-    dismiss: () => {
-      if (state.status !== 'downloading') setHidden(true);
-    },
-    show: () => setHidden(false),
+    dismiss: () => setView('dismissed'),
+    show: () => setView('summoned'),
   };
 }

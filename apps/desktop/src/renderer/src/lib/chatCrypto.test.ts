@@ -6,6 +6,7 @@ import {
   MAX_CHAT_REV,
   MAX_FILE_NAME_LEN,
   MAX_CUSTOM_STATUS_UNITS,
+  MAX_PLAYING_UNITS,
   MAX_ACTIVE_SOUNDBOARD_CLIPS,
   MAX_AVATAR_DATA_URL_LEN,
   MAX_BANNER_DATA_URL_LEN,
@@ -16,6 +17,8 @@ import {
   MAX_SOUNDBOARD_CLIP_SIZE_BYTES,
   MAX_SOUNDBOARD_DURATION_MS,
   MAX_SOUNDBOARD_GROUP_NAME_LEN,
+  MAX_SPACE_NOTE_LEN,
+  SEALED_NOTE_MAX_LEN,
   SEALED_AVATAR_MAX_LEN,
   SEALED_BANNER_MAX_LEN,
   SEALED_MAX_LEN,
@@ -155,7 +158,7 @@ describe('the sealed size bound', () => {
 });
 
 describe('member boxes', () => {
-  const DND = { status: 'dnd' as const, customStatus: { emoji: '', text: 'raid' } };
+  const DND = { status: 'dnd' as const, customStatus: { emoji: '', text: 'raid' }, playing: { name: 'Hades', leads: true } };
   const AVATAR = 'data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=';
   const seal = async <K extends PeerBoxKind>(kind: K, value: PeerBoxValue<K>, spaceKey: string, userId = 'user-ada') =>
     sealBytes(await spaceLineKey(spaceKey, SPACE), peerAad(kind, SPACE, userId), (PEER_BOXES[kind] as PeerBox<PeerBoxValue<K>>).encode(value)!);
@@ -214,7 +217,15 @@ describe('member boxes', () => {
   it('fits a worst-case status in SEALED_STATUS_MAX_LEN', async () => {
     // A lone surrogate escapes to six bytes of JSON, the most any code unit costs.
     const lone = String.fromCharCode(0xd800);
-    const box = await seal('status', { status: 'online', customStatus: { emoji: lone.repeat(64), text: lone.repeat(MAX_CUSTOM_STATUS_UNITS) } }, newSpaceKey());
+    const box = await seal(
+      'status',
+      {
+        status: 'online',
+        customStatus: { emoji: lone.repeat(64), text: lone.repeat(MAX_CUSTOM_STATUS_UNITS) },
+        playing: { name: lone.repeat(MAX_PLAYING_UNITS), leads: false },
+      },
+      newSpaceKey(),
+    );
     expect(box.length).toBeLessThanOrEqual(SEALED_STATUS_MAX_LEN);
     expect(box.length).toBeGreaterThan(SEALED_STATUS_MAX_LEN - 100);
     expect(sanitizeSealedBox(box, SEALED_STATUS_MAX_LEN)).toBe(box);
@@ -292,6 +303,15 @@ describe('Space boxes', () => {
     expect(sanitizeSealedBox(worst, SEALED_ROOM_MAX_LEN)).toBe(worst);
     const opened = openedRoom((await openBytes(await spaceLineKey(spaceKey, SPACE), spaceAad('room', SPACE, 'raid'), worst))!);
     expect(opened?.icon).toBe('a'.repeat(MAX_ID_LEN));
+  });
+
+  it('pads every note box to SEALED_NOTE_MAX_LEN, the worst note whole inside it', async () => {
+    const key = await spaceLineKey(newSpaceKey(), SPACE);
+    const sealNote = async (note: string) => sealBytes(key, spaceAad('space-note', SPACE), SPACE_BOXES.note.encode(note)!);
+    const worst = await sealNote(lone.repeat(MAX_SPACE_NOTE_LEN));
+    expect([(await sealNote('Port 7777')).length, worst.length]).toEqual([SEALED_NOTE_MAX_LEN, SEALED_NOTE_MAX_LEN]);
+    expect(SPACE_BOXES.note.decode((await openBytes(key, spaceAad('space-note', SPACE), worst))!)).toHaveLength(MAX_SPACE_NOTE_LEN);
+    expect(SPACE_BOXES.note.encode(null)).toBeNull();
   });
 
   it('fits a worst-case banner in SEALED_BANNER_MAX_LEN', async () => {

@@ -1,7 +1,7 @@
 import type { EventEmitter } from 'node:events';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-type FakeToast = EventEmitter & { close: ReturnType<typeof vi.fn> };
+type FakeToast = EventEmitter & { close: ReturnType<typeof vi.fn>; options: Record<string, unknown> };
 
 const env = vi.hoisted(() => ({
   handlers: new Map<string, (event: unknown, arg: unknown) => void>(),
@@ -15,7 +15,7 @@ vi.mock('electron', async () => {
   class Notification extends EventEmitter {
     show = vi.fn();
     close = vi.fn();
-    constructor() {
+    constructor(public options: Record<string, unknown>) {
       super();
       env.toasts.push(this);
     }
@@ -41,6 +41,7 @@ const withdraw = (id: string): void => env.handlers.get('chickadee:notify-close'
 
 beforeEach(() => {
   env.push.mockClear();
+  env.reveal.mockClear();
 });
 
 describe('a toast', () => {
@@ -79,5 +80,27 @@ describe('a toast', () => {
     toast.emit('close', { reason: 'timedOut' });
     toast.emit('action', { actionIndex: 0 });
     expect(env.push).not.toHaveBeenCalled();
+  });
+
+  it('reveals the window on a click, and tells the renderer only when it is named', () => {
+    show('clicked').emit('click');
+    show().emit('click');
+    expect(env.reveal).toHaveBeenCalledTimes(2);
+    expect(env.push.mock.calls).toEqual([['chickadee:notify-action', 'clicked', 'click']]);
+  });
+
+  it('carries an inline reply to the renderer without revealing the window', () => {
+    env.handlers.get('chickadee:notify')!({}, { id: 'whisper', title: 't', body: 'b', reply: 'Reply' });
+    const toast = env.toasts.at(-1) as FakeToast;
+    expect(toast.options).toMatchObject({ hasReply: true, replyPlaceholder: 'Reply' });
+    toast.emit('reply', { reply: 'on my way' });
+    toast.emit('reply', { reply: 'on my way' });
+    expect(env.push.mock.calls).toEqual([['chickadee:notify-action', 'whisper', { reply: 'on my way' }]]);
+    expect(env.reveal).not.toHaveBeenCalled();
+  });
+
+  it('drops Windows\' own sound when asked to be silent', () => {
+    env.handlers.get('chickadee:notify')!({}, { id: 'quiet', title: 't', body: 'b', silent: true });
+    expect((env.toasts.at(-1) as FakeToast).options).toMatchObject({ silent: true });
   });
 });

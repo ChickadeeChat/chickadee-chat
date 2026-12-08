@@ -17,10 +17,7 @@ export interface Whispers {
   unread: number;
   /** The thread the Whispers tab shows, or null for its list. */
   openThread: string | null;
-  /** `revealId` is a message the thread view scrolls to and flashes on mount; any other change of thread drops it. */
-  setOpenThread: (key: string | null, revealId?: string) => void;
-  reveal: { thread: string; id: string } | null;
-  clearReveal: () => void;
+  setOpenThread: (key: string | null) => void;
   /** The thread of the last whisper received, for `/r`. */
   lastReceived: string | null;
   /** The Room and Space composers' To row: outlives the panel and its channel, cleared only by hand or another Space. */
@@ -84,7 +81,6 @@ export function useWhispers({
   const { subscribe, send } = signaling;
   const { append, markRead, drop, revise: reviseLog } = store;
   const [openThread, setOpenThreadState] = useState<string | null>(null);
-  const [reveal, setReveal] = useState<{ thread: string; id: string } | null>(null);
   const [lastReceived, setLastReceived] = useState<string | null>(null);
   const [toFor, setToFor] = useState<{ spaceId: string | null; to: string[] }>({ spaceId, to: [] });
   const to = toFor.spaceId === spaceId ? toFor.to : NO_RECIPIENTS;
@@ -176,11 +172,8 @@ export function useWhispers({
     [send, reviseLog],
   );
 
-  const clearReveal = useCallback((): void => setReveal(null), []);
-
-  const setOpenThread = useCallback((key: string | null, revealId?: string): void => {
+  const setOpenThread = useCallback((key: string | null): void => {
     setOpenThreadState(key);
-    setReveal(key && revealId ? { thread: key, id: revealId } : null);
     if (!key) return;
     markRead(whisperLogKey(key));
     const { spaceId } = latest.current;
@@ -217,8 +210,6 @@ export function useWhispers({
     unread: total,
     openThread,
     setOpenThread,
-    reveal,
-    clearReveal,
     lastReceived,
     to,
     setTo,

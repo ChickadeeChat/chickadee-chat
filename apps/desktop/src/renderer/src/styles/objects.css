@@ -177,6 +177,11 @@
   margin-left: auto;
 }
 
+/* One lit bar: the unlit two stay drawn so the glyph keeps its shape. */
+.signal-bars--weak rect + rect {
+  fill: color-mix(in srgb, var(--dim) 35%, transparent);
+}
+
 .menu-divider {
   border: none;
   border-top: 1px solid var(--border);
@@ -326,6 +331,12 @@
 }
 
 /* ── Media button primitive (.media-btn): over video and photos ─ */
+/* Opens a Playing status line, inline with its text, where a custom status would show its emoji. */
+.status-game {
+  margin-inline-end: var(--s-1);
+  vertical-align: -2px;
+}
+
 .media-btn {
   display: grid;
   place-items: center;

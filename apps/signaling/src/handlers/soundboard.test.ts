@@ -9,7 +9,7 @@ import {
 } from '../state';
 import { handleSetSoundboardMute } from './moderation';
 import { handleSoundboardStop, handleSoundboardTrigger } from './soundboard';
-import { TEST_SPACE, member } from './deliver';
+import { TEST_SPACE, member } from './sessionFakes';
 
 const SPACE = TEST_SPACE;
 const ROOM = 'space-1:general';

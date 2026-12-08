@@ -117,11 +117,12 @@ function receiveBackups(ctx: SpaceSyncContext, held: readonly string[], received
 
 /** Each owner field's wire: the welcome field its box re-syncs in, and the message that sends it. Total, so a new field cannot compile undecided. */
 const OWNER_WIRE: {
-  [F in SpaceOwnerField]: { welcome: 'spaceNameBox' | 'bannerBox' | 'uiAccentBox'; send: (space: SpaceInfo, box: string | null) => NonMirrorMessage | null };
+  [F in SpaceOwnerField]: { welcome: 'spaceNameBox' | 'bannerBox' | 'uiAccentBox' | 'noteBox'; send: (space: SpaceInfo, box: string | null) => NonMirrorMessage | null };
 } = {
   name: { welcome: 'spaceNameBox', send: (space, box) => (box ? { type: 'rename-space', spaceId: space.id, box } : null) },
   bannerDataUrl: { welcome: 'bannerBox', send: (_space, box) => ({ type: 'set-banner', box }) },
   uiAccentColor: { welcome: 'uiAccentBox', send: (_space, box) => ({ type: 'set-space-ui-accent', box }) },
+  note: { welcome: 'noteBox', send: (_space, box) => ({ type: 'set-space-note', box }) },
 };
 const OWNER_FIELDS = Object.keys(OWNER_WIRE) as SpaceOwnerField[];
 
@@ -163,9 +164,10 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
     }
 
     case 'banner-state':
-    case 'space-ui-accent-state': {
+    case 'space-ui-accent-state':
+    case 'space-note-state': {
       const space = ctx.findSpace(msg.spaceId);
-      const field = msg.type === 'banner-state' ? 'bannerDataUrl' : 'uiAccentColor';
+      const field = msg.type === 'banner-state' ? 'bannerDataUrl' : msg.type === 'space-ui-accent-state' ? 'uiAccentColor' : 'note';
       return space ? forCurrent(ctx, msg.spaceId, receiveOwnerBox(space, field, msg.box)) : EMPTY;
     }
 
@@ -286,7 +288,7 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
 }
 
 /** What a local edit may change: the owner's fields, and this machine's connection to the Space. */
-export type SpaceEdit = Partial<Pick<SpaceInfo, 'name' | 'bannerDataUrl' | 'uiAccentColor' | 'customSignalingUrl' | 'joinSecret'>>;
+export type SpaceEdit = Partial<Pick<SpaceInfo, 'name' | 'bannerDataUrl' | 'uiAccentColor' | 'note' | 'joinSecret'>>;
 
 /**
  * The other direction: what a local edit makes of the record, and which owner
@@ -295,6 +297,7 @@ export type SpaceEdit = Partial<Pick<SpaceInfo, 'name' | 'bannerDataUrl' | 'uiAc
  */
 export function decideSpaceEdit(space: SpaceInfo, edit: SpaceEdit, live: boolean): { patch: SpacePatch; send: SpaceOwnerField[] } {
   const patch: SpacePatch = edit.name === undefined ? { ...edit } : { ...edit, name: edit.name.trim() };
+  if (edit.note !== undefined) patch.noteSeen = edit.note ?? undefined;
   const next = { ...space, ...patch };
   const changed = OWNER_FIELDS.filter((f) => edit[f] !== undefined && ownerValue(next, f) !== ownerValue(space, f));
   if (changed.length === 0) return { patch, send: [] };

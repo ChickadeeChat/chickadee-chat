@@ -165,7 +165,7 @@ export const store = {
 // off, so turning it back on starts clean. Main owns writing the geometry; this is
 // the one place the renderer touches it.
 onSettingChange('rememberWindowBounds', (on) => {
-  if (!on) writeSettings({ windowBounds: null, windowMaximized: false, windowLayouts: {} });
+  if (!on) writeSettings({ windowBounds: null, windowMaximized: false, windowLayouts: {}, stageWindowBounds: null });
 });
 onSettingChange('chatHistoryPersist', (on) => {
   if (!on) void window.chickadee?.chatHistory?.clear();

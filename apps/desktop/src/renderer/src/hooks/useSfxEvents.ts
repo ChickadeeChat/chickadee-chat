@@ -1,10 +1,14 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { playCue } from '../lib/sfx';
+import { readMicOff, useMuted } from '../lib/mute';
+import { useLocalCapture } from '../lib/localCapture';
+import { samePresenceList } from '../lib/presence';
 import { readSetting } from '../lib/settings';
 import { readMicTransmitting, subscribeTransmitting } from '../lib/transmit';
 import { usePresence } from './usePresence';
 import type { SignalingState } from './useSignaling';
 import { useSetting } from './useSetting';
+import { useCurrentRoom } from './useCurrentRoom';
 import {
   POST_SPACE_CHANGE_SUPPRESS_MS,
   decideLocalRoomCue,
@@ -16,44 +20,37 @@ import {
   decideTransmitCue,
 } from '../lib/sfxTriggers';
 
-interface UseSfxEventsOpts {
-  currentSpaceId: string | null;
-  currentRoomId: string | null;
-  /**
-   * User-intent mic state (what the Mute button reflects).
-   * Changes only on deliberate mute actions, not on gate edges.
-   */
-  micButtonOn: boolean;
-  /** The voice gate's `readMuted`: the intent at the moment a gate edge lands. */
-  readMuted: () => boolean;
-  inRoom: boolean;
-  /** Comma-joined sorted ids (peers + a self sentinel) currently sharing their screen. */
-  sharingIds: string;
-  spotlightHolderId: string | null;
-  spotlightKind: 'screen' | 'camera' | null;
-}
-
 /**
  * Plays the event-driven SFX cues. All decisions (which cue, and the settle/
  * coalesce/post-room-change suppression windows) live in the pure, unit-tested
- * lib/sfxTriggers; this hook only tracks previous values and timestamps.
+ * lib/sfxTriggers; the hook selects its inputs from the stores and only tracks previous values and timestamps.
  */
-export function useSfxEvents({
-  currentSpaceId,
-  currentRoomId,
-  micButtonOn,
-  readMuted,
-  inRoom,
-  sharingIds,
-  spotlightHolderId,
-  spotlightKind,
-}: UseSfxEventsOpts): void {
+export function useSfxEvents(): void {
+  const [currentSpaceId] = useSetting('activeSpaceId');
+  const currentRoomId = useCurrentRoom();
+  const inRoom = currentRoomId !== null;
+  // The mute intent alone: it moves on deliberate mutes, not on gate edges, and a deafen plays only its own cue.
+  const muted = useMuted();
+  const spotlightHolderId = usePresence((s) => s.spotlightHolderId);
+  const spotlightKind = usePresence((s) => s.spotlightKind);
+  // Comma-joined ids currently sharing their screen (a '_self' sentinel plus
+  // any peer with a live screenStreamId), for the screen-share start/stop cue.
+  const sharingPeerIds = usePresence(
+    (s) => s.peers.filter((p) => p.screenStreamId).map((p) => p.id),
+    samePresenceList,
+  );
+  const sharingSelf = useLocalCapture((s) => s.screen != null);
+  const sharingIds = useMemo(() => {
+    const ids = [...sharingPeerIds];
+    if (sharingSelf) ids.push('_self');
+    return ids.sort().join(',');
+  }, [sharingPeerIds, sharingSelf]);
   const [inputMode] = useSetting('inputMode');
   const prevSpaceIdRef = useRef<string | null>(currentSpaceId);
   const spaceInitializedRef = useRef(false);
   const lastSpaceChangeRef = useRef<number>(0);
   const prevRoomIdRef = useRef<string | null>(null);
-  const prevMicButtonOnRef = useRef<boolean | null>(null);
+  const prevMutedRef = useRef<boolean | null>(null);
   const inRoomRef = useRef(inRoom);
   inRoomRef.current = inRoom;
   const prevSharingIdsRef = useRef<string>('');
@@ -96,23 +93,23 @@ export function useSfxEvents({
     prevRoomIdRef.current = currentRoomId;
   }, [currentRoomId]);
 
-  // Mute/unmute sound: watches micButtonOn (user intent), in a room or not:
+  // Mute/unmute sound: watches muted (user intent), in a room or not:
   // the sidebar footer's button is how you join pre-muted.
   useEffect(() => {
-    const prev = prevMicButtonOnRef.current;
-    prevMicButtonOnRef.current = micButtonOn;
-    if (prev === null || micButtonOn === prev) return;
+    const prev = prevMutedRef.current;
+    prevMutedRef.current = muted;
+    if (prev === null || muted === prev) return;
 
-    const cue = decideMuteCue(micButtonOn, {
+    const cue = decideMuteCue(muted, {
       inputMode,
       msSinceRoomChange: Date.now() - lastRoomChangeRef.current,
     });
     if (cue) playCue(cue);
-  }, [micButtonOn, inputMode]);
+  }, [muted, inputMode]);
 
   // Transmission sound on each gate edge (VAD open/close, PTT key). A listener,
   // so our own speaking edge renders nothing, and it reads its inputs at call
-  // time: a mute closes the gate before React renders the new intent.
+  // time: a mute or deafen closes the gate before React renders the new intent.
   // It follows the mic part only, so typed speech plays no cue.
   useEffect(() => {
     let prevMic = readMicTransmitting();
@@ -123,12 +120,12 @@ export function useSfxEvents({
       const cue = decideTransmitCue(mic, {
         inRoom: inRoomRef.current,
         inputMode: readSetting('inputMode'),
-        micButtonOn: !readMuted(),
+        micOff: readMicOff(),
         msSinceRoomChange: Date.now() - lastRoomChangeRef.current,
       });
       if (cue) playCue(cue);
     });
-  }, [readMuted]);
+  }, []);
 
   // Screen-share start/stop: self or any peer in the room.
   useEffect(() => {
@@ -183,3 +180,9 @@ export function useSfxEvents({
 
 const peerCameraKey = (s: SignalingState): string =>
   s.peers.map((p) => p.id + (p.cameraOn ? '+' : '-')).sort().join(',');
+
+/** A leaf of its own, so the cue selectors re-render nothing else. */
+export function SfxEvents(): null {
+  useSfxEvents();
+  return null;
+}

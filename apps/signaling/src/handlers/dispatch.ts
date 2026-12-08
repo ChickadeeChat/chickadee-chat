@@ -1,12 +1,13 @@
 import { isPeerMirror, type ClientMessage } from '@chickadee/shared';
-import type { Connection } from '../state';
+import { ROOM_SWITCH_RATE_LIMIT, ROOM_SWITCH_RATE_WINDOW_MS } from '../config';
+import { deferPastLimit, type Connection } from '../state';
 import { handleJoinRoom, handleRehome, relay } from './room';
 import { handleChat, handleRoll, handleWhisper } from './chat';
 import { applyPeerMirror } from './mirrors';
 import { handleClaimSpotlight, handleReleaseSpotlight } from './spotlight';
 import { handleSoundboardStop, handleSoundboardTrigger } from './soundboard';
 import { isSpaceRelay, relaySpaceMessage } from './spaceRelay';
-import { handleClaimOwnership, handleRenameSpace, handleSetBanner, handleSetSpaceUiAccent, handleUpdateRooms } from './spaceMeta';
+import { handleClaimOwnership, handleRenameSpace, handleSetBanner, handleSetSpaceNote, handleSetSpaceUiAccent, handleUpdateRooms } from './spaceMeta';
 import {
   handleKickUser,
   handleMoveSpace,
@@ -19,13 +20,13 @@ import {
   handleTransferOwnership,
 } from './moderation';
 
-/** What a joined socket may send: the pre-join cases (ping, check-space, join) stay in server.ts, answered without a Connection. */
+/** What a joined socket may send: the pre-join cases (ping, check-space, host-addresses, join) are answered in socketSession.ts, without a Connection. */
 export type JoinedMessage = Exclude<ClientMessage, { type: 'ping' | 'check-space' | 'host-addresses' | 'join' }>;
 
 /** Routes one message from a JOINED connection to its handler; a type with no arm fails the build. */
 export function dispatchClientMessage(conn: Connection, msg: JoinedMessage): void {
   if (msg.type === 'join-room') {
-    handleJoinRoom(conn, msg.room);
+    deferPastLimit((conn.roomSwitches ??= {}), conn, ROOM_SWITCH_RATE_LIMIT, ROOM_SWITCH_RATE_WINDOW_MS, () => handleJoinRoom(conn, msg.room));
     return;
   }
 
@@ -53,6 +54,8 @@ export function dispatchClientMessage(conn: Connection, msg: JoinedMessage): voi
     handleSetBanner(conn, msg.box);
   } else if (msg.type === 'set-space-ui-accent') {
     handleSetSpaceUiAccent(conn, msg.box);
+  } else if (msg.type === 'set-space-note') {
+    handleSetSpaceNote(conn, msg.box);
   } else if (msg.type === 'kick-user') {
     handleKickUser(conn, msg.userId, msg.scope);
   } else if (msg.type === 'set-room-lock') {

@@ -1,4 +1,4 @@
-import { DEFAULT_ROOMS, fingerprintOf, hostRanks, isPrivateNetworkEndpoint, normalizeEndpoint, ownerHead, ownerStatement, resolveEndpoints, withFingerprint, type SpaceInfo, type SpaceSwitch } from '@chickadee/shared';
+import { DEFAULT_ROOMS, fingerprintOf, hostRanks, isPrivateNetworkEndpoint, normalizeEndpoint, ownerHead, ownerStatement, resolveEndpoints, withFingerprint, type CommunityServer, type SpaceInfo, type SpaceSwitch } from '@chickadee/shared';
 import { newSpaceKey } from './chatCrypto';
 import { identityOf } from './identity';
 import { leaveRoom } from './currentRoom';
@@ -19,9 +19,9 @@ import { threadPrefKey } from './whisper';
 /** Result of a create/join attempt. A probe's answer (`'not-found'`, `'unreachable'`, …) comes from a new id, or a known one whose code names new servers. */
 export type AddSpaceResult = { ok: true } | { ok: false; reason: Exclude<SpaceVerifyResult, 'exists'> | 'newer' | 'no-server' | 'host-failed' };
 
-/** The banner is create-only. A typed `customSignalingUrl` wins over `hosted`. */
+/** The banner is create-only. A create's `server` and `backups` are `setSpaceServer`'s choice. */
 export type SpaceDraft =
-  | { action: 'create'; name: string; hosted?: boolean; customSignalingUrl?: string; fallbackSignalingUrls?: string[]; joinSecret?: string; bannerDataUrl?: string }
+  | { action: 'create'; name: string; server: 'here' | string; backups?: string[]; joinSecret?: string; bannerDataUrl?: string }
   | { action: 'join'; code: string; customSignalingUrl?: string; joinSecret?: string };
 
 /** The ordered walk (see shared/resolveEndpoints); empty when the Space names no server. A not-yet-known Space has no backups: they arrive once joined. */
@@ -78,14 +78,25 @@ export function ownHostOnLoopback(urls: readonly string[]): string[] {
   return urls.flatMap((url) => (fingerprintOf(url) !== fp ? [url] : placed ? [] : ((placed = true), [loopback])));
 }
 
+export type Where = 'here' | 'community' | 'custom' | 'none';
+
+export const WHERE_LABEL: Record<Where, string> = { here: 'This PC', community: 'Community', custom: 'Custom', none: 'No server' };
+
+export function whereItLives(space: Pick<SpaceInfo, 'hosted' | 'customSignalingUrl'>, servers?: readonly CommunityServer[] | null): Where {
+  if (space.hosted) return 'here';
+  if (!space.customSignalingUrl) return 'none';
+  return servers?.some((s) => s.url === normalizeEndpoint(space.customSignalingUrl!)) ? 'community' : 'custom';
+}
+
+function serverFields(server: 'here' | string, backups?: string[]): Partial<SpaceInfo> {
+  return server === 'here'
+    ? { hosted: true, customSignalingUrl: undefined }
+    : { hosted: undefined, customSignalingUrl: server.trim(), ...(backups && { fallbackSignalingUrls: backups }) };
+}
+
 /** Where a Space lives is one choice, so hosting it here and pinning a server replace each other. `backups` replace the Space's list for a server picked from Community. */
 export function setSpaceServer(spaceId: string, server: 'here' | string, backups?: string[]): void {
-  patchSpace(
-    spaceId,
-    server === 'here'
-      ? { hosted: true, customSignalingUrl: undefined }
-      : { hosted: undefined, customSignalingUrl: server.trim(), ...(backups && { fallbackSignalingUrls: backups }) },
-  );
+  patchSpace(spaceId, serverFields(server, backups));
   if (server === 'here') {
     offerLaunchOnStartup();
     void refreshLocalHost();
@@ -101,7 +112,7 @@ export function setBackupHost(spaceId: string, on: boolean): void {
 /** Creates or joins a Space by invite code and makes it the active one. */
 export async function addSpace(draft: SpaceDraft): Promise<AddSpaceResult> {
   const { joinSecret } = draft;
-  let { customSignalingUrl } = draft;
+  let customSignalingUrl = draft.action === 'join' ? draft.customSignalingUrl : undefined;
   let backups: string[] = [];
   const userId = store.getUserId();
   let spaceId: string;
@@ -114,7 +125,7 @@ export async function addSpace(draft: SpaceDraft): Promise<AddSpaceResult> {
     spaceId = generateSpaceId();
     spaceName = name;
     spaceKey = newSpaceKey();
-    backups = draft.fallbackSignalingUrls ?? [];
+    ({ customSignalingUrl, fallbackSignalingUrls: backups = [] } = serverFields(draft.server, draft.backups));
   } else {
     const code = parseInviteCode(draft.code);
     if (code.newer) return { ok: false, reason: 'newer' };
@@ -170,7 +181,7 @@ export async function addSpace(draft: SpaceDraft): Promise<AddSpaceResult> {
       ? { spaceKey, ownerId: userId, ...(draft.bannerDataUrl ? { bannerDataUrl: draft.bannerDataUrl } : {}) }
       : { sealed: ['name' as const] }),
   };
-  const hosted = draft.action === 'create' && !!draft.hosted && !customSignalingUrl;
+  const hosted = draft.action === 'create' && draft.server === 'here';
   writeSetting('spaces', [...readSetting('spaces'), hosted ? { ...newSpace, hosted: true } : newSpace]);
   if (draft.action === 'join' && spaceKey) void adoptSpaceKey(spaceId, spaceKey, userId, true);
   // Sealed before the join, which seeds a new Space's server from these boxes.
@@ -194,7 +205,7 @@ export function editSpace(spaceId: string, edit: SpaceEdit): void {
   const space = readSpace(spaceId);
   if (!space) return;
   const { patch, send } = decideSpaceEdit(space, edit, isSpaceLive(spaceId) && !onBackupHost(readPresence()));
-  patchSpace(spaceId, edit.customSignalingUrl !== undefined ? { ...patch, hosted: undefined } : patch);
+  patchSpace(spaceId, patch);
   if (send.length === 0) return;
   void sealSpaceRecord(spaceId).then(() => {
     const sealed = readSpace(spaceId);

@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { EyeOff, Eye, Expand, Shrink, MicOff, HeadphoneOff, ArrowBigDownDash, Monitor, Video } from 'lucide-react';
+import { EyeOff, Eye, Expand, Shrink, MicOff, HeadphoneOff, ArrowBigDownDash, ArrowLeftRight, Monitor, SquareArrowOutUpRight, Video } from 'lucide-react';
 import { useChangeFlash } from '../hooks/useChangeFlash';
 import { useAudioGraph } from '../hooks/useAudioGraph';
+import { openModal } from '../lib/modals';
 import { unspotlight } from '../lib/stageSlot';
+import { useMicOff } from '../lib/mute';
+import { useDeafened } from '../lib/deafen';
 import { TileVolumeControl } from './TileVolumeControl';
 
 export interface ScreenViewProps {
@@ -22,6 +25,8 @@ export interface ScreenViewProps {
   onContextMenu?: React.MouseEventHandler;
   /** Self camera only: take our camera off the stage. */
   canTakeOffStage?: boolean;
+  /** Self screen share in the main window only: open the picker to switch the shared source. */
+  canSwitchSource?: boolean;
   /** Self only: display names of peers currently watching our stream. */
   watcherNames?: string[];
   /**
@@ -35,9 +40,8 @@ export interface ScreenViewProps {
   /** Whether this stage stream currently fills the whole window. */
   fillScreen: boolean;
   onToggleFillScreen: () => void;
-  /** The LOCAL user's mute and deafen, whoever is on stage. */
-  selfMuted: boolean;
-  selfDeafened: boolean;
+  /** Moves the stage to its own window; absent in that window. */
+  onPopOut?: () => void;
 }
 
 /**
@@ -59,15 +63,17 @@ export function ScreenView({
   onLeave,
   onContextMenu,
   canTakeOffStage,
+  canSwitchSource,
   watcherNames,
   screenAudioLevel,
   onScreenAudioVolumeChange,
   onToggleScreenAudioMute,
   fillScreen,
   onToggleFillScreen,
-  selfMuted,
-  selfDeafened,
+  onPopOut,
 }: ScreenViewProps): React.JSX.Element {
+  const micOff = useMicOff();
+  const deafened = useDeafened();
   const videoRef = useRef<HTMLVideoElement>(null);
   const statusFlash = useChangeFlash(statusLine ?? '');
 
@@ -103,7 +109,7 @@ export function ScreenView({
   // screen share plays via this graph, and audio for a remote camera plays via
   // the filmstrip tile only. It sources the audio track alone: createMediaStreamSource
   // throws on a stream with none, and a share sent without audio has none.
-  const screenAudioVolume = screenAudioLevel === undefined ? undefined : selfDeafened ? 0 : screenAudioLevel;
+  const screenAudioVolume = screenAudioLevel === undefined ? undefined : deafened ? 0 : screenAudioLevel;
   const routeScreenAudio = !isSelf && kind === 'screen';
   useAudioGraph({ stream: audioOnlyStream, active: routeScreenAudio, volume: screenAudioVolume });
   const hasScreenAudio = routeScreenAudio && audioOnlyStream != null;
@@ -140,10 +146,10 @@ export function ScreenView({
         </div>
       )}
       <div className="tile__volume-stack">
-        {fillScreen && (selfMuted || selfDeafened) && (
+        {fillScreen && (micOff || deafened) && (
           <span className="screen__self-state">
-            {selfMuted && <MicOff size={16} strokeWidth={2.5} />}
-            {selfDeafened && <HeadphoneOff size={16} strokeWidth={2.5} />}
+            {micOff && <MicOff size={16} strokeWidth={2.5} />}
+            {deafened && <HeadphoneOff size={16} strokeWidth={2.5} />}
           </span>
         )}
         {hasScreenAudio && onScreenAudioVolumeChange && (
@@ -157,12 +163,23 @@ export function ScreenView({
         {canTakeOffStage && (
           <button
             type="button"
-            className="media-btn screen__unstage"
+            className="media-btn screen__self-action"
             onClick={unspotlight}
             title="Take off stage"
             aria-label="Take off stage"
           >
             <ArrowBigDownDash size={20} strokeWidth={2.5} />
+          </button>
+        )}
+        {canSwitchSource && (
+          <button
+            type="button"
+            className="media-btn screen__self-action"
+            onClick={() => openModal({ kind: 'screenPicker' })}
+            title="Switch source"
+            aria-label="Switch source"
+          >
+            <ArrowLeftRight size={20} strokeWidth={2.5} />
           </button>
         )}
       </div>
@@ -175,6 +192,11 @@ export function ScreenView({
       >
         {fillScreen ? <Shrink size={20} strokeWidth={2.5} /> : <Expand size={20} strokeWidth={2.5} />}
       </button>
+      {onPopOut && (
+        <button type="button" className="media-btn screen__popout" onClick={onPopOut} title="Pop out" aria-label="Pop out">
+          <SquareArrowOutUpRight size={20} strokeWidth={2.5} />
+        </button>
+      )}
       {!isSelf && onLeave && (
         <button
           type="button"

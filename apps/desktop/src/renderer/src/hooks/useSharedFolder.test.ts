@@ -34,6 +34,7 @@ vi.mock('../lib/transferLimits', async (importOriginal) => ({
 // The settings store reads window.chickadee at module load, so the bridge is
 // stubbed before the dynamic imports.
 let useFileTransfers: typeof import('./useFileTransfers').useFileTransfers;
+let readFolderGrants: typeof import('../lib/folderGrants').readFolderGrants;
 let writeSetting: typeof import('../lib/settings').writeSetting;
 
 const sharedFolder = {
@@ -61,6 +62,7 @@ beforeAll(async () => {
     sharedFolder,
   } as unknown as typeof window.chickadee;
   ({ useFileTransfers } = await import('./useFileTransfers'));
+  ({ readFolderGrants } = await import('../lib/folderGrants'));
   ({ writeSetting } = await import('../lib/settings'));
 });
 
@@ -94,17 +96,15 @@ const PRESENCE = PEERS.map((peer) => ({ peer, roomId: null }) as SeenSpacePresen
 function mount(initial: Partial<FileTransfersArgs> = {}) {
   resetPresence();
   writePresence((s) => ({ ...s, status: 'connected', selfId: 'self-session', spacePresence: PRESENCE }));
-  let listener: MessageListener | null = null;
+  const listeners = new Set<MessageListener>();
   const sent: ClientMessage[] = [];
   const hook = renderHook(
     (props: Partial<FileTransfersArgs>) =>
       useFileTransfers({
         send: (m) => sent.push(m),
         subscribe: (l) => {
-          listener = l;
-          return () => {
-            listener = null;
-          };
+          listeners.add(l);
+          return () => listeners.delete(l);
         },
         iceServers: [],
         windowFocused: true,
@@ -114,7 +114,7 @@ function mount(initial: Partial<FileTransfersArgs> = {}) {
     { initialProps: initial },
   );
   const deliver = (from: string, msg: Record<string, unknown>): void => {
-    act(() => listener?.({ from, ...msg } as unknown as ServerMessage));
+    act(() => listeners.forEach((l) => l({ from, ...msg } as unknown as ServerMessage)));
   };
   const cancels = (requestId: string) =>
     sent.filter((m) => m.type === 'shared-folder-fetch-cancel' && m.requestId === requestId);
@@ -281,12 +281,12 @@ describe('shared folder host: revocation', () => {
 
 describe('shared folder requester', () => {
   it('browses a host once its notice arrives, until this client starts a new session', () => {
-    const { hook, deliver } = mount();
-    expect(hook.result.current.browsable.has('user-1')).toBe(false);
+    const { deliver } = mount();
+    expect(readFolderGrants().has('peer-1')).toBe(false);
     deliver('peer-1', { type: 'shared-folder-notice', shared: true });
-    expect(hook.result.current.browsable.has('user-1')).toBe(true);
+    expect(readFolderGrants().has('peer-1')).toBe(true);
     deliver('server', { type: 'welcome', selfId: 'self-session-2', peers: [], rooms: [] });
-    expect(hook.result.current.browsable.has('user-1')).toBe(false);
+    expect(readFolderGrants().has('peer-1')).toBe(false);
   });
 
   it('stops offering a folder whose host turned this client away', async () => {
@@ -304,9 +304,9 @@ describe('shared folder requester', () => {
     deliver('peer-2', { type: 'shared-folder-fetch-cancel', requestId: requestTo('peer-2'), reason: 'off' });
     deliver('peer-3', { type: 'shared-folder-fetch-cancel', requestId: requestTo('peer-3'), reason: 'busy' });
     await flush();
-    expect(hook.result.current.browsable.has('user-1')).toBe(false);
-    expect(hook.result.current.browsable.has('user-2')).toBe(false);
-    expect(hook.result.current.browsable.has('user-3')).toBe(true);
+    expect(readFolderGrants().has('peer-1')).toBe(false);
+    expect(readFolderGrants().has('peer-2')).toBe(false);
+    expect(readFolderGrants().has('peer-3')).toBe(true);
   });
 
   it('accepts a catalog signal or cancel only from the host it asked', async () => {

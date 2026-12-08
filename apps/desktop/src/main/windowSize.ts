@@ -2,7 +2,6 @@
 // so they can't drift. No Electron imports, so it stays unit-testable.
 import {
   CONTROL_BAR_HEIGHT,
-  NORMAL_MIN_WIDTH,
   PANEL_GUTTER_PX,
   SIDEBAR_BASE_WIDTH,
   SIDEBAR_MAX_WIDTH,
@@ -130,7 +129,7 @@ export function anchoredX(x: number, oldWidth: number, newWidth: number, side: '
 export function resolveStartupBounds(
   saved: WindowRect | null | undefined,
   workAreas: WindowRect[],
-  compact: boolean,
+  [minWidth, minHeight]: readonly [number, number],
   scale: number,
 ): WindowRect | null {
   if (!saved || workAreas.length === 0) return null;
@@ -138,9 +137,7 @@ export function resolveStartupBounds(
   if (![x, y, width, height].every((n) => typeof n === 'number' && Number.isFinite(n))) return null;
   if (width <= 0 || height <= 0) return null;
   const area = pickWorkArea(saved, workAreas);
-  const min = compact
-    ? fitWindowSize(COMPACT_MIN_WIDTH, COMPACT_MIN_HEIGHT, scale, area)
-    : fitWindowSize(NORMAL_MIN_WIDTH, NORMAL_MIN_HEIGHT, scale, area);
+  const min = fitWindowSize(minWidth, minHeight, scale, area);
   return clampBoundsToWorkArea(saved, area, min.width, min.height);
 }
 

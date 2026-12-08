@@ -14,6 +14,7 @@ paths:
   - "apps/desktop/src/renderer/src/lib/diskSource.ts"
   - "apps/desktop/src/renderer/src/hooks/useFileReceive.ts"
   - "apps/desktop/src/renderer/src/components/TransferTray.tsx"
+  - "apps/desktop/src/renderer/src/lib/folderGrants.ts"
 ---
 
 Before editing here, read [docs/agents/file-sharing.md](../../docs/agents/file-sharing.md): it holds this area's invariants and the reasons behind them.

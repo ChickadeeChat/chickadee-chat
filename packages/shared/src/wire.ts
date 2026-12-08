@@ -1,3 +1,4 @@
+import { MAX_PEERS_HYBRID, MAX_SPACE_ROSTER } from './capacity';
 import { sanitizeRollNonce } from './dice';
 import { isIdentityKey, sanitizeChallengeNonce, sanitizeIdentityProof, sanitizeMovedMarks, sanitizeOwnerChain } from './identity';
 import { sanitizeLedger } from './ledger';
@@ -5,31 +6,24 @@ import { sanitizeFingerprint } from './signalingEndpoints';
 import { DELTA_MIRROR, PEER_MIRRORS, type MirrorPayload, type PeerMirrorType } from './peerMirrors';
 import type { ChatReplay, ClientMessage, Peer, ServerMessage, SpaceDeltaMessage, SpaceDeltaType, SpacePresence } from './protocol';
 import {
-  CHAT_REPLAY_MAX,
-  MAX_CHAT_IMAGE_FETCH_HASHES,
-  MAX_FILE_REASON_LEN,
   MAX_ID_LEN,
-  MAX_SPACE_MOVE_SESSIONS,
-  MAX_WHISPER_RECIPIENTS,
   SEALED_BANNER_MAX_LEN,
+  SEALED_NOTE_MAX_LEN,
   SEALED_OFFER_MAX_LEN,
   SEALED_SIGNAL_MAX_LEN,
   SEALED_TEXT_MAX_LEN,
   clampString,
-  sanitizeBanList,
   sanitizeCaps,
-  sanitizeChatId,
   sanitizeContentHashes,
   sanitizeExternalUrl,
-  sanitizeRoomList,
   sanitizeSealedBox,
   wireCap,
-  sanitizeSignalingEndpoints,
-  sanitizeSoundboardTriggerSource,
   sanitizeSpaceOrRoomId,
-  sanitizeWhisperKey,
-  sanitizeWhisperKeys,
 } from './sanitize';
+import { CHAT_REPLAY_MAX, MAX_CHAT_IMAGE_FETCH_HASHES, MAX_WHISPER_RECIPIENTS, sanitizeChatId, sanitizeWhisperKey, sanitizeWhisperKeys } from './chatSanitize';
+import { MAX_FILE_REASON_LEN } from './fileSanitize';
+import { MAX_ROOMS, MAX_SPACE_MOVE_SESSIONS, sanitizeBanList, sanitizeRoomList, sanitizeSignalingEndpoints } from './spaceSanitize';
+import { sanitizeSoundboardTriggerSource } from './soundboardSanitize';
 import { SEALED_FOLDER_REQUEST_MAX_LEN, sanitizeSharedFolderFiles, sanitizeSharedFolderRev, type SharedFolderRequest } from './sharedFolder';
 import { SPACE_SWITCH_NAMES, sanitizeSpaceSwitches } from './spaceSwitches';
 
@@ -56,17 +50,17 @@ const id = (value: unknown): string => clampString(value, MAX_ID_LEN);
 const idOrNull = (value: unknown): string | null => id(value) || null;
 const flag = (value: unknown): boolean => value === true;
 const revision = (value: unknown): number => (Number.isSafeInteger(value) && (value as number) >= 0 ? (value as number) : 0);
-const ids = (value: unknown): string[] => (Array.isArray(value) ? value.map(id).filter(Boolean) : []);
+const ids = (value: unknown, max?: number): string[] => (Array.isArray(value) ? value.slice(0, max).map(id).filter(Boolean) : []);
 const record = (value: unknown): Raw => need(typeof value === 'object' ? (value as Raw | null) : null);
 const oneOf = <T extends string>(value: unknown, allowed: readonly T[]): T | null =>
   allowed.includes(value as T) ? (value as T) : null;
 
 const spaceSwitch = (value: unknown) => need(oneOf(value, SPACE_SWITCH_NAMES));
 
-/** An entry it cannot build is dropped and the rest kept. */
-function list<T>(value: unknown, build: (entry: unknown) => T): T[] {
+/** An entry it cannot build is dropped and the rest kept; past `max` the rest are not looked at. */
+function list<T>(value: unknown, build: (entry: unknown) => T, max?: number): T[] {
   return Array.isArray(value)
-    ? value.map((entry) => attempt(() => build(entry))).filter((built): built is T => built !== undefined)
+    ? value.slice(0, max).map((entry) => attempt(() => build(entry))).filter((built): built is T => built !== undefined)
     : [];
 }
 
@@ -279,6 +273,7 @@ const sourceUrl = (value: unknown): { sourceUrl?: string } => {
 };
 const bannerBox = (value: unknown): string | null => sanitizeSealedBox(value, SEALED_BANNER_MAX_LEN);
 const uiAccentBox = (value: unknown): string | null => sanitizeSealedBox(value, wireCap(SEALED_TEXT_MAX_LEN));
+const noteBox = (value: unknown): string | null => sanitizeSealedBox(value, wireCap(SEALED_NOTE_MAX_LEN));
 
 /** The hand-overs leading to the owner a message names; absent when there are none, so a sample round-trips. */
 const ownerChain = (value: unknown) => {
@@ -314,7 +309,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
   welcome: (m) => ({
     type: 'welcome',
     selfId: need(id(m.selfId)),
-    peers: list(m.peers, peer),
+    peers: list(m.peers, peer, MAX_PEERS_HYBRID),
     rooms: sanitizeRoomList(m.rooms),
     ...optional(m, 'roomsRev', revision),
     ...optional(m, 'spotlightHolderId', idOrNull),
@@ -323,9 +318,10 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     ...ownerChain(m.ownerChain),
     ...optional(m, 'bannerBox', bannerBox),
     ...optional(m, 'uiAccentBox', uiAccentBox),
+    ...optional(m, 'noteBox', noteBox),
     ...optional(m, 'moderatorId', idOrNull),
-    ...optional(m, 'mutedSoundboards', ids),
-    ...optional(m, 'lockedRooms', ids),
+    ...optional(m, 'mutedSoundboards', (v) => ids(v, MAX_PEERS_HYBRID)),
+    ...optional(m, 'lockedRooms', (v) => ids(v, MAX_ROOMS)),
     ...optional(m, 'bannedUsers', sanitizeBanList),
     ...optional(m, 'fallbackSignalingUrls', sanitizeSignalingEndpoints),
     ...spaceNameBox(m.spaceNameBox),
@@ -337,11 +333,12 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     ...(m.sealedRolls === true ? { sealedRolls: true as const } : {}),
     ...(m.spaceMove === true ? { spaceMove: true as const } : {}),
     ...(m.rehome === true ? { rehome: true as const } : {}),
+    ...(m.carry === true ? { carry: true as const } : {}),
     ...sourceUrl(m.sourceUrl),
   }),
   'peer-joined': (m) => ({ type: 'peer-joined', peer: peer(m.peer) }),
-  'peer-left': (m) => ({ type: 'peer-left', peerId: need(id(m.peerId)) }),
-  'space-presence': (m) => ({ type: 'space-presence', presence: list(m.presence, spacePresence) }),
+  'peer-left': (m) => ({ type: 'peer-left', peerId: need(id(m.peerId)), ...(m.dropped === true ? { dropped: true as const } : {}) }),
+  'space-presence': (m) => ({ type: 'space-presence', presence: list(m.presence, spacePresence, MAX_SPACE_ROSTER) }),
   'space-peer-update': (m) => ({ type: 'space-peer-update', presence: spacePresence(m.presence) }),
   'space-peer-remove': (m) => ({ type: 'space-peer-remove', userId: need(id(m.userId)) }),
   'space-peer-room': (m) => ({ type: 'space-peer-room', userId: need(id(m.userId)), ...whereabouts(m) }),
@@ -396,6 +393,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     box: uiAccentBox(m.box),
     updatedBy: id(m.updatedBy),
   }),
+  'space-note-state': (m) => ({ type: 'space-note-state', spaceId: need(id(m.spaceId)), box: noteBox(m.box), updatedBy: id(m.updatedBy) }),
   'moderator-state': (m) => ({ type: 'moderator-state', holderId: idOrNull(m.holderId) }),
   'room-lock-state': (m) => ({ type: 'room-lock-state', spaceId: need(id(m.spaceId)), room: need(id(m.room)), locked: flag(m.locked) }),
   'space-switch-state': (m) => ({ type: 'space-switch-state', spaceId: need(id(m.spaceId)), name: spaceSwitch(m.name), on: flag(m.on) }),
@@ -529,6 +527,7 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
   'claim-ownership': () => ({ type: 'claim-ownership' }),
   'set-banner': (m) => ({ type: 'set-banner', box: bannerBox(m.box) }),
   'set-space-ui-accent': (m) => ({ type: 'set-space-ui-accent', box: uiAccentBox(m.box) }),
+  'set-space-note': (m) => ({ type: 'set-space-note', box: noteBox(m.box) }),
   'kick-user': (m) => ({ type: 'kick-user', userId: need(id(m.userId)), scope: m.scope === 'space' ? 'space' : 'room' }),
   'set-room-lock': (m) => ({ type: 'set-room-lock', room: need(sanitizeSpaceOrRoomId(m.room)), locked: flag(m.locked) }),
   'set-soundboard-mute': (m) => ({ type: 'set-soundboard-mute', userId: need(id(m.userId)), muted: flag(m.muted) }),
@@ -539,6 +538,7 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
     type: 'seed-moderation',
     fallbackUrls: sanitizeSignalingEndpoints(m.fallbackUrls),
     ...spaceNameBox(m.spaceNameBox),
+    ...(noteBox(m.noteBox) ? { noteBox: noteBox(m.noteBox)! } : {}),
   }),
   rehome: () => ({ type: 'rehome' }),
   'set-ledger': (m) => ({ type: 'set-ledger', ledger: need(sanitizeLedger(m.ledger)) }),

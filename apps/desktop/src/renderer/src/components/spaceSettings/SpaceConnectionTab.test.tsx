@@ -16,7 +16,6 @@ vi.hoisted(() => {
 });
 
 import { SpaceConnectionTab } from './SpaceConnectionTab';
-import { whereItLives } from '../settings/ConnectionStatusRows';
 import { readOpenModal, resetModals } from '../../lib/modals';
 import type { SeenPeer, SeenSpacePresence } from '../../lib/peerBoxes';
 import { resetPresence, writePresence } from '../../lib/presence';
@@ -96,6 +95,14 @@ describe('SpaceConnectionTab: backup hosts', () => {
   const offer = (userId: string, name: string, hostFp: string, leftAt?: number) =>
     ({ peer: { id: `s-${userId}`, userId, displayName: name, hostFp, opened: { name: true } } as unknown as SeenPeer, roomId: null, leftAt }) as SeenSpacePresence;
   const present = (...entries: SeenSpacePresence[]) => writePresence((s) => ({ ...s, spacePresence: entries }));
+
+  it('links to the Hosting card once the owner allows this PC, not before', () => {
+    member({ backupHost: true });
+    expect(screen.queryByText('Hosting settings')).toBeNull();
+    cleanup();
+    member({ backupHost: true, ledger: ledger([{ userId: OWNER, fp: HOST_FP }, { userId: ME, fp: MY_FP }]) });
+    expect(screen.getByText('Hosting settings')).toBeTruthy();
+  });
 
   it('lets a member offer, and says whether the owner has allowed it', () => {
     const { onSetBackupHost } = member();
@@ -181,18 +188,6 @@ describe('SpaceConnectionTab: backup hosts', () => {
   });
 });
 
-describe('whereItLives', () => {
-  const space = (extra: Partial<SpaceInfo> = {}): SpaceInfo => ({ id: 's', name: 'Den', rooms: [], ...extra });
-
-  it('reads a listed pin as community, and an unlisted or unpinned one as custom', () => {
-    expect(whereItLives(space({ customSignalingUrl: 'wss://alpha.example/' }), SERVERS)).toBe('community');
-    expect(whereItLives(space({ customSignalingUrl: 'wss://own.example' }), SERVERS)).toBe('custom');
-    expect(whereItLives(space({ customSignalingUrl: 'wss://alpha.example' }), null)).toBe('custom');
-    expect(whereItLives(space())).toBe('custom');
-    expect(whereItLives(space({ hosted: true }), SERVERS)).toBe('here');
-  });
-});
-
 describe('SpaceConnectionTab: where it lives', () => {
   it('hosting here says to paste a fresh code', async () => {
     const { onSetServer } = setup({ customSignalingUrl: 'wss://alpha.example' });
@@ -233,7 +228,7 @@ describe('SpaceConnectionTab: where it lives', () => {
     expect(onSetServer).toHaveBeenCalledWith('wss://beta.example', []);
   });
 
-  it('opens the address field for Custom and moves the Space when one is committed', () => {
+  it('opens the address field for Custom and the Custom field saves through onSetServer', () => {
     const { onEdit, onSetServer } = setup({ hosted: true });
     click('Custom');
     expect(onSetServer).not.toHaveBeenCalled();
@@ -241,8 +236,16 @@ describe('SpaceConnectionTab: where it lives', () => {
     const input = screen.getByLabelText('Signaling server URL');
     fireEvent.change(input, { target: { value: 'wss://own.example' } });
     fireEvent.blur(input);
-    expect(onEdit).toHaveBeenCalledWith({ customSignalingUrl: 'wss://own.example' });
+    expect(onSetServer).toHaveBeenCalledWith('wss://own.example');
+    expect(onEdit).not.toHaveBeenCalled();
     expect(screen.getByText(FRESH)).toBeTruthy();
+  });
+
+  it('a Space with no server selects no segment and hints No server yet', () => {
+    setup();
+    for (const name of ['This PC', 'Community', 'Custom']) expect(screen.getByRole('button', { name }).className).not.toContain('seg-btn--active');
+    expect(screen.queryByLabelText('Signaling server URL')).toBeNull();
+    expect(screen.getByText('No server yet')).toBeTruthy();
   });
 
   it('does nothing when the active option is clicked, or when Custom is closed back to where the Space is', () => {
@@ -257,11 +260,11 @@ describe('SpaceConnectionTab: where it lives', () => {
   });
 
   it('reverts a cleared Custom address rather than moving the Space to the default', () => {
-    const { onEdit } = setup({ customSignalingUrl: 'wss://own.example' });
+    const { onSetServer } = setup({ customSignalingUrl: 'wss://own.example' });
     const input = screen.getByLabelText('Signaling server URL') as HTMLInputElement;
     fireEvent.change(input, { target: { value: '' } });
     fireEvent.blur(input);
-    expect(onEdit).not.toHaveBeenCalled();
+    expect(onSetServer).not.toHaveBeenCalled();
     expect(input.value).toBe('wss://own.example');
   });
 

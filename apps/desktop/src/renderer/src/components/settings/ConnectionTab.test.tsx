@@ -11,7 +11,7 @@ import { ConnectionTab } from './ConnectionTab';
 const bridge = vi.hoisted(() => {
   const state = { status: { running: false, port: null, urls: [], error: null, reach: 'off', ipv6: null } as LocalSignalingStatus };
   window.chickadee = {
-    localSignaling: { status: async () => state.status, onStatus: () => () => {}, servedSnapshots: async () => [], onServedSnapshots: () => {} },
+    localSignaling: { status: async () => state.status, onStatus: () => () => {}, claimServedRecords: async () => [], onServedSnapshots: () => {} },
   } as unknown as typeof window.chickadee;
   return state;
 });
@@ -141,6 +141,12 @@ describe('ConnectionTab: where it lives', () => {
     render(<ConnectionTab />);
     expect(screen.getByText('Custom · own.example')).toBeTruthy();
     expect(screen.getByText('No backup servers · set in Space Settings')).toBeTruthy();
+  });
+
+  it('shows a Space that names no server as No server', () => {
+    writeSettings({ spaces: [{ id: 'space-1', name: 'Lounge', rooms: [], ownerId: 'o' }] });
+    render(<ConnectionTab />);
+    expect(screen.getByText('No server')).toBeTruthy();
   });
 
   it('shows a hosted Space as This PC, with no way to move it from here', () => {
@@ -294,7 +300,7 @@ describe('ConnectionTab: reachability', () => {
     render(<ConnectionTab />);
     await waitFor(() => expect(screen.queryByText('Reachability')).toBeNull());
     expect(readSetting('hostPortMapping')).toBe(true);
-    fireEvent.click(screen.getByRole('switch'));
+    fireEvent.click(screen.getByRole('switch', { name: 'Open a port on my router' }));
     expect(readSetting('hostPortMapping')).toBe(false);
   });
 });

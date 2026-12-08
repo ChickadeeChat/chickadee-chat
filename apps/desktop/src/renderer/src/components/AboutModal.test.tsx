@@ -32,6 +32,7 @@ describe('AboutModal', () => {
     updateVersion: null,
     updateError: null,
     onCheckForUpdates: vi.fn(),
+    onInstall: vi.fn(),
   };
 
   it('renders About tab by default with app information', () => {
@@ -131,6 +132,28 @@ describe('AboutModal', () => {
     fireEvent.click(updateBtn);
 
     expect(onCheckForUpdates).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers Restart & Update once the update has downloaded', () => {
+    const onInstall = vi.fn();
+    render(<AboutModal {...baseProps} updateStatus="downloaded" updateVersion="1.2.3" onInstall={onInstall} />);
+
+    expect(screen.getByText('Update ready · v1.2.3')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Restart & Update' }));
+    expect(onInstall).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows an available update without an install button', () => {
+    render(<AboutModal {...baseProps} updateStatus="available" updateVersion="1.2.3" />);
+
+    expect(screen.getByText('Update available · v1.2.3')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Restart & Update' })).toBeNull();
+  });
+
+  it('shows no Restart & Update button when up to date', () => {
+    render(<AboutModal {...baseProps} />);
+
+    expect(screen.queryByRole('button', { name: 'Restart & Update' })).toBeNull();
   });
 
   it('hides the update button when the build has no update feed', () => {

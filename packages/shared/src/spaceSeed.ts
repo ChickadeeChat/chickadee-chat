@@ -35,15 +35,17 @@ export function spaceSeedOf(space: SpaceInfo): SpaceSeed {
     ...fields,
     fallbackUrls: space.fallbackSignalingUrls ?? [],
     ...(space.boxes?.name ? { spaceNameBox: space.boxes.name } : {}),
+    ...(space.boxes?.note ? { noteBox: space.boxes.note } : {}),
     ...(space.ledger ? { ledger: space.ledger } : {}),
   };
 }
 
 /** What the server holds of a Space: `undefined` on a box field means it holds no record of it, `null` a cleared one. */
-export type SpaceSnapshot = Omit<SpaceSeed, 'spaceNameBox' | 'bannerBox' | 'uiAccentBox'> & {
+export type SpaceSnapshot = Omit<SpaceSeed, 'spaceNameBox' | 'bannerBox' | 'uiAccentBox' | 'noteBox'> & {
   spaceNameBox?: string | null;
   bannerBox?: string | null;
   uiAccentBox?: string | null;
+  noteBox?: string | null;
 };
 
 /** What a room shows while its box has not opened: its place in the list. */
@@ -108,6 +110,7 @@ export function seedOntoRecord(space: SpaceInfo, snap: SpaceSnapshot, primary: b
       ['name', snap.spaceNameBox],
       ['bannerDataUrl', snap.bannerBox],
       ['uiAccentColor', snap.uiAccentBox],
+      ['note', snap.noteBox],
     ];
     Object.assign(patch, receiveOwnerBoxes(space, boxes.filter((e): e is [SpaceOwnerField, string | null] => e[1] !== undefined)));
   }

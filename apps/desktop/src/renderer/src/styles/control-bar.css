@@ -93,6 +93,7 @@
 }
 
 .ctrl-btn {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -168,6 +169,17 @@
   color: var(--fade);
 }
 
+/* A source that runs while the menu's other tab is picked. */
+.live-dot {
+  position: absolute;
+  inset-block-start: var(--s-1);
+  inset-inline-end: var(--s-1);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--orange);
+}
+
 /* Main button + its chevron read (and lift) as ONE grouped control: no gap,
    shared outer rounding, the chevron's 1px --card seam as the divider. */
 .ctrl-group {
@@ -183,6 +195,13 @@
   border-start-end-radius: 0;
   border-end-end-radius: 0;
   border-inline-end: none;
+}
+
+/* The video split's camera half beside the share half: square both sides, the chevron's seam before it. */
+.ctrl-group>.ctrl-btn+.ctrl-btn {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  border-inline-start: 1px solid var(--card);
 }
 
 .ctrl-group>.ctrl-btn svg {
@@ -228,7 +247,7 @@
 
 /* Buttons rest transparent, so hovering either half of a split shows the whole split
    rather than a square-ended half. */
-.ctrl-group:hover>:is(.ctrl-btn, .ctrl-btn--chevron):not(:hover, .ctrl-btn--muted, .ctrl-btn--live, [aria-expanded='true'], .ctrl-btn--muted + *, .ctrl-btn--live + *) {
+.ctrl-group:hover>:is(.ctrl-btn, .ctrl-btn--chevron):not(:hover, .ctrl-btn--muted, .ctrl-btn--live, [aria-expanded='true'], .ctrl-btn--muted + *, .ctrl-btn--live + .ctrl-btn--chevron) {
   background: var(--veil-1);
 }
 

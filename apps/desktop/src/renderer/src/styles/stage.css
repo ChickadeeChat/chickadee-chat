@@ -370,6 +370,16 @@
   color: var(--text-sub);
 }
 
+/* A weak link still carries video, so Watch and Stop watching keep the corner and the note stacks above. */
+.tile:has(.tile__watch, .tile__leave) .tile__conn--weak {
+  bottom: calc(var(--inset) + 32px + var(--s-2));
+}
+
+/* A filmstrip tile is too short to stack two buttons; the user menu still shows the numbers. */
+.filmstrip .tile:has(.tile__watch, .tile__leave) .tile__conn--weak {
+  display: none;
+}
+
 
 /* No backdrop-filter: the pill sits over live video, where a blur re-rasterizes every frame; a
    near-opaque card surface reads as an overlay without it. */
@@ -642,8 +652,8 @@
   }
 }
 
-/* Row tiles (voice tiles in the single-column room, 2+ people): avatar left, name and one status line
-   beside it, controls right. Last in the tile section: the small-tier query also fires in a short row,
+/* Row tiles (voice tiles in the single-column room, 2+ people): avatar left, name and any status line
+   centred beside it, controls right. Last in the tile section: the small-tier query also fires in a short row,
    and a query adds no specificity. */
 @container room (max-width: 300px) {
   .grid:not([data-count='1']) > .tile:not(.tile--video) {
@@ -660,6 +670,10 @@
     --row-live: 0;
     --row-more: 0;
     --row-text-right: calc(var(--inset) + (var(--row-mute) + var(--row-conn) + var(--row-watch) + var(--row-live) + var(--row-more)) * var(--row-slot));
+  }
+
+  .grid:not([data-count='1']) > .tile:not(.tile--video):not(:has(.tile__status)) {
+    --row-block-h: var(--row-name-h);
   }
 
   .grid:not([data-count='1']) > .tile:not(.tile--video):is(:hover, :focus-within):has(.tile__more) {
@@ -967,19 +981,27 @@
 
 .screen__leave,
 .screen__fillscreen,
-.screen__unstage {
+.screen__popout,
+.screen__self-action {
   opacity: 0;
 }
 
 .screen__leave,
-.screen__fillscreen {
+.screen__fillscreen,
+.screen__popout {
   position: absolute;
   right: var(--inset);
   z-index: 3;
 }
 
-.screen__fillscreen {
+.screen__fillscreen,
+.screen__popout {
   top: var(--inset);
+}
+
+/* Left of Fill screen, the media buttons' 4px apart. */
+.screen__popout {
+  right: calc(var(--inset) + 32px + var(--s-1));
 }
 
 .screen__leave {
@@ -992,24 +1014,25 @@
   color: var(--red);
 }
 
-.screen__unstage {
+.screen__self-action {
   color: var(--orange);
 }
 
 .screen__leave svg,
 .screen__fillscreen svg,
-.screen__unstage svg {
+.screen__popout svg,
+.screen__self-action svg {
   width: 16px;
   height: 16px;
 }
 
-.screen:hover :is(.screen__leave, .screen__fillscreen, .screen__unstage),
-.app-body:has(.control-bar--overlay:hover) :is(.screen__leave, .screen__fillscreen, .screen__unstage) {
+.screen:hover :is(.screen__leave, .screen__fillscreen, .screen__popout, .screen__self-action),
+.app-body:has(.control-bar--overlay:hover) :is(.screen__leave, .screen__fillscreen, .screen__popout, .screen__self-action) {
   opacity: 1;
 }
 
 /* Screen-audio volume: reuses .tile__volume, shown with stage hover. Bottom-left, in the stack with
-   Take off stage (never both: self camera vs remote screen); Stop watching bottom-right, Fill screen top-right. */
+   Take off stage or Switch source (never both: self stage vs remote screen); Stop watching bottom-right, Fill screen top-right. */
 .screen .tile__volume {
   opacity: 0;
 }
@@ -1034,14 +1057,20 @@
 @container stage (min-width: 421px) {
   .screen__leave,
   .screen__fillscreen,
-  .screen__unstage {
+  .screen__popout,
+  .screen__self-action {
     width: 40px;
     height: 40px;
   }
 
+  .screen__popout {
+    right: calc(var(--inset) + 40px + var(--s-1));
+  }
+
   .screen__leave svg,
   .screen__fillscreen svg,
-  .screen__unstage svg {
+  .screen__popout svg,
+  .screen__self-action svg {
     width: 20px;
     height: 20px;
   }
@@ -1196,3 +1225,151 @@
   background: var(--scrim-media);
 }
 
+
+/* ── Alone tile: the next person's place ───────────────────── */
+.alone-tile {
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-4);
+  text-align: center;
+}
+
+.alone-tile__title {
+  color: var(--fade);
+  font-weight: var(--fw-1);
+}
+
+.alone-tile__invite {
+  position: absolute;
+  top: var(--inset);
+  right: var(--inset);
+  padding: var(--s-1) var(--s-3);
+  background: var(--float);
+  font-size: var(--fs-1);
+  font-weight: var(--fw-2);
+}
+
+.alone-tile__rooms {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  width: min(100%, 280px);
+}
+
+.alone-tile__room {
+  justify-content: flex-start;
+  gap: var(--s-2);
+  padding-inline: var(--s-2);
+}
+
+.alone-tile__room-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+
+.alone-tile__avatars {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+
+.alone-tile__more {
+  font-size: var(--fs-1);
+  color: var(--dim);
+}
+
+/* The short tier keeps the caption and the invite; the rooms are in the sidebar too. */
+@container tile (max-height: 247px) {
+  .alone-tile__rooms {
+    display: none;
+  }
+}
+
+/* ── Stage window: its own document, whose #root holds only this ── */
+.stage-window {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* Over the stage, not above it: the video keeps the whole window while the bar is hidden. */
+.stage-window__bar {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+}
+
+/* The bar covers the stage's top corners, so their controls move below it. */
+.stage-window--bar :is(.screen__info, .screen__fillscreen) {
+  top: calc(var(--titlebar-h) + var(--inset));
+}
+
+.stage-window__title {
+  min-width: 0;
+  padding-inline: var(--s-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-1);
+  font-weight: var(--fw-2);
+}
+
+.stage-window__stage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.stage-window__empty {
+  place-self: center;
+  color: var(--text-sub);
+}
+
+.stage-window--fullscreen .title-bar {
+  display: none;
+}
+
+.stage-window .screen {
+  border-radius: 0;
+}
+
+/* The stage's slot, collapsed while the stage is in its own window: in flow above the tiles, never over them. */
+.stage-strip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: calc(var(--h-2) + 2 * var(--inset));
+  margin-bottom: var(--s-2);
+  padding: 0 var(--inset) 0 var(--s-3);
+  min-width: 0;
+}
+
+.stage-strip__mark {
+  color: var(--orange);
+}
+
+.stage-strip__title {
+  font-weight: var(--fw-2);
+  white-space: nowrap;
+}
+
+.stage-strip__note {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--dim);
+  font-size: var(--fs-1);
+}
+
+.stage-strip__back {
+  height: var(--h-2);
+  padding: 0 var(--s-3);
+}

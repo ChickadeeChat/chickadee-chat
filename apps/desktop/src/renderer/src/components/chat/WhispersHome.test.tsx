@@ -30,12 +30,13 @@ const thread = (members: string[], messages: ChatMessage[], unread = 0): Whisper
   unread,
 });
 
-const setOpenThread = vi.fn();
+const openThread = vi.fn();
 const deleteThread = vi.fn();
 const closeThread = vi.fn();
 const home = (threads: WhisperThread[], candidates: WhisperCandidate[] = [], query = '') => (
   <WhispersHome
-    whispers={{ threads, setOpenThread, deleteThread, closeThread }}
+    whispers={{ threads, deleteThread, closeThread }}
+    openThread={openThread}
     spaceId={SPACE}
     selfUserId={SELF}
     identities={identities}
@@ -46,7 +47,7 @@ const home = (threads: WhisperThread[], candidates: WhisperCandidate[] = [], que
 
 beforeEach(() => {
   writeSettings({ whisperThreadPrefs: {} });
-  setOpenThread.mockClear();
+  openThread.mockClear();
   deleteThread.mockClear();
   closeThread.mockClear();
 });
@@ -72,7 +73,7 @@ describe('WhispersHome list', () => {
     expect(rows[1]!.querySelector('.whisper-row__last')?.textContent).toBe('You: Photo');
     expect(rows[1]!.querySelector('.whisper-row__dot')).toBeNull();
     fireEvent.click(rows[0]!);
-    expect(setOpenThread).toHaveBeenCalledWith(ada.key);
+    expect(openThread).toHaveBeenCalledWith(ada.key, undefined);
   });
 
   it('names a member who left the Space by what they last sent as', () => {
@@ -113,7 +114,7 @@ describe('WhispersHome list', () => {
     render(home([t]));
     fireEvent.click(screen.getByRole('button', { name: 'Close conversation' }));
     expect(closeThread).toHaveBeenCalledWith(t.key);
-    expect(setOpenThread).not.toHaveBeenCalled();
+    expect(openThread).not.toHaveBeenCalled();
   });
 
   it('closes from the menu', () => {
@@ -148,7 +149,7 @@ describe('WhispersHome search', () => {
     expect(row.querySelector('mark.chat-msg__hl')?.textContent).toBe('Lighthouse');
     expect(row.querySelector('.whisper-row__last')?.textContent).toBe('Ada: see you at the Lighthouse');
     fireEvent.click(row);
-    expect(setOpenThread).toHaveBeenCalledWith(t.key, 'a1');
+    expect(openThread).toHaveBeenCalledWith(t.key, 'a1');
   });
 
   it('opens a name-only match without a reveal', () => {
@@ -156,7 +157,7 @@ describe('WhispersHome search', () => {
     const { container } = render(home([t], [], 'bo'));
     expect(container.querySelector('mark')).toBeNull();
     fireEvent.click(container.querySelector('.whisper-row')!);
-    expect(setOpenThread).toHaveBeenCalledWith(t.key);
+    expect(openThread).toHaveBeenCalledWith(t.key, undefined);
   });
 
   it('says so when nothing matches', () => {
@@ -198,7 +199,7 @@ describe('WhispersHome picker', () => {
     fireEvent.click(tile('Ada'));
     fireEvent.click(tile('Bo'));
     fireEvent.click(screen.getByRole('button', { name: 'Whisper to Ada, Bo' }));
-    expect(setOpenThread).toHaveBeenCalledWith(threadKey(['u-ada', 'u-bo'], SELF));
+    expect(openThread).toHaveBeenCalledWith(threadKey(['u-ada', 'u-bo'], SELF));
   });
 
   it('says Open for a thread that exists, with the names docked under the button', () => {

@@ -5,6 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SeenPeer } from '../lib/peerBoxes';
 import { formatStatusLine } from '../lib/customStatus';
 import { resetPresence, writePresence } from '../lib/presence';
+import { readUserMenu, resetUserMenu } from '../lib/userMenu';
+import { resetRemoteMedia } from '../lib/remoteMedia';
+import { writeLinkQuality } from '../lib/linkQuality';
 import * as natCheck from '../lib/natCheck';
 import { readSetting, writeSettings } from '../lib/settings';
 import { resetTransmitting, writeTransmitting } from '../lib/transmit';
@@ -24,6 +27,7 @@ beforeEach(() => {
   // jsdom has no AudioContext: the shared one logs and the tile plays nothing.
   vi.spyOn(console, 'error').mockImplementation(() => {});
   resetTransmitting();
+  resetRemoteMedia();
 });
 afterEach(() => {
   cleanup();
@@ -42,6 +46,33 @@ describe('the stage marker', () => {
   it('plain otherwise', () => {
     const { container } = render(<ParticipantTile {...SELF} />);
     expect(container.querySelector('.tile__live')).toBeNull();
+  });
+
+  it('shows the avatar, not the camera, while the camera is on stage', () => {
+    const { container } = render(<ParticipantTile {...SELF} cameraOn onStage="camera" />);
+    expect(container.querySelector('.tile--video')).toBeNull();
+    expect(container.querySelector('.tile__center')).not.toBeNull();
+  });
+});
+
+describe('the weak-link note', () => {
+  const REMOTE = { ...SELF, displayName: 'Sam', isSelf: false, peerId: 'p1' };
+
+  it("shows in the connection corner with the numbers in its tooltip, kept live", () => {
+    writeLinkQuality({ p1: { rttMs: 420, loss: 0.07 } });
+    const { container } = render(<ParticipantTile {...REMOTE} weak />);
+    const note = container.querySelector('.tile__conn--weak');
+    expect(note?.getAttribute('title')).toBe('Weak connection to Sam · Ping 420 ms · Loss 7%');
+    act(() => writeLinkQuality({ p1: { rttMs: 380, loss: null } }));
+    expect(note?.getAttribute('title')).toBe('Weak connection to Sam · Ping 380 ms');
+  });
+
+  it('yields to the connection note, and is absent on a link that is not weak', () => {
+    const { container } = render(<ParticipantTile {...REMOTE} weak health="recovering" />);
+    expect(container.querySelector('.tile__conn--weak')).toBeNull();
+    expect(container.querySelector('.tile__conn')).not.toBeNull();
+    cleanup();
+    expect(render(<ParticipantTile {...REMOTE} />).container.querySelector('.tile__conn')).toBeNull();
   });
 });
 
@@ -164,14 +195,15 @@ describe('the voice-mute button', () => {
 
 describe('the More button', () => {
   it('opens the user menu that right-click opens', () => {
-    const onUserContextMenu = vi.fn();
-    const { container } = render(<ParticipantTile {...PEER} onUserContextMenu={onUserContextMenu} />);
+    resetUserMenu();
+    writePresence((s) => ({ ...s, status: 'connected' }));
+    const { container } = render(<ParticipantTile {...PEER} />);
     fireEvent.click(container.querySelector('.tile__more')!);
-    expect(onUserContextMenu).toHaveBeenCalledWith('u1', 'Them', expect.any(Number), expect.any(Number), expect.any(Number));
+    expect(readUserMenu()).toMatchObject({ userId: 'u1', name: 'Them' });
   });
 
   it('is absent on the self tile', () => {
-    const { container } = render(<ParticipantTile {...SELF} onUserContextMenu={vi.fn()} />);
+    const { container } = render(<ParticipantTile {...SELF} />);
     expect(container.querySelector('.tile__more')).toBeNull();
   });
 });
@@ -201,7 +233,7 @@ describe('the memo', () => {
   it('skips a PeerTile render that changes nothing the tile shows', () => {
     resetPresence();
     writePresence((s) => ({ ...s, peers: [{ id: 'p1', userId: 'u1', displayName: 'Them', muted: false, speaking: false, cameraOn: false, screenStreamId: null, deafened: false } as SeenPeer] }));
-    render(<PeerTile peerId="p1" cameraStream={null} windowVisible selfDeafened={false} />);
+    render(<PeerTile peerId="p1" windowVisible />);
     vi.mocked(formatStatusLine).mockClear();
 
     act(() => writeSettings({ soundboardMutedUsers: ['someone-else'] }));

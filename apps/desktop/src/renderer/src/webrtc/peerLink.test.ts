@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { computeMeshEncoding, type MeshEncoding } from './encodingParams';
-import { createPeerLink, NO_OUTBOUND, type PeerSignal } from './peerLink';
+import { createPeerLink, NO_OUTBOUND, OFFER_RESEND_MS, type PeerSignal } from './peerLink';
 import { FakeMediaStream, installRtcFakes, lastPeerConnection, type FakePeerConnection } from './rtcFakes';
 
 let restore: () => void;
@@ -138,6 +138,51 @@ describe('peer link lifecycle', () => {
   });
 });
 
+describe('an unanswered offer', () => {
+  beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: 1_000_000 }));
+  afterEach(() => vi.useRealTimers());
+
+  async function offered() {
+    const made = makeLink(false);
+    await made.pc.onnegotiationneeded!();
+    expect(made.send).toHaveBeenCalledTimes(1);
+    return made;
+  }
+
+  it('goes out again once, the same SDP, after it has waited OFFER_RESEND_MS', async () => {
+    const { link, send } = await offered();
+    link.resendUnansweredOffer(Date.now() + OFFER_RESEND_MS - 1);
+    expect(send).toHaveBeenCalledTimes(1);
+    link.resendUnansweredOffer(Date.now() + OFFER_RESEND_MS);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[1]![0]).toEqual(send.mock.calls[0]![0]);
+    link.resendUnansweredOffer(Date.now() + 10 * OFFER_RESEND_MS);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('is stuck once it has gone OFFER_RESEND_MS unanswered after going out again', async () => {
+    const { link } = await offered();
+    const resent = Date.now() + OFFER_RESEND_MS;
+    expect(link.offerStuck(resent + OFFER_RESEND_MS)).toBe(false);
+    link.resendUnansweredOffer(resent);
+    expect(link.offerStuck(resent + OFFER_RESEND_MS - 1)).toBe(false);
+    expect(link.offerStuck(resent + OFFER_RESEND_MS)).toBe(true);
+  });
+
+  it('is neither sent again nor stuck once answered, and the next offer may go out again', async () => {
+    const { pc, link, send } = await offered();
+    link.resendUnansweredOffer(Date.now() + OFFER_RESEND_MS);
+    await link.handleSignal({ type: 'answer', sdp: ANSWER } as never);
+    link.resendUnansweredOffer(Date.now() + 10 * OFFER_RESEND_MS);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(link.offerStuck(Date.now() + 10 * OFFER_RESEND_MS)).toBe(false);
+
+    await pc.onnegotiationneeded!();
+    link.resendUnansweredOffer(Date.now() + OFFER_RESEND_MS);
+    expect(send).toHaveBeenCalledTimes(4);
+  });
+});
+
 describe('the mic sender', () => {
   const ENCODING = computeMeshEncoding('720p', '30', '1080p', '60', 'high', 'high', null, 0, 20, true);
   const capture = (kind: 'audio' | 'video'): MediaStream =>
@@ -162,6 +207,26 @@ describe('the mic sender', () => {
     await Promise.resolve();
     expect(pc.getSenders()).toHaveLength(1);
     expect(pc.getSenders()[0].track).toBe(next.getAudioTracks()[0]);
+  });
+
+  it('replaces the screen track when the same stream gets a new video track, and only then', () => {
+    const { link, pc } = makeLink(true, () => ENCODING);
+    link.setMediaActive({ video: true, screenAudio: false });
+    const screen = capture('video');
+    link.setOutbound({ ...NO_OUTBOUND, screen });
+    const sender = pc.getSenders()[0]!;
+    const replaceTrack = vi.spyOn(sender, 'replaceTrack');
+
+    link.setOutbound({ ...NO_OUTBOUND, screen });
+    expect(replaceTrack).not.toHaveBeenCalled();
+
+    const old = screen.getVideoTracks()[0]!;
+    const next = { kind: 'video', id: 'next' } as MediaStreamTrack;
+    screen.removeTrack(old);
+    screen.addTrack(next);
+    link.setOutbound({ ...NO_OUTBOUND, screen });
+    expect(replaceTrack).toHaveBeenCalledWith(next);
+    expect(pc.getSenders()[0]!.track).toBe(next);
   });
 
   it('is left alone when only the camera changes', () => {

@@ -5,6 +5,20 @@
  * throws if the binary cannot load.
  */
 export declare function resolvePidFromHwnd(hwnd: number): number | null;
+/** Every running process's exe file name (no path), from one snapshot that opens no process. */
+export declare function processNames(): string[];
+/**
+ * The foreground window's process, and whether that window covers its whole monitor, taskbar
+ * included (never while maximized or minimized); null when there is none.
+ */
+export declare function foregroundWindow(): {
+    pid: number;
+    covers: boolean;
+} | null;
+/** The process's exe path, or null when it is gone or refuses even a limited query. */
+export declare function processPath(pid: number): string | null;
+/** The exe's ProductName, else its FileDescription, from its version resource; null with neither. */
+export declare function productName(path: string): string | null;
 /**
  * Starts WASAPI process-loopback capture scoped to `pid` (optionally
  * including its child processes) instead of the whole system audio mix:

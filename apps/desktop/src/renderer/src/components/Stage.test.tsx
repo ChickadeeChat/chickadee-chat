@@ -4,12 +4,15 @@ import { cleanup, render } from '@testing-library/react';
 import type { StageHolder } from '../hooks/useStage';
 import { readSetting, writeSetting } from '../lib/settings';
 import type { StageView } from '../lib/stage';
+import { popOutStage } from '../lib/stageWindow';
 import { Stage } from './Stage';
 
 const joinVideo = vi.hoisted(() => vi.fn());
 const leaveVideo = vi.hoisted(() => vi.fn());
 vi.mock('../lib/videoSubscriptions', () => ({ joinVideo, leaveVideo }));
-const screenViewProps = vi.hoisted(() => ({}) as { screenAudioLevel?: number; onScreenAudioVolumeChange: (v: number) => void });
+const screenViewProps = vi.hoisted(
+  () => ({}) as { screenAudioLevel?: number; onScreenAudioVolumeChange: (v: number) => void; onPopOut?: () => void; onContextMenu?: unknown },
+);
 vi.mock('./ScreenView', () => ({
   ScreenView: (props: { displayName: string; kind: string } & typeof screenViewProps) => {
     Object.assign(screenViewProps, props);
@@ -26,7 +29,7 @@ const view = (show: StageView['show'], kind: StageView['kind'] = 'screen'): Stag
   show,
 });
 
-const renderStage = (v: StageView) =>
+const renderStage = (v: StageView, inWindow = false) =>
   render(
     <Stage
       view={v}
@@ -34,10 +37,9 @@ const renderStage = (v: StageView) =>
       holder={holder}
       fillScreen={false}
       onToggleFillScreen={vi.fn()}
-      selfMuted={false}
-      selfDeafened={false}
       windowVisible
       watcherNames={[]}
+      inWindow={inWindow}
     />,
   );
 
@@ -63,8 +65,6 @@ describe('Stage', () => {
         holder={holder}
         fillScreen={false}
         onToggleFillScreen={vi.fn()}
-        selfMuted={false}
-        selfDeafened={false}
         windowVisible
         watcherNames={[]}
       />,
@@ -83,6 +83,16 @@ describe('Stage', () => {
     const { getByTestId, container } = renderStage(view('stream', 'camera'));
     expect(getByTestId('screen-view').textContent).toBe('Ada:camera');
     expect(container.querySelector('.stage__placeholder')).toBeNull();
+  });
+
+  it('offers Pop out and the right-click menu in the main window, neither in the stage window', () => {
+    renderStage(view('stream'));
+    expect(screenViewProps.onPopOut).toBe(popOutStage);
+    expect(screenViewProps.onContextMenu).toBeTypeOf('function');
+    cleanup();
+    renderStage(view('stream'), true);
+    expect(screenViewProps.onPopOut).toBeUndefined();
+    expect(screenViewProps.onContextMenu).toBeUndefined();
   });
 
   it("a remote screen plays at the holder's saved screen level", () => {
