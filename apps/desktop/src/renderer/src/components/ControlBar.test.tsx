@@ -298,12 +298,16 @@ describe('ControlBar', () => {
     expect(screen.queryByText('Max resolution')).toBeNull();
   });
 
-  it('shows the menu tab a dot while its source runs unpicked, and picking it makes the button its live stop', () => {
+  it('shows the menu tab a dot while its source runs unpicked, and the bar its stop beside the tab source', () => {
     capture.set({ camera: STREAM });
     const { container } = render(<ControlBar {...baseProps} />);
+    const labels = (): (string | null)[] =>
+      [...container.querySelectorAll('.control-bar__stage .ctrl-group > .ctrl-btn')].map((b) => b.getAttribute('aria-label'));
+    expect(labels()).toEqual(['Share', 'Stop Cam']);
     fireEvent.click(screen.getByRole('button', { name: 'Video settings' }));
     expect(screen.getByText('Camera').querySelector('.live-dot')).not.toBeNull();
     fireEvent.click(screen.getByText('Camera'));
+    expect(labels()).toEqual(['Stop Cam']);
     const stopCam = screen.getByRole('button', { name: 'Stop Cam' });
     expect(stopCam.classList.contains('ctrl-btn--live')).toBe(true);
     expect(container.querySelector('.live-dot')).toBeNull();
@@ -319,12 +323,25 @@ describe('ControlBar', () => {
     const halves = [...container.querySelectorAll('.control-bar__stage .ctrl-group > .ctrl-btn')];
     expect(halves.map((b) => b.getAttribute('aria-label'))).toEqual(['Stop Share', 'Stop Cam']);
     expect(halves.every((b) => b.classList.contains('ctrl-btn--live'))).toBe(true);
-    expect(container.querySelector('.ctrl-btn .live-dot')).toBeNull();
 
     fireEvent.click(halves[0]);
     expect(capture.stopScreenShare).toHaveBeenCalledTimes(1);
     fireEvent.click(halves[1]);
     expect(capture.toggleCamera).toHaveBeenCalledTimes(1);
+  });
+
+  it('under the Camera tab with a share live, shows Stop Share beside Camera, which starts the camera', () => {
+    writeSettings({ defaultVideoAction: 'camera' });
+    capture.set({ screen: STREAM });
+    const { container } = render(<ControlBar {...baseProps} />);
+    const halves = [...container.querySelectorAll('.control-bar__stage .ctrl-group > .ctrl-btn')];
+    expect(halves.map((b) => b.getAttribute('aria-label'))).toEqual(['Stop Share', 'Camera']);
+    expect(halves[0].classList.contains('ctrl-btn--live')).toBe(true);
+    expect(halves[1].classList.contains('ctrl-btn--default')).toBe(true);
+
+    fireEvent.click(halves[1]);
+    expect(capture.toggleCamera).toHaveBeenCalledTimes(1);
+    expect(readOpenModal()).toBeNull();
   });
 
   it('opens the screen picker from the share button, and stops an active share instead', () => {

@@ -13,18 +13,25 @@ const STREAM = {} as MediaStream;
 beforeEach(() => capture.reset());
 
 describe('videoHalves', () => {
-  it('shows the tab source with a dot while the other one runs', () => {
-    expect(videoHalves({ camera: false, screen: false }, 'camera')).toEqual([{ source: 'camera', live: false, dot: false }]);
-    expect(videoHalves({ camera: false, screen: false }, 'screen')).toEqual([{ source: 'screen', live: false, dot: false }]);
-    expect(videoHalves({ camera: true, screen: false }, 'screen')).toEqual([{ source: 'screen', live: false, dot: true }]);
-    expect(videoHalves({ camera: false, screen: true }, 'camera')).toEqual([{ source: 'camera', live: false, dot: true }]);
-    expect(videoHalves({ camera: true, screen: false }, 'camera')).toEqual([{ source: 'camera', live: true, dot: false }]);
+  it('shows the tab source alone while nothing else runs', () => {
+    expect(videoHalves({ camera: false, screen: false }, 'camera')).toEqual([{ source: 'camera', live: false }]);
+    expect(videoHalves({ camera: false, screen: false }, 'screen')).toEqual([{ source: 'screen', live: false }]);
+    expect(videoHalves({ camera: true, screen: false }, 'camera')).toEqual([{ source: 'camera', live: true }]);
+    expect(videoHalves({ camera: false, screen: true }, 'screen')).toEqual([{ source: 'screen', live: true }]);
   });
 
-  it('splits into Screen, Camera halves, without dots, while both run', () => {
+  it("gives every live source its own half, in the tabs' order", () => {
+    expect(videoHalves({ camera: false, screen: true }, 'camera')).toEqual([
+      { source: 'screen', live: true },
+      { source: 'camera', live: false },
+    ]);
+    expect(videoHalves({ camera: true, screen: false }, 'screen')).toEqual([
+      { source: 'screen', live: false },
+      { source: 'camera', live: true },
+    ]);
     const both = [
-      { source: 'screen', live: true, dot: false },
-      { source: 'camera', live: true, dot: false },
+      { source: 'screen', live: true },
+      { source: 'camera', live: true },
     ];
     expect(videoHalves({ camera: true, screen: true }, 'camera')).toEqual(both);
     expect(videoHalves({ camera: true, screen: true }, 'screen')).toEqual(both);

@@ -8,19 +8,11 @@ export type VideoSource = PersistedSettings['defaultVideoAction'];
 export interface VideoHalf {
   source: VideoSource;
   live: boolean;
-  dot: boolean;
 }
 
-/** The button runs the tab's source, a dot marking the other while it runs; both live split it, in the tabs' order. */
+/** A half per live source plus the tab's source, in the tabs' order: a live source always has its stop on the bar. */
 export function videoHalves(live: Record<VideoSource, boolean>, tab: VideoSource): VideoHalf[] {
-  if (live.camera && live.screen) {
-    return [
-      { source: 'screen', live: true, dot: false },
-      { source: 'camera', live: true, dot: false },
-    ];
-  }
-  const other: VideoSource = tab === 'camera' ? 'screen' : 'camera';
-  return [{ source: tab, live: live[tab], dot: live[other] }];
+  return (['screen', 'camera'] as const).filter((s) => live[s] || s === tab).map((source) => ({ source, live: live[source] }));
 }
 
 export function toggleScreenShare(): void {
@@ -28,7 +20,7 @@ export function toggleScreenShare(): void {
   else if (readCurrentRoom() !== null) openModal({ kind: 'screenPicker' });
 }
 
-// Leaving the split by any path (a half, a key, a take-over) picks the source still live; only that step moves the tab.
+// One of two live sources stopping by any path (a half, a key, a take-over) picks the one still live; only that step moves the tab.
 let wasPaired = false;
 subscribeLocalCapture(() => {
   const { camera, screen } = readLocalCapture();

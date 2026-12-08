@@ -53,7 +53,6 @@ export function ControlButton({
   title,
   onClick,
   speaking,
-  dot,
   onContextMenu,
 }: {
   icon: LucideIcon;
@@ -63,7 +62,6 @@ export function ControlButton({
   title?: string;
   onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
   speaking?: boolean;
-  dot?: boolean;
   onContextMenu?: (e: React.MouseEvent<HTMLButtonElement>) => void;
 }): React.JSX.Element {
   return (
@@ -76,7 +74,6 @@ export function ControlButton({
       aria-label={label}
     >
       <Icon size={20} className={speaking ? 'ctrl-btn__icon--speaking' : undefined} />
-      {dot && <span className="live-dot" />}
     </button>
   );
 }
@@ -310,7 +307,6 @@ export function ControlBar({
                     icon={icon}
                     label={label}
                     state={h.live ? 'live' : 'default'}
-                    dot={h.dot}
                     onClick={h.source === 'camera' ? toggleCamera : shareClick}
                     onContextMenu={menuOnRightClick('video')}
                   />
