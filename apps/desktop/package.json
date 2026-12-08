@@ -1,6 +1,6 @@
 {
   "name": "@chickadee/desktop",
-  "version": "0.13.1",
+  "version": "0.14.0",
   "description": "A lightweight peer-to-peer chat app for friends.",
   "author": "The Chickadee Chat contributors",
   "private": true,

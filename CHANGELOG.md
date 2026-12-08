@@ -8,6 +8,19 @@ The section for the current version is extracted at build time by
 prompt shows. Draft a new section with `/patch-notes`,
 then edit it before releasing.
 
+## 0.14.0 - 2026-12-08
+
+- The stage can pop out into its own window, shaped to the video, which follows whoever holds the stage.
+- Switch the shared screen or window without stopping the share, and run a camera and a share at once, each with its own stop on the video button.
+- Space owners can pin a note above Space chat; it folds to a chip that lights up when the note changes.
+- New Playing status (Settings > My profile) shows the game you're playing, off by default.
+- Each person's right-click menu shows their ping and loss, and their tile warns when the connection is weak.
+- Deafen now mutes your mic too, and talking into a muted mic warns you, optionally with a Windows notification that can unmute.
+- Mute and Deafen are on the taskbar thumbnail, and the tray icon shows when you're muted or deafened.
+- Updates now download in the background outside calls, and the update card waits until you leave the room.
+- Clicking an invite link or copying an invite code fills in Join, and clicking a mention or whisper notification opens its conversation.
+- Calls now survive a brief drop of the server connection, and fixed a camera or share sometimes never starting after a connection hiccup.
+
 ## 0.13.1 - 2026-12-01
 
 - Sounds added from the soundboard panel now land active in its top active group, and dropping files on the panel works.
