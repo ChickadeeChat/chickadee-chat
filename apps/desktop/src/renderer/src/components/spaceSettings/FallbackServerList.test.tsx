@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { FallbackServerList } from './FallbackServerList';
+import { resetPresence, writePresence } from '../../lib/presence';
 import { SpaceConnectionTab } from './SpaceConnectionTab';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  resetPresence();
+});
 
 const MANAGED_HINT = 'Managed while this PC hosts the Space · these are its addresses.';
 const URLS = ['ws://203.0.113.7:28080', 'ws://192.168.2.5:28080'];
@@ -55,15 +59,11 @@ describe('SpaceConnectionTab: hosted', () => {
       isOwner
       isLive
       isActive={false}
-      onEdit={vi.fn()}
-      onSetServer={vi.fn()}
-      onSaveFallbacks={vi.fn()}
-      onSetBackupHost={vi.fn()}
-      onAllow={vi.fn()}
-      onMakePrimary={vi.fn()}
-      onRemove={vi.fn()}
     />
   );
+
+  // Connected to the Space's own host, so the list is not read-only as on a backup server.
+  beforeEach(() => writePresence((s) => ({ ...s, endpoint: URLS[0]! })));
 
   it('manages the backup list while this PC hosts the Space', () => {
     render(tab(true));

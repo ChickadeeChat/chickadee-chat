@@ -5,7 +5,7 @@ import { CommunityServerSelect } from '../CommunityServerSelect';
 import { useDraft } from '../../hooks/useDraft';
 import { usePresence } from '../../hooks/usePresence';
 import { readSetting, store } from '../../lib/settings';
-import type { SpaceEdit } from '../../lib/spaceSync';
+import { onOwnHost } from '../../lib/spaceSync';
 import { ConfirmButton } from '../ConfirmButton';
 import { Toggle } from '../settings/Toggle';
 import { FallbackServerList } from './FallbackServerList';
@@ -14,8 +14,8 @@ import { SettingsRow } from '../settings/SettingsRow';
 import { SettingsCard } from '../settings/SettingsCard';
 import { HostErrorRow, HostReachRow, SignalingStatusRow, MOVED_HINT } from '../settings/ConnectionStatusRows';
 import { openModal } from '../../lib/modals';
-import { canMakePrimary } from '../../lib/spaceLedger';
-import { WHERE_LABEL, whereItLives, type Where } from '../../lib/spaces';
+import { canMakePrimary, writeGrant, writePrimary, writeRevoke } from '../../lib/spaceLedger';
+import { WHERE_LABEL, editSpace, homeOf, saveSpaceFallbacks, setBackupHost, setSpaceServer, whereItLives, type Where } from '../../lib/spaces';
 
 // The config never changes at run time.
 const hasCommunity = !!window.chickadee?.communityListHost;
@@ -26,15 +26,6 @@ interface SpaceConnectionTabProps {
   isLive: boolean;
   /** The Space this window is connected to, so the live signaling status is about it. */
   isActive: boolean;
-  /** Connected to a server that is not the Space's own host, whose backup list no member takes whole. */
-  onBackup?: boolean;
-  onEdit: (edit: SpaceEdit) => void;
-  onSetServer: (server: 'here' | string, backups?: string[]) => void;
-  onSaveFallbacks: (urls: string[]) => void;
-  onSetBackupHost: (on: boolean) => void;
-  onAllow: (userId: string, fp: string) => void;
-  onMakePrimary: (userId: string) => void;
-  onRemove: (userId: string) => void;
 }
 
 /**
@@ -43,20 +34,10 @@ interface SpaceConnectionTabProps {
  * list, and nothing here is folded behind a disclosure: it is where you repoint
  * while the usual signaling server is down.
  */
-export function SpaceConnectionTab({
-  space,
-  isOwner,
-  isLive,
-  isActive,
-  onBackup,
-  onEdit,
-  onSetServer,
-  onSaveFallbacks,
-  onSetBackupHost,
-  onAllow,
-  onMakePrimary,
-  onRemove,
-}: SpaceConnectionTabProps): React.JSX.Element {
+export function SpaceConnectionTab({ space, isOwner, isLive, isActive }: SpaceConnectionTabProps): React.JSX.Element {
+  const endpoint = usePresence((s) => s.endpoint);
+  // Connected to a server that is not the Space's own host, whose backup list no member takes whole.
+  const onBackup = isLive && !onOwnHost(homeOf(space), endpoint);
   const [picked, setPicked] = useState<'community' | 'custom' | null>(null);
   const [moved, setMoved] = useState<string | null>(null);
   const servers = useCommunityServers();
@@ -69,18 +50,18 @@ export function SpaceConnectionTab({
   const url = useDraft(
     space.customSignalingUrl ?? '',
     (next) => {
-      onSetServer(next);
+      setSpaceServer(space.id, next);
       setMoved(MOVED_HINT);
     },
     { validate: signalingUrlError },
   );
-  const secret = useDraft(space.joinSecret ?? '', (next) => onEdit({ joinSecret: next }), { allowEmpty: true });
+  const secret = useDraft(space.joinSecret ?? '', (next) => editSpace(space.id, { joinSecret: next }), { allowEmpty: true });
 
   const choose = (choice: Exclude<Where, 'none'>): void => {
     if (choice === where) return;
     setPicked(choice === 'here' || choice === saved ? null : choice);
     if (choice === 'here' && saved !== 'here') {
-      onSetServer('here');
+      setSpaceServer(space.id, 'here');
       setMoved(MOVED_HINT);
     }
   };
@@ -88,7 +69,7 @@ export function SpaceConnectionTab({
   const pick = (url: string): void => {
     const entry = servers?.find((s) => s.url === url);
     if (!entry) return;
-    onSetServer(entry.url, entry.backups);
+    setSpaceServer(space.id, entry.url, entry.backups);
     setPicked(null);
     setMoved(MOVED_HINT);
   };
@@ -178,7 +159,7 @@ export function SpaceConnectionTab({
       <SettingsCard title={writer === 'here' ? "This PC's addresses" : 'Backup servers'}>
         <FallbackServerList
           urls={space.fallbackSignalingUrls ?? []}
-          onChange={onSaveFallbacks}
+          onChange={saveSpaceFallbacks}
           canEdit={isOwner}
           isLive={isLive}
           onBackup={onBackup}
@@ -187,7 +168,7 @@ export function SpaceConnectionTab({
       </SettingsCard>
 
       {isLive && isIdentityKey(space.ownerId) && (isOwner ? space.hosted : fingerprintOf(space.customSignalingUrl ?? '')) && (
-        <BackupHostsCard space={space} isOwner={isOwner} onSetBackupHost={onSetBackupHost} onAllow={onAllow} onMakePrimary={onMakePrimary} onRemove={onRemove} />
+        <BackupHostsCard space={space} isOwner={isOwner} />
       )}
     </>
   );
@@ -195,14 +176,7 @@ export function SpaceConnectionTab({
 
 const FULL_HINT = `At most ${MAX_SPACE_HOSTS - 1} backup hosts`;
 
-function BackupHostsCard({
-  space,
-  isOwner,
-  onSetBackupHost,
-  onAllow,
-  onMakePrimary,
-  onRemove,
-}: Pick<SpaceConnectionTabProps, 'space' | 'isOwner' | 'onSetBackupHost' | 'onAllow' | 'onMakePrimary' | 'onRemove'>): React.JSX.Element {
+function BackupHostsCard({ space, isOwner }: Pick<SpaceConnectionTabProps, 'space' | 'isOwner'>): React.JSX.Element {
   const spacePresence = usePresence((s) => s.spacePresence);
   const me = store.getUserId();
   const hosts = space.ledger?.hosts ?? [];
@@ -216,7 +190,7 @@ function BackupHostsCard({
           label="Back up this Space here"
           hint={!on ? 'Your PC keeps it open while its host is away.' : granted ? 'Allowed · keep Chickadee running' : 'Waiting for the owner'}
         >
-          <Toggle on={on} label="Back up this Space here" onClick={() => onSetBackupHost(!on)} />
+          <Toggle on={on} label="Back up this Space here" onClick={() => setBackupHost(space.id, !on)} />
         </SettingsRow>
       </SettingsCard>
     );
@@ -250,12 +224,12 @@ function BackupHostsCard({
         return (
           <SettingsRow key={g.userId} label={mine ? 'This PC' : nameOf(g.userId)} hint={rank === 0 ? 'Primary' : ready ? undefined : 'Open Chickadee on that PC first'}>
             {rank > 0 && (
-              <ConfirmButton className="seg-btn" confirmLabel="Make primary?" disabled={!ready} onConfirm={() => onMakePrimary(g.userId)}>
+              <ConfirmButton className="seg-btn" confirmLabel="Make primary?" disabled={!ready} onConfirm={() => writePrimary(g.userId)}>
                 Make primary
               </ConfirmButton>
             )}
             {!mine && (
-              <ConfirmButton className="seg-btn" confirmLabel="Remove?" onConfirm={() => onRemove(g.userId)}>
+              <ConfirmButton className="seg-btn" confirmLabel="Remove?" onConfirm={() => writeRevoke(g.userId)}>
                 Remove
               </ConfirmButton>
             )}
@@ -264,7 +238,7 @@ function BackupHostsCard({
       })}
       {offers.map(({ peer, full }) => (
         <SettingsRow key={peer.userId} label={peer.opened.name ? peer.displayName : 'Member'} hint={full ? FULL_HINT : undefined}>
-          <ConfirmButton className="seg-btn" confirmLabel="Allow?" disabled={full} onConfirm={() => onAllow(peer.userId, peer.hostFp)}>
+          <ConfirmButton className="seg-btn" confirmLabel="Allow?" disabled={full} onConfirm={() => writeGrant(peer.userId, peer.hostFp)}>
             Allow
           </ConfirmButton>
         </SettingsRow>

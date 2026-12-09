@@ -19,38 +19,29 @@ import { SpaceConnectionTab } from './SpaceConnectionTab';
 import { readOpenModal, resetModals } from '../../lib/modals';
 import type { SeenPeer, SeenSpacePresence } from '../../lib/peerBoxes';
 import { resetPresence, writePresence } from '../../lib/presence';
+import { writeGrant, writePrimary, writeRevoke } from '../../lib/spaceLedger';
 import { readSetting, writeSetting } from '../../lib/settings';
+
+vi.mock('../../lib/spaceLedger', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/spaceLedger')>()),
+  writeGrant: vi.fn(),
+  writePrimary: vi.fn(),
+  writeRevoke: vi.fn(),
+}));
 
 afterEach(() => {
   cleanup();
   resetModals();
+  vi.clearAllMocks();
 });
 
 const FRESH = 'Members follow once they paste a fresh code.';
 
 function setup(extra: Partial<SpaceInfo> = {}, isActive = false, isOwner = true) {
-  const onEdit = vi.fn();
-  const onSetServer = vi.fn();
-  const onSetBackupHost = vi.fn();
-  const onAllow = vi.fn();
-  const onRemove = vi.fn();
-  const onMakePrimary = vi.fn();
-  render(
-    <SpaceConnectionTab
-      space={{ id: 's', name: 'Den', rooms: [], ...extra }}
-      isOwner={isOwner}
-      isLive
-      isActive={isActive}
-      onEdit={onEdit}
-      onSetServer={onSetServer}
-      onSaveFallbacks={vi.fn()}
-      onSetBackupHost={onSetBackupHost}
-      onAllow={onAllow}
-      onMakePrimary={onMakePrimary}
-      onRemove={onRemove}
-    />,
-  );
-  return { onEdit, onSetServer, onSetBackupHost, onAllow, onMakePrimary, onRemove };
+  const space: SpaceInfo = { id: 's', name: 'Den', rooms: [], ...extra };
+  writeSetting('spaces', [space]);
+  render(<SpaceConnectionTab space={space} isOwner={isOwner} isLive isActive={isActive} />);
+  return { space, saved: (): SpaceInfo | undefined => readSetting('spaces')[0] };
 }
 
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
@@ -105,10 +96,10 @@ describe('SpaceConnectionTab: backup hosts', () => {
   });
 
   it('lets a member offer, and says whether the owner has allowed it', () => {
-    const { onSetBackupHost } = member();
+    const { saved } = member();
     expect(screen.getByText('Your PC keeps it open while its host is away.')).toBeTruthy();
     fireEvent.click(screen.getByRole('switch', { name: 'Back up this Space here' }));
-    expect(onSetBackupHost).toHaveBeenCalledWith(true);
+    expect(saved()?.backupHost).toBe(true);
     cleanup();
     member({ backupHost: true });
     expect(screen.getByText('Waiting for the owner')).toBeTruthy();
@@ -120,7 +111,7 @@ describe('SpaceConnectionTab: backup hosts', () => {
   it('shows an owner an offer to allow and a granted host to remove', () => {
     writeSetting('userId', OWNER);
     present(offer(OTHER, 'Robin', 'R'.repeat(43)), offer(ME, 'Sam', MY_FP));
-    const { onAllow, onRemove } = setup({ ownerId: OWNER, hosted: true, ledger: ledger([{ userId: OWNER, fp: HOST_FP }, { userId: ME, fp: MY_FP }]) });
+    setup({ ownerId: OWNER, hosted: true, ledger: ledger([{ userId: OWNER, fp: HOST_FP }, { userId: ME, fp: MY_FP }]) });
     expect(screen.getByText('Sam')).toBeTruthy();
     // A second press inside 300 ms reads as a double-click and is ignored.
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -130,10 +121,10 @@ describe('SpaceConnectionTab: backup hosts', () => {
       fireEvent.click(screen.getByRole('button', { name: `${name}?` }));
     };
     confirm('Remove');
-    expect(onRemove).toHaveBeenCalledWith(ME);
+    expect(writeRevoke).toHaveBeenCalledWith(ME);
     confirm('Allow');
     vi.useRealTimers();
-    expect(onAllow).toHaveBeenCalledWith(OTHER, 'R'.repeat(43));
+    expect(writeGrant).toHaveBeenCalledWith(OTHER, 'R'.repeat(43));
   });
 
   it('ranks the granted hosts, marks the primary and lets the owner promote one that is online with an address', () => {
@@ -154,13 +145,13 @@ describe('SpaceConnectionTab: backup hosts', () => {
     cleanup();
 
     present(offer(ME, 'Sam', MY_FP));
-    const { onMakePrimary } = setup(props);
+    setup(props);
     vi.useFakeTimers({ toFake: ['Date'] });
     fireEvent.click(screen.getByRole('button', { name: 'Make primary' }));
     vi.setSystemTime(Date.now() + 400);
     fireEvent.click(screen.getByRole('button', { name: 'Make primary?' }));
     vi.useRealTimers();
-    expect(onMakePrimary).toHaveBeenCalledWith(ME);
+    expect(writePrimary).toHaveBeenCalledWith(ME);
     cleanup();
 
     setup({ ...props, ledger: ledger([box, hosts[0]!]) });
@@ -192,12 +183,13 @@ describe('SpaceConnectionTab: backup hosts', () => {
 
 describe('SpaceConnectionTab: where it lives', () => {
   it('hosting here says to paste a fresh code', async () => {
-    const { onSetServer } = setup({ customSignalingUrl: 'wss://alpha.example' });
+    const { saved } = setup({ customSignalingUrl: 'wss://alpha.example' });
     await screen.findByText('Alpha');
     expect(screen.getByRole('button', { name: 'Community' }).className).toContain('seg-btn--active');
     expect(screen.queryByLabelText('Signaling server URL')).toBeNull();
     click('This PC');
-    expect(onSetServer).toHaveBeenCalledWith('here');
+    expect(saved()).toMatchObject({ hosted: true });
+    expect(saved()).not.toHaveProperty('customSignalingUrl');
     expect(screen.getByText(FRESH)).toBeTruthy();
   });
 
@@ -214,32 +206,32 @@ describe('SpaceConnectionTab: where it lives', () => {
   });
 
   it('moves nothing on a click of Community, then pins the entry picked and its backups', async () => {
-    const { onSetServer } = setup({ hosted: true });
+    const { space, saved } = setup({ hosted: true });
     click('Community');
-    expect(onSetServer).not.toHaveBeenCalled();
+    expect(saved()).toEqual(space);
     fireEvent.click(await screen.findByRole('button', { name: 'Pick a server' }));
     fireEvent.click(screen.getByRole('button', { name: /Alpha/ }));
-    expect(onSetServer).toHaveBeenCalledWith('wss://alpha.example', ['wss://alpha-b.example']);
+    expect(saved()).toMatchObject({ customSignalingUrl: 'wss://alpha.example', fallbackSignalingUrls: ['wss://alpha-b.example'] });
+    expect(saved()).not.toHaveProperty('hosted');
     expect(screen.getByText(FRESH)).toBeTruthy();
   });
 
   it('pins another entry from a Space already on Community', async () => {
-    const { onSetServer } = setup({ customSignalingUrl: 'wss://alpha.example' });
+    const { saved } = setup({ customSignalingUrl: 'wss://alpha.example' });
     fireEvent.click(await screen.findByText('Alpha'));
     fireEvent.click(screen.getByRole('button', { name: /Beta/ }));
-    expect(onSetServer).toHaveBeenCalledWith('wss://beta.example', []);
+    expect(saved()).toMatchObject({ customSignalingUrl: 'wss://beta.example', fallbackSignalingUrls: [] });
   });
 
-  it('opens the address field for Custom and the Custom field saves through onSetServer', () => {
-    const { onEdit, onSetServer } = setup({ hosted: true });
+  it('opens the address field for Custom and the Custom field saves through setSpaceServer', () => {
+    const { space, saved } = setup({ hosted: true });
     click('Custom');
-    expect(onSetServer).not.toHaveBeenCalled();
-    expect(onEdit).not.toHaveBeenCalled();
+    expect(saved()).toEqual(space);
     const input = screen.getByLabelText('Signaling server URL');
     fireEvent.change(input, { target: { value: 'wss://own.example' } });
     fireEvent.blur(input);
-    expect(onSetServer).toHaveBeenCalledWith('wss://own.example');
-    expect(onEdit).not.toHaveBeenCalled();
+    expect(saved()).toMatchObject({ customSignalingUrl: 'wss://own.example' });
+    expect(saved()).not.toHaveProperty('hosted');
     expect(screen.getByText(FRESH)).toBeTruthy();
   });
 
@@ -251,22 +243,21 @@ describe('SpaceConnectionTab: where it lives', () => {
   });
 
   it('does nothing when the active option is clicked, or when Custom is closed back to where the Space is', () => {
-    const { onSetServer, onEdit } = setup({ customSignalingUrl: 'wss://own.example' });
+    const { space, saved } = setup({ customSignalingUrl: 'wss://own.example' });
     click('Custom');
     click('Community');
     click('Custom');
     expect(screen.getByLabelText('Signaling server URL')).toBeTruthy();
-    expect(onSetServer).not.toHaveBeenCalled();
-    expect(onEdit).not.toHaveBeenCalled();
+    expect(saved()).toEqual(space);
     expect(screen.queryByText(FRESH)).toBeNull();
   });
 
   it('reverts a cleared Custom address rather than moving the Space to the default', () => {
-    const { onSetServer } = setup({ customSignalingUrl: 'wss://own.example' });
+    const { space, saved } = setup({ customSignalingUrl: 'wss://own.example' });
     const input = screen.getByLabelText('Signaling server URL') as HTMLInputElement;
     fireEvent.change(input, { target: { value: '' } });
     fireEvent.blur(input);
-    expect(onSetServer).not.toHaveBeenCalled();
+    expect(saved()).toEqual(space);
     expect(input.value).toBe('wss://own.example');
   });
 
