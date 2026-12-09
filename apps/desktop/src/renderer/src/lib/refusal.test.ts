@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from './bridgeStub';
 import { DoorOpen } from 'lucide-react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { moveStatement, ownerStatement, type SpaceInfo } from '@chickadee/shared';
@@ -25,7 +26,7 @@ let readOpenModal: typeof import('./modals').readOpenModal;
 let resetModals: typeof import('./modals').resetModals;
 
 beforeAll(async () => {
-  window.chickadee = { settings: { userId: 'user-me' }, saveSettings: vi.fn() } as unknown as typeof window.chickadee;
+  window.chickadee = { settings: { userId: 'user-me' }, saveSettings: vi.fn() } satisfies BridgeStub as unknown as typeof window.chickadee;
   ({ refusalOf, applyRefusal, confirmDenial } = await import('./refusal'));
   ({ readSetting, writeSetting } = await import('./settings'));
   ({ openModal, readOpenModal, resetModals } = await import('./modals'));
@@ -228,7 +229,7 @@ describe('applyRefusal', () => {
   function clearsOn(src: RefusalSource): unknown[][] {
     const bridge = window.chickadee;
     const clear = vi.fn();
-    window.chickadee = { ...bridge, chatHistory: { clear } } as unknown as typeof window.chickadee;
+    window.chickadee = { ...bridge, chatHistory: { clear } } satisfies BridgeStub as unknown as typeof window.chickadee;
     try {
       seed();
       apply(src);

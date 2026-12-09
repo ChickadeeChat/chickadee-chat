@@ -138,7 +138,7 @@ describe('touchStickySpace', () => {
     spaceUiAccents.set('old', '#ff6700');
     spaceNames.set('old', 'Old Space');
     spaces.set('old', [{ id: 'general', box: 'box' }]);
-    rememberBanner('old', { dataUrl: 'data:image/webp;base64,AA', setBy: 'user-a' });
+    rememberBanner('old', 'data:image/webp;base64,AA');
     rememberSpaceChat('old', line('m1'));
     touchStickySpace('old', 0);
 
@@ -229,7 +229,7 @@ describe('the writers of sticky state', () => {
       () => writeRoomList('s', []),
       () => seedRoomList('s', []),
       () => writeSpaceName('s', 'b'),
-      () => rememberBanner('s', { box: null, setBy: 'u' }),
+      () => rememberBanner('s', null),
       () => rememberUiAccent('s', null),
     ];
     for (const write of writers) {
@@ -257,7 +257,7 @@ describe('resetState', () => {
     spaceNames.set('space-1', 'Space One');
     spaceUiAccents.set('space-1', '#ff6700');
     spaces.set('space-1', []);
-    rememberBanner('space-1', { dataUrl: null, setBy: 'user-a' });
+    rememberBanner('space-1', null);
     rememberSpaceChat('space-1', line('m1'));
     rememberRoomChat('space-1:general', line('m2'));
     touchStickySpace('space-1');

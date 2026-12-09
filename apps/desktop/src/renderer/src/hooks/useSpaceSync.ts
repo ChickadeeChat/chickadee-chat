@@ -1,6 +1,6 @@
 import { DoorOpen } from 'lucide-react';
 import { useEffect, useRef } from 'react';
-import { isFreshJoinWelcome, type NonMirrorMessage, type ServerMessage } from '@chickadee/shared';
+import { isFreshJoinWelcome, ownerBoxesFor, type NonMirrorMessage, type ServerMessage } from '@chickadee/shared';
 import { leaveRoom, readCurrentRoom } from '../lib/currentRoom';
 import { onBackupHost, readPresence } from '../lib/presence';
 import { playCue } from '../lib/sfx';
@@ -65,8 +65,7 @@ export function useSpaceSync(o: UseSpaceSyncOpts): void {
         opts.send({
           type: 'seed-moderation',
           fallbackUrls: known?.fallbackSignalingUrls ?? [],
-          ...(known?.boxes?.name ? { spaceNameBox: known.boxes.name } : {}),
-          ...(known?.boxes?.note ? { noteBox: known.boxes.note } : {}),
+          ...ownerBoxesFor(known?.boxes, 'owner-seed'),
         });
         seededRef.current = true;
       }

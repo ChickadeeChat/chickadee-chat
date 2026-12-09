@@ -5,7 +5,7 @@ import { readSetting } from './settings';
 /**
  * Whether we are muted: the one copy of the mute intent, readable outside React so
  * nothing acting on it can disagree with what the control bar shows.
- * `hooks/useVoiceGate.ts` is the only writer. Seeded from the `startMuted`
+ * `lib/voiceGate.ts` is the only writer. Seeded from the `startMuted`
  * preference, a default, never a remembered live state.
  */
 let muted = readSetting('startMuted');

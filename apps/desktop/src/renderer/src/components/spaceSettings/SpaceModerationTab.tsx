@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { SPACE_SWITCH_NAMES, type BannedUser, type SpaceInfo, type SpaceSwitch } from '@chickadee/shared';
 import { useOpenedNames } from '../../lib/spaceCipher';
+import { moveSpace } from '../../lib/spaceMove';
+import { setSpaceSwitch, transferOwnership, unbanUser } from '../../lib/spaces';
 import { ConfirmButton } from '../ConfirmButton';
 import { CustomSelect } from '../CustomSelect';
 import { SettingsRow } from '../settings/SettingsRow';
@@ -13,13 +15,9 @@ interface SpaceModerationTabProps {
   space: SpaceInfo;
   /** Moderation needs a live connection: the server is the authority. */
   isLive: boolean;
-  onSetSwitch: (name: SpaceSwitch, on: boolean) => void;
   onlineMembers: TransferCandidate[];
-  onTransferOwnership: (toUserId: string) => void;
-  onUnban: (userId: string) => void;
   /** The live server relays a Space move; unknown while not live. */
   canMove: boolean;
-  onMove: (name: string) => void;
 }
 
 interface SwitchRow {
@@ -64,16 +62,7 @@ const SWITCH_ROWS = {
  */
 const NO_BANS: BannedUser[] = [];
 
-export function SpaceModerationTab({
-  space,
-  isLive,
-  onSetSwitch,
-  onlineMembers,
-  onTransferOwnership,
-  onUnban,
-  canMove,
-  onMove,
-}: SpaceModerationTabProps): React.JSX.Element {
+export function SpaceModerationTab({ space, isLive, onlineMembers, canMove }: SpaceModerationTabProps): React.JSX.Element {
   const [transferTarget, setTransferTarget] = useState('');
   const [moving, setMoving] = useState(false);
 
@@ -89,7 +78,7 @@ export function SpaceModerationTab({
           const on = space[name] ?? false;
           return (
             <SettingsRow key={name} label={row.label} hint={!isLive ? row.offline : on ? row.on : row.off} disabled={!isLive}>
-              <Toggle on={row.showsSwitch ? on : !on} label={row.label} onClick={() => onSetSwitch(name, !on)} />
+              <Toggle on={row.showsSwitch ? on : !on} label={row.label} onClick={() => setSpaceSwitch(name, !on)} />
             </SettingsRow>
           );
         })}
@@ -126,7 +115,7 @@ export function SpaceModerationTab({
               confirmLabel="Confirm transfer?"
               onConfirm={() => {
                 if (!target) return;
-                onTransferOwnership(target.userId);
+                void transferOwnership(target.userId);
                 setTransferTarget('');
               }}
             >
@@ -152,7 +141,7 @@ export function SpaceModerationTab({
           spaceName={space.name}
           onMove={(name) => {
             setMoving(false);
-            onMove(name);
+            void moveSpace(name);
           }}
           onClose={() => setMoving(false)}
         />
@@ -174,7 +163,7 @@ export function SpaceModerationTab({
                   hint={!isLive ? 'Connect to this Space to lift bans.' : b.userId}
                   disabled={!isLive}
                 >
-                  <button className="seg-btn" onClick={() => onUnban(b.userId)}>
+                  <button className="seg-btn" onClick={() => unbanUser(b.userId)}>
                     Unban
                   </button>
                 </SettingsRow>

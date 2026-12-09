@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../lib/bridgeStub';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatImageMeta, ClientMessage, ServerMessage } from '@chickadee/shared';
@@ -34,7 +35,7 @@ const chatImages = {
 };
 
 beforeAll(() => {
-  window.chickadee = { chatImages } as unknown as typeof window.chickadee;
+  window.chickadee = { chatImages } satisfies BridgeStub as unknown as typeof window.chickadee;
 });
 
 let restoreRtc: () => void;

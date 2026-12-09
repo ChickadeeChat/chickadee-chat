@@ -28,7 +28,7 @@ vi.mock('electron', () => ({
 vi.mock('./ipcHandle', () => ({
   handleInvoke: (channel: string, handler: (...args: unknown[]) => unknown) => env.handlers.set(channel, handler),
 }));
-vi.mock('./settings', () => ({ getSettings: () => env.settings }));
+vi.mock('./settings', () => ({ getSettings: () => env.settings, onSettingChange: () => () => {} }));
 vi.mock('./mainWindow', () => ({ getMainWindow: () => null, pushToRenderer: () => {} }));
 vi.mock('./fileTransfer', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./fileTransfer')>()),

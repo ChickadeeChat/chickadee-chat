@@ -1,11 +1,8 @@
 import { useState } from 'react';
 import { LogOut, Shield, Sliders, Trash2, Wifi } from 'lucide-react';
 import { ConfirmButton } from './ConfirmButton';
-import { writeGrant, writePrimary, writeRevoke } from '../lib/spaceLedger';
-import { claimOwnership, deleteSpace, editSpace, homeOf, saveSpaceFallbacks, setBackupHost, setSpaceServer, setSpaceSwitch, transferOwnership, unbanUser } from '../lib/spaces';
+import { deleteSpace } from '../lib/spaces';
 import { ownsSpace } from '../lib/spaceRecord';
-import { onOwnHost } from '../lib/spaceSync';
-import { moveSpace } from '../lib/spaceMove';
 import { useSetting } from '../hooks/useSetting';
 import { usePresence } from '../hooks/usePresence';
 import { SettingsShell, type NavTab } from './settings/SettingsShell';
@@ -35,7 +32,6 @@ export function SpaceSettingsModal({ spaceId, initialTab = 'general', onClose }:
   const [activeSpaceId] = useSetting('activeSpaceId');
   // Moderation actions ride the live socket, so they're only actionable for the space we're connected to.
   const isLive = usePresence((s) => s.status === 'connected') && activeSpaceId === spaceId;
-  const endpoint = usePresence((s) => s.endpoint);
   const canMove = usePresence((s) => s.spaceMove);
   const spacePresence = usePresence((s) => s.spacePresence);
   const space = spaces.find((s) => s.id === spaceId);
@@ -92,20 +88,14 @@ export function SpaceSettingsModal({ spaceId, initialTab = 'general', onClose }:
           space={space}
           isOwner={isOwner}
           isLive={isLive}
-          onEdit={(edit) => editSpace(spaceId, edit)}
-          onClaimOwnership={claimOwnership}
         />
       )}
       {activeTab === 'moderation' && (
         <SpaceModerationTab
           space={space}
           isLive={isLive}
-          onSetSwitch={setSpaceSwitch}
           onlineMembers={onlineMembers}
-          onTransferOwnership={transferOwnership}
-          onUnban={unbanUser}
           canMove={canMove}
-          onMove={(name) => void moveSpace(name)}
         />
       )}
       {activeTab === 'connection' && (
@@ -114,14 +104,6 @@ export function SpaceSettingsModal({ spaceId, initialTab = 'general', onClose }:
           isOwner={isOwner}
           isLive={isLive}
           isActive={activeSpaceId === spaceId}
-          onBackup={isLive && !onOwnHost(homeOf(space), endpoint)}
-          onEdit={(edit) => editSpace(spaceId, edit)}
-          onSetServer={(server, backups) => setSpaceServer(spaceId, server, backups)}
-          onSaveFallbacks={saveSpaceFallbacks}
-          onSetBackupHost={(on) => setBackupHost(spaceId, on)}
-          onAllow={writeGrant}
-          onMakePrimary={writePrimary}
-          onRemove={writeRevoke}
         />
       )}
     </SettingsShell>

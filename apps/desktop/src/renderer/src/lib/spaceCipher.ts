@@ -1,6 +1,7 @@
 import { KeyRound } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
+  OWNER_FIELDS,
   ROLL_SEED_BYTES,
   isSingleEmoji,
   openedSignal,
@@ -20,7 +21,6 @@ import {
   type RollReplay,
   type ServerMessage,
   type SpaceInfo,
-  type SpaceOwnerField,
 } from '@chickadee/shared';
 import { rollBody, type OpenedRoll } from './chatArrival';
 import { SPACE_CHAT_KEY } from './chatTypes';
@@ -473,7 +473,6 @@ function withOpened(state: SignalingState, results: readonly Opening[]): Signali
 subscribePresence(openPeerBoxes);
 onActiveSpaceKey(openPeerBoxes);
 
-const OWNER_FIELDS = Object.keys(SPACE_BOXES) as SpaceOwnerField[];
 
 // Boxes that did not open under a Space key: a later write to the record tries them again only under another key.
 const unopenable = new Set<string>();

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from './bridgeStub';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { notify, type NotifyKind } from './notify';
 import { writeSetting } from './settings';
@@ -17,7 +18,7 @@ const shown = vi.fn();
 
 beforeEach(() => {
   shown.mockClear();
-  window.chickadee = { ...window.chickadee, notifications: { show: shown } } as unknown as typeof window.chickadee;
+  window.chickadee = { ...window.chickadee, notifications: { show: shown } } satisfies BridgeStub as unknown as typeof window.chickadee;
   writeSetting('status', 'online');
   for (const kind of KINDS) writeSetting(SETTING[kind], true);
 });
@@ -57,7 +58,7 @@ describe('notify', () => {
   });
 
   it('reports a missing bridge as not shown instead of throwing', () => {
-    window.chickadee = { ...window.chickadee, notifications: undefined } as unknown as typeof window.chickadee;
+    window.chickadee = { ...window.chickadee, notifications: undefined } satisfies BridgeStub as unknown as typeof window.chickadee;
     expect(notify('transfer', 't', 'b')).toBe(false);
   });
 });

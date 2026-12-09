@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { INITIAL, applyPresenceUpdate } from './presenceReducer';
 import { cantConnect, readPresence, writePresence } from '../lib/presence';
-import { ownerVerdictOf, stepsHold } from '../lib/ownerPin';
 import { applyRefusal, confirmDenial, refusalOf, type Refusal } from '../lib/refusal';
 import {
-  parseServerMessage,
   PROTOCOL_VERSION,
   CARRY_CAP,
   REHOME_CAP,
@@ -17,15 +15,12 @@ import {
 } from '@chickadee/shared';
 import type { SeenPeer, SeenSpacePresence } from '../lib/peerBoxes';
 import {
-  CONNECT_TIMEOUT_MS,
   COOLDOWN_RECONNECT_MS,
   FAIL_BACK_INTERVAL_MS,
-  ONLINE_PROBE_TIMEOUT_MS,
-  PING_INTERVAL_MS,
-  heartbeatExpired,
   reconnectDelayMs,
   reconnectExhausted,
 } from '../lib/reconnectPolicy';
+import { openSignalingSocket, type SignalingSocket } from '../lib/signalingSocket';
 import { createHostWalk } from '../lib/hostWalk';
 import { firstFound, verifySpace } from '../lib/verifySpace';
 import { createLocalPeer, type SetMirror } from '../lib/localPeer';
@@ -155,15 +150,13 @@ export interface Signaling {
  * so a later join lands in the Space with no room.
  */
 export function useSignaling(): Signaling {
-  const socketRef = useRef<WebSocket | null>(null);
+  const socketRef = useRef<SignalingSocket | null>(null);
   const listenersRef = useRef<Set<MessageListener>>(new Set());
 
   const spaceIdRef = useRef('');
   const userIdRef = useRef('');
   const joinSecretRef = useRef<string>('');
   const proveRef = useRef<JoinParams['prove']>(async () => '');
-  // The server drops anything before a join, and the join waits for the challenge, so nothing else goes out until it has.
-  const joinedSocketRef = useRef<WebSocket | null>(null);
   const spaceFieldsRef = useRef<JoinParams['spaceFields']>(() => ({ rooms: [] }));
   const [walk] = useState(createHostWalk);
   // Bumped by clearTimers: an address race still running when it changes must never dial.
@@ -171,18 +164,11 @@ export function useSignaling(): Signaling {
   const shouldReconnectRef = useRef(false);
   const attemptsRef = useRef(0);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const failBackTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const failBackProbingRef = useRef(false);
-  const lastPongRef = useRef(0);
   const connectRef = useRef<() => void>(() => {});
 
-  const send = useCallback((message: ClientMessage) => {
-    const socket = socketRef.current;
-    if (socket && socket === joinedSocketRef.current && socket.readyState === WebSocket.OPEN) {
-      socket.send(JSON.stringify(message));
-    }
-  }, []);
+  const send = useCallback((message: ClientMessage) => socketRef.current?.send(message), []);
 
   const [localPeer] = useState(() => createLocalPeer(send));
 
@@ -199,10 +185,6 @@ export function useSignaling(): Signaling {
       clearTimeout(reconnectTimerRef.current);
       reconnectTimerRef.current = null;
     }
-    if (pingTimerRef.current) {
-      clearInterval(pingTimerRef.current);
-      pingTimerRef.current = null;
-    }
     if (failBackTimerRef.current) {
       clearInterval(failBackTimerRef.current);
       failBackTimerRef.current = null;
@@ -210,15 +192,8 @@ export function useSignaling(): Signaling {
   }, []);
 
   const closeSocket = useCallback(() => {
-    const socket = socketRef.current;
-    if (socket) {
-      socket.onopen = null;
-      socket.onmessage = null;
-      socket.onerror = null;
-      socket.onclose = null;
-      socket.close();
-      socketRef.current = null;
-    }
+    socketRef.current?.close();
+    socketRef.current = null;
   }, []);
 
   const end = useCallback(() => {
@@ -265,12 +240,8 @@ export function useSignaling(): Signaling {
     );
   }, [walk]);
 
-  /** A socket lost for no refusal. A timeout calls it with the socket detached, not waiting for onclose, which a silent server sends 60 s late (measured). */
+  /** A socket lost for no refusal. */
   const dropped = useCallback(() => {
-    if (pingTimerRef.current) {
-      clearInterval(pingTimerRef.current);
-      pingTimerRef.current = null;
-    }
     if (failBackTimerRef.current) {
       clearInterval(failBackTimerRef.current);
       failBackTimerRef.current = null;
@@ -285,7 +256,7 @@ export function useSignaling(): Signaling {
   // `rehome` and every member lists the cap (the mover announces it first, so the room follows); any other call finishes where it is.
   // A room nobody else is in has no call to keep.
   const tryFailBack = useCallback(
-    async (socket: WebSocket) => {
+    async (socket: SignalingSocket) => {
       const above = walk.above();
       if (failBackProbingRef.current || above.length === 0) return;
       const inCall = (): boolean => readCurrentRoom() !== null && readPresence().peers.length > 0;
@@ -314,7 +285,7 @@ export function useSignaling(): Signaling {
   );
 
   const startFailBack = useCallback(
-    (socket: WebSocket) => {
+    (socket: SignalingSocket) => {
       if (failBackTimerRef.current) clearInterval(failBackTimerRef.current);
       failBackTimerRef.current = null;
       if (walk.above().length === 0) return;
@@ -322,6 +293,12 @@ export function useSignaling(): Signaling {
     },
     [tryFailBack, walk],
   );
+
+  /** A server naming an owner the record cannot follow: nothing more from it applies, and the walk moves on. */
+  const unfollowed = useCallback(() => {
+    writePresence((prev) => ({ ...prev, ownerMismatch: true }));
+    dropped();
+  }, [dropped]);
 
   const connect = useCallback(() => {
     // Whatever this replaces (a retry still connecting, a socket still closing) must never act again.
@@ -340,62 +317,6 @@ export function useSignaling(): Signaling {
 
     const dial = (url: string): void => {
       writePresence((prev) => ({ ...prev, endpoint: url, usingFallback }));
-
-      const socket = new WebSocket(url);
-      socketRef.current = socket;
-      const giveUp = (): void => {
-        if (socketRef.current !== socket) return;
-        closeSocket();
-        dropped();
-      };
-      const deadline = setTimeout(giveUp, CONNECT_TIMEOUT_MS);
-
-      let answered = false;
-      const answer = (nonce: string): void => {
-        if (answered) return;
-        answered = true;
-        void proveRef.current(nonce, new URL(url).host.toLowerCase())
-          .catch(() => '')
-          .then((proof) => {
-            if (socketRef.current !== socket || socket.readyState !== WebSocket.OPEN) return;
-            clearTimeout(deadline);
-            joinedSocketRef.current = socket;
-            const { joinFields, replay } = localPeer.open();
-            socket.send(
-              JSON.stringify({
-                type: 'join',
-                spaceId: spaceIdRef.current,
-                room: readCurrentRoom(),
-                userId: userIdRef.current,
-                secret: joinSecretRef.current,
-                proof,
-                protocol: PROTOCOL_VERSION,
-                caps: [REHOME_CAP, CARRY_CAP],
-                ...spaceFieldsRef.current(),
-                ...joinFields,
-              }),
-            );
-            for (const message of replay) socket.send(JSON.stringify(message));
-            // Heartbeat: ping periodically; if pongs stop, force-close → reconnect.
-            lastPongRef.current = Date.now();
-            pingTimerRef.current = setInterval(() => {
-              if (heartbeatExpired(lastPongRef.current, Date.now())) {
-                giveUp();
-                return;
-              }
-              if (socket.readyState === WebSocket.OPEN) {
-                socket.send(JSON.stringify({ type: 'ping' }));
-              }
-            }, PING_INTERVAL_MS);
-          });
-      };
-
-      /** A server naming an owner the record cannot follow: nothing more from it applies, and the walk moves on. */
-      const ownerUnfollowed = (): void => {
-        closeSocket();
-        writePresence((prev) => ({ ...prev, ownerMismatch: true }));
-        dropped();
-      };
 
       const apply = (msg: ServerMessage): void => {
         // 2. Fan out to the WebRTC layer before updating presence state.
@@ -428,68 +349,41 @@ export function useSignaling(): Signaling {
             // A join, a leave or a retry since owns the session now.
             if (spaceIdRef.current !== spaceId || socketRef.current || !shouldReconnectRef.current) return;
             if (refusal) refuse(refusal);
-            else ownerUnfollowed();
+            else unfollowed();
           });
         }
       };
 
-      // A message naming a new owner holds every later one until its hand-overs verify, so nothing applies under an owner
-      // the record cannot follow (lib/ownerPin.ts).
-      const queue: ServerMessage[] = [];
-      let verifying = false;
-      const pump = (): void => {
-        while (!verifying && queue.length > 0 && socketRef.current === socket) {
-          const msg = queue.shift()!;
-          const verdict = ownerVerdictOf(spaceIdRef.current, msg, readSpace);
-          if (verdict?.kind === 'mismatch') return ownerUnfollowed();
-          if (verdict && verdict.steps.length > 0) {
-            verifying = true;
-            void stepsHold(verdict.steps).then((holds) => {
-              if (socketRef.current !== socket) return;
-              verifying = false;
-              if (!holds) return ownerUnfollowed();
-              apply(msg);
-              pump();
-            });
-            return;
-          }
-          apply(msg);
-        }
-      };
-
-      socket.onmessage = (event) => {
-        const msg = parseServerMessage(String(event.data));
-        if (!msg) return;
-
-        // 0. The challenge opens the session: the connect deadline runs until the join it signs goes out.
-        if (msg.type === 'challenge') {
-          answer(msg.nonce);
-          return;
-        }
-
-        // 1. Pong: update heartbeat timestamp and return early.
-        if (msg.type === 'pong') {
-          lastPongRef.current = Date.now();
-          return;
-        }
-
-        queue.push(msg);
-        pump();
-      };
-
-      socket.onerror = () => {
-        // The close handler decides whether to reconnect.
-      };
-
-      socket.onclose = (event) => {
-        clearTimeout(deadline);
-        // Detached, like a socket closed from here: a hand-over still being checked must not apply once it has dropped.
-        if (socketRef.current === socket) socketRef.current = null;
-        // A final close skips failover too: the backup runs the same code, and moving there alone splits the Space.
-        const refusal = refusalOf({ type: 'close', code: event.code, reason: event.reason });
-        if (refusal) refuse(refusal);
-        else dropped();
-      };
+      const socket: SignalingSocket = openSignalingSocket(url, {
+        spaceId: spaceIdRef.current,
+        prove: proveRef.current,
+        joinMessages: (proof) => {
+          const { joinFields, replay } = localPeer.open();
+          return [
+            {
+              type: 'join',
+              spaceId: spaceIdRef.current,
+              room: readCurrentRoom(),
+              userId: userIdRef.current,
+              secret: joinSecretRef.current,
+              proof,
+              protocol: PROTOCOL_VERSION,
+              caps: [REHOME_CAP, CARRY_CAP],
+              ...spaceFieldsRef.current(),
+              ...joinFields,
+            },
+            ...replay,
+          ];
+        },
+        onMessage: apply,
+        onEnd: (ending) => {
+          socketRef.current = null;
+          if (ending === 'dropped') dropped();
+          else if (ending === 'unfollowed') unfollowed();
+          else refuse(ending);
+        },
+      });
+      socketRef.current = socket;
     };
 
     if (stayUrl) return dial(stayUrl);
@@ -502,7 +396,7 @@ export function useSignaling(): Signaling {
       if (found) dial(found);
       else scheduleReconnect();
     });
-  }, [closeSocket, clearTimers, dropped, refuse, scheduleReconnect, localPeer, startFailBack, tryFailBack, walk]);
+  }, [closeSocket, clearTimers, dropped, unfollowed, refuse, scheduleReconnect, localPeer, startFailBack, tryFailBack, walk]);
 
   // Keep the ref pointing at the latest connect for scheduleReconnect to call.
   useEffect(() => {
@@ -556,7 +450,7 @@ export function useSignaling(): Signaling {
     () =>
       onSettingChange('spaces', () => {
         const socket = socketRef.current;
-        if (socket && socket.readyState <= WebSocket.OPEN) return;
+        if (socket?.live()) return;
         const space = readSpace(spaceIdRef.current);
         if (!space || readSetting('activeSpaceId') !== space.id) return;
         const change = walk.changed();
@@ -589,23 +483,12 @@ export function useSignaling(): Signaling {
     const handleOnline = (): void => {
       if (!shouldReconnectRef.current) return;
       const socket = socketRef.current;
-      if (socket ? socket.readyState === WebSocket.CONNECTING : !reconnectTimerRef.current) return;
-      if (!socket || socket.readyState !== WebSocket.OPEN) {
-        connect();
-        return;
-      }
-      const pongAtProbe = lastPongRef.current;
-      socket.send(JSON.stringify({ type: 'ping' }));
-      setTimeout(() => {
-        if (socketRef.current === socket && lastPongRef.current === pongAtProbe) {
-          closeSocket();
-          dropped();
-        }
-      }, ONLINE_PROBE_TIMEOUT_MS);
+      if (socket?.live()) return socket.probe();
+      if (socket || reconnectTimerRef.current) connect();
     };
     window.addEventListener('online', handleOnline);
     return () => window.removeEventListener('online', handleOnline);
-  }, [connect, closeSocket, dropped]);
+  }, [connect]);
 
   return {
     join,

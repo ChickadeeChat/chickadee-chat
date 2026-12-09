@@ -16,7 +16,7 @@ export const isPrimary = (space: SpaceInfo): boolean => {
   return isPrimaryHost(space.ledger, !!space.hosted, userId, hostTls.fp);
 };
 
-export function createServedRecords({ snapshot, reconcile }: { snapshot: (spaceId: string) => SpaceSnapshot | null; reconcile: () => unknown }) {
+export function createServedRecords({ snapshot }: { snapshot: (spaceId: string) => SpaceSnapshot | null }) {
   let claimed = false;
   // Served Spaces whose sticky state changed since the last flush.
   const dirty = new Set<string>();
@@ -47,8 +47,6 @@ export function createServedRecords({ snapshot, reconcile }: { snapshot: (spaceI
     }
     if (patches.size === 0) return;
     saveSettings({ spaces: getSettings().spaces.map((space) => ({ ...space, ...patches.get(space.id) })) });
-    // Main's own save skips the IPC handler that reconciles, and that reconcile drops a Space whose grant a ledger revoked.
-    void reconcile();
   }
 
   return {

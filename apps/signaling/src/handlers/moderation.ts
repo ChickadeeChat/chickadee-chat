@@ -231,7 +231,7 @@ export function handleMoveSpace(conn: Connection, msg: Extract<ClientMessage, { 
 
 export function handleSeedModeration(conn: Connection, msg: Extract<ClientMessage, { type: 'seed-moderation' }>): void {
   if (spaceOwners.get(conn.space) !== conn.peer.userId) return;
-  adoptSpaceSeed(conn.space, { fallbackUrls: msg.fallbackUrls, spaceNameBox: msg.spaceNameBox, noteBox: msg.noteBox });
+  adoptSpaceSeed(conn.space, msg);
 }
 
 /**

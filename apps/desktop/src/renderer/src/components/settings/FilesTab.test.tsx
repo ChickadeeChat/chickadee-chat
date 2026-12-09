@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../../lib/bridgeStub';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetShareHost, writeShareHost } from '../../lib/sharedFolderHost';
@@ -12,7 +13,7 @@ const bridge = vi.hoisted(() => ({ downloadDirectory: vi.fn(async () => 'C:/User
 const choose = vi.hoisted(() => vi.fn());
 
 beforeEach(() => {
-  window.chickadee = { fileTransfer: bridge, sharedFolder: { choose } } as unknown as typeof window.chickadee;
+  window.chickadee = { fileTransfer: bridge, sharedFolder: { choose } } satisfies BridgeStub as unknown as typeof window.chickadee;
   resetShareHost();
   writeSettings({ sharedFolderEnabled: true, sharedFolderPath: 'D:/Share' });
 });

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../lib/bridgeStub';
 import { afterEach, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { closeModal, readOpenModal } from '../lib/modals';
@@ -15,7 +16,7 @@ function bridge(links: (string | null)[]) {
       announce = fn;
       return () => {};
     },
-  } as unknown as typeof window.chickadee;
+  } satisfies BridgeStub as unknown as typeof window.chickadee;
   return { announce: () => act(async () => announce()) };
 }
 

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../lib/bridgeStub';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NonMirrorMessage, SpaceRoom, SpaceInfo } from '@chickadee/shared';
@@ -22,7 +23,7 @@ beforeAll(async () => {
   window.chickadee = {
     settings: { userId: 'u-test' },
     saveSettings,
-  } as unknown as typeof window.chickadee;
+  } satisfies BridgeStub as unknown as typeof window.chickadee;
   ({ useSpaces } = await import('./useSpaces'));
   ({ readSetting, writeSetting } = await import('../lib/settings'));
   ({ patchSpace } = await import('../lib/spaceRecord'));

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../lib/bridgeStub';
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { PersistedSettings, SpaceInfo } from '@chickadee/shared';
@@ -17,7 +18,7 @@ async function mount(initial: Partial<PersistedSettings>) {
   window.chickadee = {
     settings: { userId: 'me', spaces: [SPACE], activeSpaceId: SPACE.id, chatVisible: true, ...initial },
     saveSettings: vi.fn(),
-  } as unknown as typeof window.chickadee;
+  } satisfies BridgeStub as unknown as typeof window.chickadee;
   vi.stubGlobal('innerWidth', 1600);
   // jsdom has no pointer capture.
   HTMLElement.prototype.setPointerCapture = () => {};

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Room } from '@chickadee/shared';
-import { resetState, roomChat, serverInfo, spaceBanners, spaceNames, spaceOwners, spaceRoomsRev, spaces, type Connection } from '../state';
+import { resetState, roomChat, serverInfo, spaceOwners, spaceRoomsRev, spaces, type Connection } from '../state';
 import { TEST_BOX as BOX, TEST_SPACE, deliver, member, type FakeSocket } from './sessionFakes';
 import { handleUpdateRooms } from './spaceMeta';
 
@@ -157,7 +157,7 @@ describe('on a backup host', () => {
     serverInfo.backup = () => false;
   });
 
-  it('takes no room list, name, banner, accent or claim, and resyncs the room list to its sender', () => {
+  it('takes no room list or claim, and resyncs the room list to its sender', () => {
     serverInfo.backup = (id) => id === SPACE;
     spaceOwners.set(SPACE, 'user-owner');
     spaces.set(SPACE, [GENERAL]);
@@ -165,11 +165,6 @@ describe('on a backup host', () => {
     update(owner, [GENERAL, GAMING]);
     expect(spaces.get(SPACE)).toEqual([GENERAL]);
     expect(owner.fake.first('rooms-updated')?.rooms).toEqual([GENERAL]);
-
-    deliver(owner, { type: 'rename-space', box: BOX });
-    deliver(owner, { type: 'set-banner', box: BOX });
-    expect(spaceNames.has(SPACE)).toBe(false);
-    expect(spaceBanners.has(SPACE)).toBe(false);
 
     spaceOwners.delete(SPACE);
     deliver(member('claimant', null), { type: 'claim-ownership' });

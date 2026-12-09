@@ -1,6 +1,7 @@
 import type { ClientMessage, Room } from './protocol';
 import { ownerHead, type MovedMark } from './identity';
 import { ledgerAbove, type SpaceLedger } from './ledger';
+import { OWNER_FIELDS, SPACE_OWNER_FIELDS, ownerBoxesFor, type OwnerFieldKey } from './spaceOwnerFields';
 import { DEFAULT_ROOMS, type SpaceInfo, type SpaceOwnerField, type SpaceRoom } from './settings';
 
 /** The record's rooms as the wire carries them; null while one has no box, since a list without it would delete it. */
@@ -10,16 +11,14 @@ export function wireRooms(rooms: readonly SpaceRoom[]): Room[] | null {
 }
 
 /** The Space fields a join carries; a server holding no record of the Space seeds itself from them. */
-export type SpaceJoinFields = Pick<Extract<ClientMessage, { type: 'join' }>, 'rooms' | 'ownerId' | 'ownerChain' | 'bannerBox' | 'uiAccentBox' | 'movedFrom'>;
+export type SpaceJoinFields = Pick<Extract<ClientMessage, { type: 'join' }>, 'rooms' | 'ownerId' | 'ownerChain' | OwnerFieldKey<'join'> | 'movedFrom'>;
 
 export function spaceJoinFieldsOf(space: SpaceInfo | undefined, movedFrom: MovedMark[]): SpaceJoinFields {
-  const { bannerDataUrl: bannerBox, uiAccentColor: uiAccentBox } = space?.boxes ?? {};
   return {
     rooms: wireRooms(space?.rooms ?? []) ?? [],
     ownerId: space?.ownerId ?? null,
     ...(space?.ownerChain ? { ownerChain: space.ownerChain } : {}),
-    ...(bannerBox ? { bannerBox } : {}),
-    ...(uiAccentBox ? { uiAccentBox } : {}),
+    ...ownerBoxesFor(space?.boxes, 'join'),
     ...(movedFrom.length ? { movedFrom } : {}),
   };
 }
@@ -34,19 +33,13 @@ export function spaceSeedOf(space: SpaceInfo): SpaceSeed {
     id: space.id,
     ...fields,
     fallbackUrls: space.fallbackSignalingUrls ?? [],
-    ...(space.boxes?.name ? { spaceNameBox: space.boxes.name } : {}),
-    ...(space.boxes?.note ? { noteBox: space.boxes.note } : {}),
+    ...ownerBoxesFor(space.boxes, 'owner-seed'),
     ...(space.ledger ? { ledger: space.ledger } : {}),
   };
 }
 
 /** What the server holds of a Space: `undefined` on a box field means it holds no record of it, `null` a cleared one. */
-export type SpaceSnapshot = Omit<SpaceSeed, 'spaceNameBox' | 'bannerBox' | 'uiAccentBox' | 'noteBox'> & {
-  spaceNameBox?: string | null;
-  bannerBox?: string | null;
-  uiAccentBox?: string | null;
-  noteBox?: string | null;
-};
+export type SpaceSnapshot = Omit<SpaceSeed, OwnerFieldKey> & { [K in OwnerFieldKey]?: string | null };
 
 /** What a room shows while its box has not opened: its place in the list. */
 export const unopenedRoom = (index: number): Pick<SpaceRoom, 'label' | 'icon'> => ({ label: `Room ${index + 1}`, icon: DEFAULT_ROOMS[0]!.icon });
@@ -106,12 +99,7 @@ export function seedOntoRecord(space: SpaceInfo, snap: SpaceSnapshot, primary: b
   if (primary) {
     if (JSON.stringify(snap.fallbackUrls) !== JSON.stringify(space.fallbackSignalingUrls ?? [])) patch.fallbackSignalingUrls = [...snap.fallbackUrls];
     if (snap.rooms.length) patch.rooms = mergeRooms(space.rooms, snap.rooms);
-    const boxes: [SpaceOwnerField, string | null | undefined][] = [
-      ['name', snap.spaceNameBox],
-      ['bannerDataUrl', snap.bannerBox],
-      ['uiAccentColor', snap.uiAccentBox],
-      ['note', snap.noteBox],
-    ];
+    const boxes = OWNER_FIELDS.map((f): [SpaceOwnerField, string | null | undefined] => [f, snap[SPACE_OWNER_FIELDS[f].key]]);
     Object.assign(patch, receiveOwnerBoxes(space, boxes.filter((e): e is [SpaceOwnerField, string | null] => e[1] !== undefined)));
   }
   const changed = Object.entries(patch).some(([key, value]) => JSON.stringify(value) !== JSON.stringify(space[key as keyof SpaceInfo]));

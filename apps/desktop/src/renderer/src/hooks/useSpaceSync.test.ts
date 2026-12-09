@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../lib/bridgeStub';
 import { act, renderHook } from '@testing-library/react';
 import { DoorOpen } from 'lucide-react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -38,7 +39,7 @@ const saveSettings = vi.fn();
 const SERVER = 'ws://localhost:8080';
 
 beforeAll(async () => {
-  window.chickadee = { settings: { userId: ME }, saveSettings } as unknown as typeof window.chickadee;
+  window.chickadee = { settings: { userId: ME }, saveSettings } satisfies BridgeStub as unknown as typeof window.chickadee;
   ({ useSpaceSync } = await import('./useSpaceSync'));
   ({ readSetting, writeSetting } = await import('../lib/settings'));
   ({ spaceJoinFields } = await import('../lib/spaceRecord'));

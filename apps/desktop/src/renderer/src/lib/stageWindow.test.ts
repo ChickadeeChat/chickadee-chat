@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from './bridgeStub';
 import { STAGE_WINDOW_NAME } from '@chickadee/shared';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { StageWindowState } from '../../../ipc/channels';
@@ -19,8 +20,8 @@ let stage: typeof import('./stageWindow');
 
 beforeAll(async () => {
   window.chickadee = {
-    stageWindow: { control: vi.fn(), onState: (fn: typeof env.onState) => (env.onState = fn) },
-  } as unknown as typeof window.chickadee;
+    stageWindow: { control: vi.fn(), onState: (fn: NonNullable<typeof env.onState>) => { env.onState = fn; return () => {}; } },
+  } satisfies BridgeStub as unknown as typeof window.chickadee;
   stage = await import('./stageWindow');
 });
 

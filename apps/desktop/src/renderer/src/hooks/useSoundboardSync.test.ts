@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../lib/bridgeStub';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClientMessage, ServerMessage, SoundboardClipMeta } from '@chickadee/shared';
@@ -46,7 +47,7 @@ const soundboard = {
 };
 
 beforeAll(() => {
-  window.chickadee = { soundboard } as unknown as typeof window.chickadee;
+  window.chickadee = { soundboard } satisfies BridgeStub as unknown as typeof window.chickadee;
 });
 
 let restoreRtc: () => void;

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../../lib/bridgeStub';
 import { describe, it, expect, vi, afterEach, beforeAll, beforeEach } from 'vitest';
 import { render, cleanup, act, fireEvent } from '@testing-library/react';
 import { writeKeyHookBlocked } from '../../lib/keyHook';
@@ -15,7 +16,7 @@ beforeAll(() => {
       listLibrary: () => Promise.resolve({ clips: [], groups: [{ id: 'g1', name: 'Drums' }] }),
       onLibraryChanged: () => () => {},
     },
-  } as unknown as typeof window.chickadee;
+  } satisfies BridgeStub as unknown as typeof window.chickadee;
 });
 
 beforeEach(() => {

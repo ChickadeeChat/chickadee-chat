@@ -1476,6 +1476,8 @@ govOwner.ws.send(JSON.stringify({ type: 'rename-space', spaceId: GOV_SPACE, box:
 await wait(150);
 check('owner rename-space broadcasts space-renamed with the SAME space id',
   govUser.events.some((ev) => ev.type === 'space-renamed' && ev.spaceId === GOV_SPACE && ev.box === boxOf('Gov 2')));
+check('Owner (self) receives space-renamed after renaming',
+  govOwner.events.some((ev) => ev.type === 'space-renamed' && ev.spaceId === GOV_SPACE && ev.box === boxOf('Gov 2')));
 
 // Member creates their one room; server stamps createdBy (spoof ignored), and
 // the wire spaceId is ignored in favor of the connection's space.

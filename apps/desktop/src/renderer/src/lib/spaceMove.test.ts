@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from './bridgeStub';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ledgerStatement, moveStatement, type ServerMessage, type SpaceInfo } from '@chickadee/shared';
 import { signedBy } from './identity';
@@ -38,7 +39,7 @@ const sent: OutboxMessage[] = [];
 let stop: () => void;
 
 beforeAll(async () => {
-  window.chickadee = { settings: { userId: ME, identitySeed: me.seed }, saveSettings: vi.fn(), chatHistory: { clear: clearHistory } } as unknown as typeof window.chickadee;
+  window.chickadee = { settings: { userId: ME, identitySeed: me.seed }, saveSettings: vi.fn(), chatHistory: { clear: clearHistory } } satisfies BridgeStub as unknown as typeof window.chickadee;
   move = await import('./spaceMove');
   settings = await import('./settings');
   room = await import('./currentRoom');

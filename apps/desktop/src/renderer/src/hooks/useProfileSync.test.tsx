@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../lib/bridgeStub';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { resetSettingsPatch, SETTINGS_BACKUP_KIND } from '@chickadee/shared';
@@ -17,7 +18,7 @@ beforeAll(async () => {
   window.chickadee = {
     settings: { userId: 'u-test' },
     saveSettings: vi.fn(),
-  } as unknown as typeof window.chickadee;
+  } satisfies BridgeStub as unknown as typeof window.chickadee;
   ({ useProfileSync } = await import('./useProfileSync'));
   ({ writeSetting, writeSettings } = await import('../lib/settings'));
   ({ importSettings } = await import('../lib/settingsBackup'));

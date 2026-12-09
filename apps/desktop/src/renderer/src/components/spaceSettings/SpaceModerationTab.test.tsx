@@ -2,29 +2,39 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SpaceInfo } from '@chickadee/shared';
+import { moveSpace } from '../../lib/spaceMove';
+import { setSpaceSwitch } from '../../lib/spaces';
 import { SpaceModerationTab } from './SpaceModerationTab';
 
-afterEach(cleanup);
+vi.mock('../../lib/spaces', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/spaces')>()),
+  setSpaceSwitch: vi.fn(),
+  transferOwnership: vi.fn(),
+  unbanUser: vi.fn(),
+}));
+vi.mock('../../lib/spaceMove', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/spaceMove')>()),
+  moveSpace: vi.fn(),
+}));
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
 
 const SPACE: SpaceInfo = { id: 'space-1', name: 'Lounge', rooms: [], spaceKey: 'K'.repeat(43), locked: false, sharedFoldersOff: true, spaceChatOff: false };
 
 function renderTab({ isLive = true, canMove = true, space = SPACE } = {}) {
-  const onSetSwitch = vi.fn();
-  const onMove = vi.fn();
   render(
     <SpaceModerationTab
       space={space}
       isLive={isLive}
-      onSetSwitch={onSetSwitch}
       onlineMembers={[]}
-      onTransferOwnership={vi.fn()}
-      onUnban={vi.fn()}
       canMove={canMove}
-      onMove={onMove}
     />,
   );
   const toggle = (name: string): HTMLElement => screen.getByRole('switch', { name });
-  return { onSetSwitch, onMove, toggle };
+  return { toggle };
 }
 
 describe('the Space switches', () => {
@@ -37,11 +47,11 @@ describe('the Space switches', () => {
   });
 
   it('flips the switch a toggle stands for', () => {
-    const { onSetSwitch, toggle } = renderTab();
+    const { toggle } = renderTab();
     fireEvent.click(toggle('Lock Space'));
     fireEvent.click(toggle('Allow shared folders'));
     fireEvent.click(toggle('Space chat'));
-    expect(onSetSwitch.mock.calls).toEqual([
+    expect(vi.mocked(setSpaceSwitch).mock.calls).toEqual([
       ['locked', true],
       ['sharedFoldersOff', false],
       ['spaceChatOff', true],
@@ -70,7 +80,7 @@ describe('Move to a new Space', () => {
   });
 
   it('moves under the name the dialog holds, which starts as the current one', () => {
-    const { onMove } = renderTab();
+    renderTab();
     fireEvent.click(screen.getByRole('button', { name: 'Move' }));
     const name = screen.getByRole('textbox');
     expect((name as HTMLInputElement).value).toBe('Lounge');
@@ -79,7 +89,7 @@ describe('Move to a new Space', () => {
     expect(confirm().disabled).toBe(true);
     fireEvent.change(name, { target: { value: 'Fresh Start' } });
     fireEvent.click(confirm());
-    expect(onMove).toHaveBeenCalledWith('Fresh Start');
+    expect(moveSpace).toHaveBeenCalledWith('Fresh Start');
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 });

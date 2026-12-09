@@ -21,7 +21,7 @@ vi.mock('../lib/outbox', () => ({ emit: vi.fn() }));
 vi.mock('../lib/spaceLedger', async (importOriginal) => ({ ...(await importOriginal<typeof import('../lib/spaceLedger')>()), writeBan: vi.fn() }));
 
 const reached = vi.hoisted(() => ({ reach: { whisperable: true, browsable: false, linkable: true } }));
-vi.mock('../lib/personReach', () => ({ usePersonReach: () => reached.reach }));
+vi.mock('../lib/personReach', () => ({ usePersonReach: () => reached.reach, useKeyGate: () => undefined }));
 
 afterEach(() => {
   cleanup();
@@ -231,7 +231,7 @@ describe('UserContextMenu mute rows', () => {
     render(<UserContextMenu {...base} onClose={vi.fn()} />);
     expect(document.querySelector('.ctx-menu__signal')?.getAttribute('title')).toBe('Ping 42 ms · Loss 0.4%');
     expect(document.querySelector('.ctx-menu__link')).toBeNull();
-    act(() => setRemoteMedia((m) => ({ ...m, p1: { weak: true } as RemoteMedia })));
+    act(() => setRemoteMedia((m) => ({ ...m, p1: { connectionState: 'connected', health: 'ok', weak: true } as RemoteMedia })));
     expect(document.querySelector('.ctx-menu__signal--weak')).not.toBeNull();
     expect(document.querySelector('.ctx-menu__link')?.textContent).toBe('Ping 42 ms · Loss 0.4%');
     act(() => writeLinkQuality({}));

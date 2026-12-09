@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../../lib/bridgeStub';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { readOpenModal, resetModals } from '../../lib/modals';
@@ -11,8 +12,8 @@ import { ConnectionTab } from './ConnectionTab';
 const bridge = vi.hoisted(() => {
   const state = { status: { running: false, port: null, urls: [], error: null, reach: 'off', ipv6: null } as LocalSignalingStatus };
   window.chickadee = {
-    localSignaling: { status: async () => state.status, onStatus: () => () => {}, claimServedRecords: async () => [], onServedSnapshots: () => {} },
-  } as unknown as typeof window.chickadee;
+    localSignaling: { status: async () => state.status, onStatus: () => () => {}, claimServedRecords: async () => [], onServedSnapshots: () => () => {} },
+  } satisfies BridgeStub as unknown as typeof window.chickadee;
   return state;
 });
 
@@ -82,6 +83,24 @@ describe('ConnectionTab', () => {
     );
     render(<ConnectionTab />);
     expect(screen.getByText('On backup host · Ada')).toBeTruthy();
+  });
+
+  it('names this PC when the backup host the connection fell back to is its own server', () => {
+    const own = 'F'.repeat(43);
+    const owner = 'o'.repeat(43);
+    const ledger = { gen: 0, rev: 1, hosts: [{ userId: 'b'.repeat(43), fp: 'A'.repeat(43) }, { userId: owner, fp: own }], bans: [], switches: {}, sig: 'x' };
+    writeSettings({ hostTls: { cert: 'C', key: 'K', fp: own }, userId: owner, spaces: [{ id: 'space-1', name: 'Lounge', rooms: [], hosted: true, ledger }] });
+    act(() =>
+      writePresence((s) => ({
+        ...s,
+        status: 'connected',
+        endpoint: `wss://127.0.0.1:1/?fp=${own}`,
+        usingFallback: true,
+        spacePresence: [{ peer: { id: 'p1', userId: owner, displayName: 'Ada' }, roomId: null }] as unknown as typeof s.spacePresence,
+      })),
+    );
+    render(<ConnectionTab />);
+    expect(screen.getByText('On backup host · This PC')).toBeTruthy();
   });
 
   it('says a hosted Space is on a member\'s host while the connection is on that PC, and on this PC otherwise', () => {

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from './bridgeStub';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { SpaceInfo } from '@chickadee/shared';
 import { DEFAULT_UI_ACCENT, resolveOnAccent } from './userColors';
@@ -19,7 +20,7 @@ beforeAll(async () => {
     settings: { userId: 'me', spaces: [SPACE], activeSpaceId: SPACE.id },
     saveSettings: vi.fn(),
     setZoomFactor,
-  } as unknown as typeof window.chickadee;
+  } satisfies BridgeStub as unknown as typeof window.chickadee;
   ({ writeSetting, writeSettings } = await import('./settings'));
   await import('./appearance');
 });

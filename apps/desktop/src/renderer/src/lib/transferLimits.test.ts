@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from './bridgeStub';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The store reads window.chickadee at module load, so the bridge is stubbed
@@ -8,7 +9,7 @@ let writeSetting: typeof import('./settings').writeSetting;
 let room: typeof import('./currentRoom');
 
 beforeAll(async () => {
-  window.chickadee = { settings: { userId: 'me' }, saveSettings: vi.fn() } as unknown as typeof window.chickadee;
+  window.chickadee = { settings: { userId: 'me' }, saveSettings: vi.fn() } satisfies BridgeStub as unknown as typeof window.chickadee;
   ({ writeSetting } = await import('./settings'));
   room = await import('./currentRoom');
   limits = await import('./transferLimits');

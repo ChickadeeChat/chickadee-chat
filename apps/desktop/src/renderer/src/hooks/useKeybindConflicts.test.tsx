@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../lib/bridgeStub';
 import { describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { positionId } from '../lib/keybindConflicts';
@@ -21,7 +22,7 @@ vi.hoisted(() => {
       listLibrary: () => Promise.resolve({ clips: [], groups: [{ id: 'party', name: 'Party' }] }),
       onLibraryChanged: () => () => {},
     },
-  } as unknown as typeof window.chickadee;
+  } satisfies BridgeStub as unknown as typeof window.chickadee;
 });
 
 /**

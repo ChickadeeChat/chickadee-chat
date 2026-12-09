@@ -13,6 +13,7 @@ import { SettingsRow } from '../settings/SettingsRow';
 import { SettingsCard } from '../settings/SettingsCard';
 import { SpaceNoteEditor } from '../chat/SpaceNote';
 import { DEFAULT_UI_ACCENT, UI_ACCENT_COLORS } from '../../lib/userColors';
+import { claimOwnership, editSpace } from '../../lib/spaces';
 import type { SpaceEdit } from '../../lib/spaceSync';
 import { BANNER_OUTPUT_HEIGHT, BANNER_OUTPUT_WIDTH } from '../../lib/spaceHeader';
 
@@ -20,18 +21,11 @@ interface SpaceGeneralTabProps {
   space: SpaceInfo;
   isOwner: boolean;
   isLive: boolean;
-  onEdit: (edit: SpaceEdit) => void;
-  onClaimOwnership: (spaceId: string) => void;
 }
 
 /** Space Settings → General: what the Space is called and how it looks. */
-export function SpaceGeneralTab({
-  space,
-  isOwner,
-  isLive,
-  onEdit,
-  onClaimOwnership,
-}: SpaceGeneralTabProps): React.JSX.Element {
+export function SpaceGeneralTab({ space, isOwner, isLive }: SpaceGeneralTabProps): React.JSX.Element {
+  const onEdit = (edit: SpaceEdit): void => editSpace(space.id, edit);
   const name = useDraft(space.name, (next) => onEdit({ name: next }));
   const [bannerCropOpen, setBannerCropOpen] = useState(false);
 
@@ -62,7 +56,7 @@ export function SpaceGeneralTab({
             }
           >
             {!hasOwner && isLive && (
-              <button className="seg-btn" onClick={() => onClaimOwnership(space.id)}>
+              <button className="seg-btn" onClick={() => claimOwnership(space.id)}>
                 Claim ownership
               </button>
             )}

@@ -4,7 +4,7 @@ import { useSetting } from '../hooks/useSetting';
 import { useWatching } from '../hooks/useVideoSubscriptions';
 import { useRole } from '../lib/roles';
 import { usePeerVolume } from '../lib/peerVolumes';
-import { useKeyGate } from '../lib/personReach';
+import { useLinkNote } from '../lib/linkNote';
 import { useDeafened } from '../lib/deafen';
 import { isWatchable } from '../lib/videoSubscriptions';
 import { useRemoteMedia } from '../lib/remoteMedia';
@@ -12,7 +12,7 @@ import { resolveAccentColor } from '../lib/userColors';
 import { statusLineOf } from '../lib/customStatus';
 import { ParticipantTile, type ParticipantTileProps } from './ParticipantTile';
 
-/** What App decides for a remote tile; the peer's own fields and the stage come from presence, its media from Remote media, our Watch from the subscription list, the key gate from `useKeyGate`, the listener's preferences from settings. */
+/** What App decides for a remote tile; the peer's own fields and the stage come from presence, its media from Remote media, our Watch from the subscription list, its link note from `useLinkNote`, the listener's preferences from settings. */
 type PeerTileProps = Omit<
   ParticipantTileProps,
   | 'displayName'
@@ -41,10 +41,7 @@ type PeerTileProps = Omit<
   | 'cameraStream'
   | 'cameraVideoId'
   | 'cameraAudioId'
-  | 'connectionState'
-  | 'health'
-  | 'weak'
-  | 'keyGate'
+  | 'link'
 > & {
   peerId: string;
 };
@@ -62,12 +59,11 @@ export const PeerTile = memo(function PeerTile(props: PeerTileProps) {
   const peer = usePresence((s) => s.peers.find((p) => p.id === props.peerId)) ?? carried;
   const [normalize] = useSetting('normalizeVoices');
   const [soundboardMutedUsers] = useSetting('soundboardMutedUsers');
-  const [weakLinkWarnings] = useSetting('weakLinkWarnings');
   const level = usePeerVolume('voice', peer?.userId ?? '');
   const role = useRole(peer?.userId ?? '');
   const subscribed = useWatching(peer?.userId ?? '');
   const onStage = usePresence((s) => (s.spotlightHolderId === props.peerId ? s.spotlightKind : null));
-  const keyGate = useKeyGate(props.peerId);
+  const link = useLinkNote(props.peerId);
   if (!peer) return null;
   const line = statusLineOf(peer.customStatus, peer.playing);
   return (
@@ -76,11 +72,8 @@ export const PeerTile = memo(function PeerTile(props: PeerTileProps) {
       cameraStream={media?.cameraStream ?? null}
       cameraVideoId={media?.cameraVideoId ?? null}
       cameraAudioId={media?.cameraAudioId ?? null}
-      connectionState={media?.connectionState ?? 'new'}
-      health={media?.health ?? 'ok'}
-      weak={weakLinkWarnings && (media?.weak ?? false)}
+      link={link}
       subscribed={subscribed}
-      keyGate={keyGate}
       onStage={onStage}
       volume={deafened ? 0 : level}
       peerVolume={level}

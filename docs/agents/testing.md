@@ -19,6 +19,7 @@ How the automated suites run, how to write tests here, and what no suite can rea
 - **jsdom here has no `AnimationEvent`**, so React DOM subscribes to the prefixed `webkitAnimationEnd` and `fireEvent.animationEnd` never reaches an `onAnimationEnd`. Define the class in `vi.hoisted` before react-dom loads (see `RoomRow.test.tsx`).
 - **jsdom here has no usable `localStorage`** (opaque origin; Node ≥22 also declares a `localStorage` global that is `undefined` without a flag, which makes the failure confusing). Tests that need the settings store stub the `window.chickadee` bridge BEFORE a dynamic `import()` of the module (see `lib/settings.test.ts`).
 - **Main-process logic stays Electron-free** so it runs under plain vitest (`*Logic.ts` beside each main module; `atomicWrite.ts` is tested against a real temp dir). The speech host and `onnxruntime-node` are never loaded in tests: `speech.test.ts` mocks Electron's `utilityProcess` with a fake child, because CI installs on Linux with `--ignore-scripts` and the native binding is Windows-only.
+- **A test stubs the preload bridge with `{ ... } satisfies BridgeStub as unknown as typeof window.chickadee`** (`lib/bridgeStub.ts`), declaring a stub held in a variable `: BridgeStub`, never with a bare cast, because the cast let stubs of renamed bridge members go stale silently. The `unknown` hop is needed: a literal holding `vi.fn()` is not comparable to the full bridge, and `satisfies` is what checks it.
 
 ## What no suite reaches
 

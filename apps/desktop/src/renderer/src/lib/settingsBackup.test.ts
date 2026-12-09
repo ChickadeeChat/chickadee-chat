@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from './bridgeStub';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetSettingsPatch, SETTINGS_BACKUP_KIND, type SpaceInfo } from '@chickadee/shared';
 
@@ -15,7 +16,7 @@ let onSettingChange: typeof import('./settings').onSettingChange;
 const saveSettings = vi.fn();
 
 beforeAll(async () => {
-  window.chickadee = { settings: { userId: 'u-test' }, saveSettings } as unknown as typeof window.chickadee;
+  window.chickadee = { settings: { userId: 'u-test' }, saveSettings } satisfies BridgeStub as unknown as typeof window.chickadee;
   ({ exportSettings, importSettings, identityIn, adoptIdentity, ownedSpaceNames } = await import('./settingsBackup'));
   ({ readSetting, writeSettings, onSettingChange } = await import('./settings'));
 });

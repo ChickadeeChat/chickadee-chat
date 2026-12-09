@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../../lib/bridgeStub';
 import { describe, it, expect, afterEach, beforeAll, beforeEach } from 'vitest';
+import type { SoundboardStorageStats } from '@chickadee/shared';
 import { render, cleanup, act, fireEvent } from '@testing-library/react';
 import { readSetting, writeSettings } from '../../lib/settings';
 import { SOUNDBOARD_POSITION_COUNT } from '../../lib/soundboardPositions';
@@ -17,9 +19,9 @@ beforeAll(() => {
     soundboard: {
       listLibrary: () => Promise.resolve({ clips: [], groups: [{ id: 'g1', name: 'Drums' }] }),
       onLibraryChanged: () => () => {},
-      storage: { stats: () => new Promise(() => {}) },
+      storage: { stats: () => new Promise<SoundboardStorageStats>(() => {}) },
     },
-  } as unknown as typeof window.chickadee;
+  } satisfies BridgeStub as unknown as typeof window.chickadee;
 });
 
 beforeEach(() => {

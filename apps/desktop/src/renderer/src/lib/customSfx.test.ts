@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from './bridgeStub';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const bridge = vi.hoisted(() => ({
@@ -11,7 +12,7 @@ const bridge = vi.hoisted(() => ({
 let mod: typeof import('./customSfx');
 
 beforeAll(async () => {
-  window.chickadee = { customSfx: bridge } as unknown as typeof window.chickadee;
+  window.chickadee = { customSfx: bridge } satisfies BridgeStub as unknown as typeof window.chickadee;
   mod = await import('./customSfx');
 });
 

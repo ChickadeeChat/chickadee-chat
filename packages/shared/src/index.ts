@@ -12,6 +12,7 @@ export * from './pronunciationSanitize';
 export * from './protocol';
 export * from './identity';
 export * from './peerMirrors';
+export * from './spaceOwnerFields';
 export * from './wire';
 export * from './settings';
 export * from './signalingEndpoints';

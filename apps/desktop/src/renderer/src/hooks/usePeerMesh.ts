@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isFreshJoinWelcome, type Peer, type PeerId } from '@chickadee/shared';
+import type { SeenPeer } from '../lib/peerBoxes';
 import { setCarriedPeers, setRemoteMedia, useRemoteMedia, type RemoteMedia } from '../lib/remoteMedia';
 import { linkVerdict, onLinkVerdicts, openSignal, sealSignal, type LinkVerdict } from '../lib/spaceCipher';
 import { createPeerLink, type Outbound, type PeerLink, type PeerSignal } from '../webrtc/peerLink';
@@ -75,7 +76,26 @@ interface RemotePeer {
   caps: readonly string[];
   /** Set while the peer has not yet arrived on the new signaling server; the link is closed when it passes. */
   carriedUntil: number | null;
+  /** The peer as last seen, shown as its tile while carried. */
+  carriedPeer: SeenPeer | null;
+  /** Signals from the peer before it is allowed a link, replayed in arrival order once it is. */
+  queued: SignalMessage[];
+  /** To admit again on the next verdict or health tick. */
+  waiting: boolean;
+  /** Its refused handshake is already logged, so a flood cannot fill the log; cleared when its link is built. */
+  refused: boolean;
+  /** When the peer announced `rehome`: a `peer-left` soon after may carry the link instead of closing it. */
+  movingSince: number | null;
 }
+
+/** The Remote media of a peer with no link, and what a link's teardown resets. */
+const NO_MEDIA = {
+  cameraStream: null,
+  cameraVideoId: null,
+  cameraAudioId: null,
+  screenStream: null,
+  connectionState: 'new',
+} satisfies Partial<RemoteMedia>;
 
 /** `peerId`'s record, created empty on first use. */
 function recordFor(peers: Map<PeerId, RemotePeer>, peerId: PeerId): RemotePeer {
@@ -86,6 +106,7 @@ function recordFor(peers: Map<PeerId, RemotePeer>, peerId: PeerId): RemotePeer {
       userId: '',
       caps: [],
       carriedUntil: null,
+      carriedPeer: null,
       link: null,
       streams: new Map(),
       screenId: undefined,
@@ -94,10 +115,28 @@ function recordFor(peers: Map<PeerId, RemotePeer>, peerId: PeerId): RemotePeer {
       health: null,
       lastUi: 'ok',
       quality: initialQuality(),
+      queued: [],
+      waiting: false,
+      refused: false,
+      movingSince: null,
     };
     peers.set(peerId, peer);
   }
   return peer;
+}
+
+/** What a kept record drops when its session id or the roster changes. */
+function resetAdmission(record: RemotePeer): void {
+  record.queued = [];
+  record.waiting = false;
+  record.refused = false;
+  record.movingSince = null;
+}
+
+/** The carried list in Remote media, derived from the records; the same array while it holds the same peers. */
+function publishCarried(peers: Map<PeerId, RemotePeer>): void {
+  const next = [...peers.values()].flatMap((r) => (r.carriedUntil !== null && r.carriedPeer ? [r.carriedPeer] : []));
+  setCarriedPeers((prev) => (next.length === prev.length && next.every((c, i) => c === prev[i]) ? prev : next));
 }
 
 // Deterministic, symmetric-opposite politeness so both ends agree.
@@ -198,14 +237,6 @@ export function usePeerMesh(
   const selfIdRef = useRef<PeerId | null>(null);
   /** Pending link↔presence mismatches for reconcileMesh (first-seen stamps). */
   const reconcilePendingRef = useRef<Record<string, number>>({});
-  /** Signals from peers not yet allowed a link, replayed in arrival order once they are. */
-  const queuedRef = useRef<Map<PeerId, SignalMessage[]>>(new Map());
-  /** Peers whose refused handshake is already logged, so a flood cannot fill the log; cleared when their link is built or closed. */
-  const refusedRef = useRef<Set<PeerId>>(new Set());
-  /** Peers to admit again on the next verdict or health tick. */
-  const waitingRef = useRef<Set<PeerId>>(new Set());
-  /** Peers that announced `rehome`, and when: a `peer-left` soon after may carry the link instead of closing it. */
-  const movingRef = useRef<Map<PeerId, number>>(new Map());
 
   // Every change to what we send reaches the live links, and cam-state and
   // screen-state are set from the same value, so what we announce is what we send.
@@ -244,15 +275,7 @@ export function usePeerMesh(
 
   const patchRemote = useCallback((peerId: PeerId, patch: Partial<RemoteMedia>) => {
     setRemoteMedia((prev) => {
-      const current = prev[peerId] ?? {
-        cameraStream: null,
-        cameraVideoId: null,
-        cameraAudioId: null,
-        screenStream: null,
-        connectionState: 'new' as const,
-        health: 'ok' as const,
-        weak: false,
-      };
+      const current = prev[peerId] ?? { ...NO_MEDIA, health: 'ok' as const, weak: false };
       return { ...prev, [peerId]: { ...current, ...patch } };
     });
   }, []);
@@ -292,8 +315,9 @@ export function usePeerMesh(
   );
 
   const refuse = useCallback((peerId: PeerId) => {
-    if (refusedRef.current.has(peerId)) return;
-    refusedRef.current.add(peerId);
+    const record = remotePeersRef.current.get(peerId);
+    if (record?.refused) return;
+    if (record) record.refused = true;
     console.warn(`[mesh] ${peerId} handshake refused`);
   }, []);
 
@@ -313,7 +337,7 @@ export function usePeerMesh(
       const peer = recordFor(remotePeersRef.current, peerId);
       if (peer.link) return peer.link;
 
-      refusedRef.current.delete(peerId);
+      peer.refused = false;
       const link = createPeerLink({
         peerId,
         polite: () => isPolite(selfIdRef.current, peer.id),
@@ -343,7 +367,6 @@ export function usePeerMesh(
   );
 
   const closeLink = useCallback((peerId: PeerId) => {
-    refusedRef.current.delete(peerId);
     remotePeersRef.current.get(peerId)?.link?.close();
     remotePeersRef.current.delete(peerId);
     setRemoteMedia((prev) => {
@@ -352,7 +375,7 @@ export function usePeerMesh(
       delete next[peerId];
       return next;
     });
-    setCarriedPeers((prev) => (prev.some((c) => c.id === peerId) ? prev.filter((c) => c.id !== peerId) : prev));
+    publishCarried(remotePeersRef.current);
   }, []);
 
   /** A kept link's record moves to its peer's new session id; the old id's pending state goes with it. */
@@ -362,17 +385,16 @@ export function usePeerMesh(
     remotePeersRef.current.delete(oldId);
     record.id = newId;
     record.carriedUntil = null;
+    record.carriedPeer = null;
     remotePeersRef.current.set(newId, record);
     setRemoteMedia((prev) => {
       if (!(oldId in prev)) return prev;
       const { [oldId]: media, ...rest } = prev;
       return { ...rest, [newId]: media };
     });
-    queuedRef.current.delete(oldId);
-    refusedRef.current.delete(oldId);
-    waitingRef.current.delete(oldId);
+    resetAdmission(record);
     delete reconcilePendingRef.current[oldId];
-    setCarriedPeers((prev) => (prev.some((c) => c.id === oldId) ? prev.filter((c) => c.id !== oldId) : prev));
+    publishCarried(remotePeersRef.current);
   }, []);
 
   /**
@@ -390,13 +412,7 @@ export function usePeerMesh(
         peer.link = null;
         peer.streams.clear();
       }
-      patchRemote(peerId, {
-        cameraStream: null,
-        cameraVideoId: null,
-        cameraAudioId: null,
-        screenStream: null,
-        connectionState: 'new',
-      });
+      patchRemote(peerId, NO_MEDIA);
     },
     [patchRemote],
   );
@@ -425,17 +441,21 @@ export function usePeerMesh(
     (peerId: PeerId, known?: Peer) => {
       const verdict = verdictOf(peerId, known);
       if (verdict === 'allow') {
-        waitingRef.current.delete(peerId);
+        const record = recordFor(remotePeersRef.current, peerId);
+        record.waiting = false;
         ensureLink(peerId);
-        const queued = queuedRef.current.get(peerId);
-        queuedRef.current.delete(peerId);
-        for (const msg of queued ?? []) receive(msg);
+        const queued = record.queued;
+        record.queued = [];
+        for (const msg of queued) receive(msg);
       } else if (verdict === null || verdict === 'pending') {
-        waitingRef.current.add(peerId);
+        recordFor(remotePeersRef.current, peerId).waiting = true;
       } else {
-        queuedRef.current.delete(peerId);
-        waitingRef.current.delete(peerId);
-        if (remotePeersRef.current.get(peerId)?.link) closeLink(peerId);
+        const record = remotePeersRef.current.get(peerId);
+        if (record?.link) closeLink(peerId);
+        else if (record) {
+          record.queued = [];
+          record.waiting = false;
+        }
       }
     },
     [ensureLink, closeLink, receive],
@@ -443,7 +463,7 @@ export function usePeerMesh(
 
   /** Admits every waiting peer, and closes a link whose peer now lacks the key (or we do); a pending verdict leaves a link alone. */
   const reevaluate = useCallback(() => {
-    for (const peerId of [...waitingRef.current]) admit(peerId);
+    for (const record of [...remotePeersRef.current.values()]) if (record.waiting) admit(record.id);
     for (const [peerId, { link }] of [...remotePeersRef.current]) {
       if (!link) continue;
       const verdict = verdictOf(peerId);
@@ -473,21 +493,20 @@ export function usePeerMesh(
 
   /** Every link closed and every peer forgotten, except the ids in `keep`: a welcome's fresh roster, or the call's end. */
   const forgetPeers = useCallback((keep?: ReadonlySet<PeerId>) => {
-    movingRef.current.clear();
     for (const [id, peer] of remotePeersRef.current) {
-      if (keep?.has(id)) continue;
+      if (keep?.has(id)) {
+        resetAdmission(peer);
+        continue;
+      }
       peer.link?.close();
       remotePeersRef.current.delete(id);
     }
-    queuedRef.current.clear();
-    refusedRef.current.clear();
-    waitingRef.current.clear();
     reconcilePendingRef.current = {};
     setRemoteMedia((prev) => {
       const kept = Object.fromEntries(Object.entries(prev).filter(([id]) => keep?.has(id)));
       return Object.keys(kept).length === Object.keys(prev).length ? prev : kept;
     });
-    setCarriedPeers((prev) => (prev.length ? prev.filter((c) => keep?.has(c.id)) : prev));
+    publishCarried(remotePeersRef.current);
   }, []);
 
   // Leaving or switching ends the old room's links at once, not at the next welcome: on a stalled socket our mic would
@@ -527,21 +546,18 @@ export function usePeerMesh(
                   msg.carry === true,
                 )
               : { keep: [], carry: [] };
-          const snapshots = new Map(
-            carry.flatMap((id) => {
-              const known = previous.find((p) => p.id === id);
-              return known ? [[id, { ...known, speaking: false }] as const] : [];
-            }),
-          );
           selfIdRef.current = msg.selfId;
           forgetPeers(new Set([...keep.map(([oldId]) => oldId), ...carry]));
           for (const [oldId, newId] of keep) rekey(oldId, newId);
           const until = Date.now() + REHOME_GRACE_MS;
           for (const id of carry) {
             const record = remotePeersRef.current.get(id);
-            if (record) record.carriedUntil = until;
+            if (!record) continue;
+            record.carriedUntil = until;
+            const known = previous.find((p) => p.id === id);
+            if (known) record.carriedPeer = { ...known, speaking: false };
           }
-          setCarriedPeers((prev) => carry.flatMap((id) => snapshots.get(id) ?? prev.find((c) => c.id === id) ?? []));
+          publishCarried(remotePeersRef.current);
           for (const peer of msg.peers) seedPeer(remotePeersRef.current, peer, userIdRef.current);
           const rekeyed = new Set(keep.map(([, newId]) => newId));
           for (const peer of msg.peers) if (!rekeyed.has(peer.id)) admit(peer.id, peer);
@@ -562,22 +578,23 @@ export function usePeerMesh(
           admit(msg.peer.id, msg.peer);
           break;
         }
-        case 'rehome':
-          movingRef.current.set(msg.from, Date.now());
+        case 'rehome': {
+          const record = remotePeersRef.current.get(msg.from);
+          if (record) record.movingSince = Date.now();
           break;
+        }
         case 'peer-left': {
-          queuedRef.current.delete(msg.peerId);
-          waitingRef.current.delete(msg.peerId);
           const record = remotePeersRef.current.get(msg.peerId);
-          const announcedAt = movingRef.current.get(msg.peerId);
-          movingRef.current.delete(msg.peerId);
+          const announcedAt = record?.movingSince ?? undefined;
           const leaver = { caps: record?.caps ?? [], connected: record?.link?.pc.connectionState === 'connected', announcedAt, dropped: msg.dropped === true };
           const until = carryOnLeave(leaver, readPresence().usingFallback, Date.now());
           if (until && record) {
+            resetAdmission(record);
             record.carriedUntil = Date.now() + until;
             // Listeners run before presence, so the roster still lists it.
             const known = readPresence().peers.find((p) => p.id === msg.peerId);
-            if (known) setCarriedPeers((prev) => [...prev.filter((c) => c.id !== msg.peerId), { ...known, speaking: false }]);
+            if (known) record.carriedPeer = { ...known, speaking: false };
+            publishCarried(remotePeersRef.current);
           } else closeLink(msg.peerId);
           break;
         }
@@ -593,11 +610,10 @@ export function usePeerMesh(
           if (!inOurRoom(msg.from)) break;
           const verdict = verdictOf(msg.from);
           if (verdict === 'we-lack-key' || verdict === 'they-lack-key') break;
-          const queue = queuedRef.current.get(msg.from) ?? [];
-          queue.push(signal);
+          const record = recordFor(remotePeersRef.current, msg.from);
+          record.queued.push(signal);
           // Capped so a flood from a peer still being checked cannot grow memory.
-          if (queue.length > MAX_QUEUED_SIGNALS) queue.shift();
-          queuedRef.current.set(msg.from, queue);
+          if (record.queued.length > MAX_QUEUED_SIGNALS) record.queued.shift();
           admit(msg.from);
           break;
         }

@@ -219,3 +219,49 @@ describe('the settings writer', () => {
     expect(knownSettings(null)).toStrictEqual({});
   });
 });
+
+describe('onSettingChange', () => {
+  it('runs an effect once for a save carrying one or more of its keys', async () => {
+    const { onSettingChange, saveSettings } = await setup({ ...ME });
+    const effect = vi.fn();
+    const off = onSettingChange(['uiScale', 'alwaysOnTop'], effect);
+    saveSettings({ uiScale: 1.2, alwaysOnTop: true });
+    expect(effect).toHaveBeenCalledOnce();
+    off();
+  });
+
+  it('does not run for a save carrying none of its keys, nor on registering', async () => {
+    const { onSettingChange, saveSettings } = await setup({ ...ME });
+    const effect = vi.fn();
+    const off = onSettingChange(['uiScale'], effect);
+    expect(effect).not.toHaveBeenCalled();
+    saveSettings({ chatPanelWidth: 300 });
+    expect(effect).not.toHaveBeenCalled();
+    off();
+  });
+
+  it('logs a throwing effect without stopping the next effect or the save', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { getSettings, onSettingChange, saveSettings } = await setup({ ...ME });
+    const next = vi.fn();
+    const offs = [
+      onSettingChange(['chatPanelWidth'], () => {
+        throw new Error('boom');
+      }),
+      onSettingChange(['chatPanelWidth'], next),
+    ];
+    saveSettings({ chatPanelWidth: 321 });
+    expect(error).toHaveBeenCalled();
+    expect(next).toHaveBeenCalledOnce();
+    expect(getSettings().chatPanelWidth).toBe(321);
+    offs.forEach((off) => off());
+  });
+
+  it('stops running after the returned function is called', async () => {
+    const { onSettingChange, saveSettings } = await setup({ ...ME });
+    const effect = vi.fn();
+    onSettingChange(['uiScale'], effect)();
+    saveSettings({ uiScale: 1.2 });
+    expect(effect).not.toHaveBeenCalled();
+  });
+});

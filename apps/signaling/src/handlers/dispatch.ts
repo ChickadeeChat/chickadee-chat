@@ -1,4 +1,4 @@
-import { isPeerMirror, type ClientMessage } from '@chickadee/shared';
+import { SPACE_OWNER_FIELDS, isPeerMirror, ownerSetOf, type ClientMessage, type SpaceOwnerField } from '@chickadee/shared';
 import { ROOM_SWITCH_RATE_LIMIT, ROOM_SWITCH_RATE_WINDOW_MS } from '../config';
 import { deferPastLimit, type Connection } from '../state';
 import { handleJoinRoom, handleRehome, relay } from './room';
@@ -7,7 +7,7 @@ import { applyPeerMirror } from './mirrors';
 import { handleClaimSpotlight, handleReleaseSpotlight } from './spotlight';
 import { handleSoundboardStop, handleSoundboardTrigger } from './soundboard';
 import { isSpaceRelay, relaySpaceMessage } from './spaceRelay';
-import { handleClaimOwnership, handleRenameSpace, handleSetBanner, handleSetSpaceNote, handleSetSpaceUiAccent, handleUpdateRooms } from './spaceMeta';
+import { handleClaimOwnership, handleSetOwnerField, handleUpdateRooms } from './spaceMeta';
 import {
   handleKickUser,
   handleMoveSpace,
@@ -30,6 +30,7 @@ export function dispatchClientMessage(conn: Connection, msg: JoinedMessage): voi
     return;
   }
 
+  const owned = ownerSetOf(msg);
   if (msg.type === 'offer' || msg.type === 'answer' || msg.type === 'ice-candidate' || msg.type === 'relink') {
     relay(conn, msg);
   } else if (isSpaceRelay(msg)) {
@@ -46,16 +47,10 @@ export function dispatchClientMessage(conn: Connection, msg: JoinedMessage): voi
     handleSoundboardStop(conn);
   } else if (msg.type === 'update-rooms') {
     handleUpdateRooms(conn, msg.rooms, msg.rev);
-  } else if (msg.type === 'rename-space') {
-    handleRenameSpace(conn, msg.box);
+  } else if (owned) {
+    handleSetOwnerField(conn, owned.field, owned.box);
   } else if (msg.type === 'claim-ownership') {
     handleClaimOwnership(conn);
-  } else if (msg.type === 'set-banner') {
-    handleSetBanner(conn, msg.box);
-  } else if (msg.type === 'set-space-ui-accent') {
-    handleSetSpaceUiAccent(conn, msg.box);
-  } else if (msg.type === 'set-space-note') {
-    handleSetSpaceNote(conn, msg.box);
   } else if (msg.type === 'kick-user') {
     handleKickUser(conn, msg.userId, msg.scope);
   } else if (msg.type === 'set-room-lock') {
@@ -83,6 +78,7 @@ export function dispatchClientMessage(conn: Connection, msg: JoinedMessage): voi
   } else if (msg.type === 'roll') {
     handleRoll(conn, msg);
   } else {
-    msg satisfies never;
+    // The owner-field sets are routed by `ownerSetOf`, which does not narrow.
+    msg satisfies Extract<ClientMessage, { type: (typeof SPACE_OWNER_FIELDS)[SpaceOwnerField]['setType'] }>;
   }
 }

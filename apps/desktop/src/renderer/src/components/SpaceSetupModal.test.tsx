@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../lib/bridgeStub';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor, act } from '@testing-library/react';
 import { SpaceSetupModal } from './SpaceSetupModal';
@@ -14,7 +15,7 @@ const communityServers = vi.hoisted(() => vi.fn());
 beforeEach(() => {
   communityServers.mockReset().mockResolvedValue(servers);
   resetCommunityServers();
-  window.chickadee = { communityListHost: 'list.example', communityServers } as unknown as typeof window.chickadee;
+  window.chickadee = { communityListHost: 'list.example', communityServers } satisfies BridgeStub as unknown as typeof window.chickadee;
 });
 vi.mock('../lib/settings', async (importOriginal) => ({ ...(await importOriginal<typeof import('../lib/settings')>()), writeSetting }));
 
@@ -96,7 +97,7 @@ describe('SpaceSetupModal', () => {
     const KEY = 'A'.repeat(43);
     const field = (): HTMLInputElement => screen.getByPlaceholderText('Paste the invite code a friend sent you');
     const clipboard = (text: string): void => {
-      window.chickadee = { ...window.chickadee, readClipboard: vi.fn().mockResolvedValue(text) } as typeof window.chickadee;
+      window.chickadee = { ...window.chickadee, readClipboard: vi.fn().mockResolvedValue(text) } satisfies BridgeStub as unknown as typeof window.chickadee;
     };
 
     it('takes a full code from the end of a copied invite message as Join opens', async () => {
@@ -180,7 +181,7 @@ describe('SpaceSetupModal', () => {
     });
 
     it('hides Community when the build has no list', () => {
-      window.chickadee = { ...window.chickadee, communityListHost: '' } as typeof window.chickadee;
+      window.chickadee = { ...window.chickadee, communityListHost: '' } satisfies BridgeStub as unknown as typeof window.chickadee;
       render(<SpaceSetupModal initialAction="create" onClose={vi.fn()} />);
       expect(screen.queryByRole('button', { name: 'Community' })).toBeNull();
     });
@@ -225,7 +226,7 @@ describe('SpaceSetupModal', () => {
 
     it('offers This PC and Custom in a build with no community list, and still hosts', async () => {
       const config = window.chickadee;
-      window.chickadee = { ...config, communityListHost: '' } as typeof config;
+      window.chickadee = { ...config, communityListHost: '' } satisfies BridgeStub as unknown as typeof window.chickadee;
       try {
         addSpace.mockResolvedValue({ ok: true });
         render(<SpaceSetupModal initialAction="create" onClose={vi.fn()} />);
@@ -250,7 +251,7 @@ describe('SpaceSetupModal', () => {
           communityListHost: 'list.example',
           communityServers,
           localSignaling: { probe: () => new Promise<Reach>((resolve) => (settle = resolve)) },
-        } as unknown as typeof window.chickadee;
+        } satisfies BridgeStub as unknown as typeof window.chickadee;
       });
       const answer = async (reach: Reach): Promise<void> => void (await act(async () => settle(reach)));
       const active = (name: string): boolean => screen.getByRole('button', { name }).classList.contains('seg-btn--active');
@@ -293,7 +294,7 @@ describe('SpaceSetupModal', () => {
       });
 
       it('with no community list, shows the hint and stays hosted', async () => {
-        window.chickadee = { ...window.chickadee, communityListHost: '' } as typeof window.chickadee;
+        window.chickadee = { ...window.chickadee, communityListHost: '' } satisfies BridgeStub as unknown as typeof window.chickadee;
         addSpace.mockResolvedValue({ ok: true });
         render(<SpaceSetupModal initialAction="create" onClose={vi.fn()} />);
         await answer('unmapped');

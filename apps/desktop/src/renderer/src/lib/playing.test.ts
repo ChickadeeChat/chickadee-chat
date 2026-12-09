@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from './bridgeStub';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { PlayingScan, Program } from '../../../ipc/channels';
 
@@ -19,7 +20,7 @@ beforeAll(async () => {
     settings: { userId: 'u-test' },
     saveSettings: vi.fn(),
     playing: { scan, windowProgram, pickProgram: vi.fn() },
-  } as unknown as typeof window.chickadee;
+  } satisfies BridgeStub as unknown as typeof window.chickadee;
   settings = await import('./settings');
   presence = await import('./presence');
   playing = await import('./playing');

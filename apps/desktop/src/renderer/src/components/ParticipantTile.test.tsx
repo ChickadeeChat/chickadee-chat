@@ -60,19 +60,16 @@ describe('the weak-link note', () => {
 
   it("shows in the connection corner with the numbers in its tooltip, kept live", () => {
     writeLinkQuality({ p1: { rttMs: 420, loss: 0.07 } });
-    const { container } = render(<ParticipantTile {...REMOTE} weak />);
+    const { container } = render(<ParticipantTile {...REMOTE} link="weak" />);
     const note = container.querySelector('.tile__conn--weak');
     expect(note?.getAttribute('title')).toBe('Weak connection to Sam · Ping 420 ms · Loss 7%');
     act(() => writeLinkQuality({ p1: { rttMs: 380, loss: null } }));
     expect(note?.getAttribute('title')).toBe('Weak connection to Sam · Ping 380 ms');
   });
 
-  it('yields to the connection note, and is absent on a link that is not weak', () => {
-    const { container } = render(<ParticipantTile {...REMOTE} weak health="recovering" />);
-    expect(container.querySelector('.tile__conn--weak')).toBeNull();
-    expect(container.querySelector('.tile__conn')).not.toBeNull();
-    cleanup();
-    expect(render(<ParticipantTile {...REMOTE} />).container.querySelector('.tile__conn')).toBeNull();
+  it('is absent on a link that is not weak', () => {
+    const { container } = render(<ParticipantTile {...REMOTE} link={null} />);
+    expect(container.querySelector('.tile__conn')).toBeNull();
   });
 });
 
@@ -80,7 +77,7 @@ describe('the connection note', () => {
   const REMOTE = { ...SELF, displayName: 'Sam', isSelf: false };
 
   it('names a pair that never connected as unreachable and says why in its tooltip', () => {
-    const { container } = render(<ParticipantTile {...REMOTE} health="unreachable" />);
+    const { container } = render(<ParticipantTile {...REMOTE} link="unreachable" />);
     const note = container.querySelector('.tile__conn');
     expect(note?.classList.contains('tile__conn--lost')).toBe(true);
     expect(note?.getAttribute('title')).toMatch(/^Can't connect to Sam directly\. .*another network/);
@@ -90,20 +87,20 @@ describe('the connection note', () => {
     const spy = vi.spyOn(natCheck, 'useNatVerdict');
     for (const verdict of ['strict', 'blocked'] as const) {
       spy.mockReturnValue(verdict);
-      const { container } = render(<ParticipantTile {...REMOTE} health="unreachable" />);
+      const { container } = render(<ParticipantTile {...REMOTE} link="unreachable" />);
       expect(container.querySelector('.tile__conn')?.getAttribute('title')).toMatch(/^Your network blocks direct connections/);
       cleanup();
     }
     spy.mockReturnValue('open');
-    const { container } = render(<ParticipantTile {...REMOTE} health="unreachable" />);
+    const { container } = render(<ParticipantTile {...REMOTE} link="unreachable" />);
     expect(container.querySelector('.tile__conn')?.getAttribute('title')).toMatch(/^Can't connect to Sam directly/);
   });
 
   it.each([
-    ['theirs', "Sam needs the current invite code, so you aren't connected"],
-    ['ours', 'You need the full invite code to connect to Sam'],
-  ] as const)('names who lacks the invite code (%s) with a neutral key marker', (keyGate, title) => {
-    const { container } = render(<ParticipantTile {...REMOTE} keyGate={keyGate} health="failed" userId="u1" watchable />);
+    ['key-theirs', "Sam needs the current invite code, so you aren't connected"],
+    ['key-ours', 'You need the full invite code to connect to Sam'],
+  ] as const)('names who lacks the invite code (%s) with a neutral key marker', (link, title) => {
+    const { container } = render(<ParticipantTile {...REMOTE} link={link} userId="u1" watchable />);
     const note = container.querySelector('.tile__conn');
     expect(note?.getAttribute('title')).toBe(title);
     expect(note?.getAttribute('aria-label')).toBe(title);
@@ -113,7 +110,7 @@ describe('the connection note', () => {
   });
 
   it('keeps the short label as the tooltip for a lost connection', () => {
-    const { container } = render(<ParticipantTile {...REMOTE} health="failed" />);
+    const { container } = render(<ParticipantTile {...REMOTE} link="lost" />);
     expect(container.querySelector('.tile__conn')?.getAttribute('title')).toBe('connection lost');
   });
 });

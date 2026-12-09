@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../lib/bridgeStub';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetDeafened, writeDeafened } from '../lib/deafen';
@@ -9,7 +10,7 @@ const setTrayState = vi.fn();
 
 beforeEach(() => {
   setTrayState.mockClear();
-  window.chickadee = { setTrayState } as unknown as typeof window.chickadee;
+  window.chickadee = { setTrayState } satisfies BridgeStub as unknown as typeof window.chickadee;
 });
 
 afterEach(() => {

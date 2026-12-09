@@ -1,9 +1,9 @@
 import { memo } from 'react';
 import { MicOff, HeadphoneOff, Eye, EyeOff, ArrowBigUpDash, Gamepad2, WifiOff, KeyRound, Monitor, MoreHorizontal, Video, Volume2, VolumeX } from 'lucide-react';
 import type { PresenceStatus } from '@chickadee/shared';
-import type { HealthUi } from '../webrtc/connectionHealthPolicy';
 import { formatLinkQuality } from '../webrtc/linkQualityPolicy';
 import { useLinkQuality } from '../lib/linkQuality';
+import type { LinkNote } from '../lib/linkNote';
 import { useChangeFlash } from '../hooks/useChangeFlash';
 import { usePeerAudioGraph } from '../hooks/usePeerAudioGraph';
 import { useTransmitting } from '../hooks/useTransmitting';
@@ -38,18 +38,8 @@ export interface ParticipantTileProps {
   /** Remote only: id of the voice track on `cameraStream`; see usePeerAudioGraph. */
   cameraAudioId?: string | null;
   color: string;
-  /** Connection state for remote peers; omitted for self. */
-  connectionState?: RTCPeerConnectionState;
-  /**
-   * Remote only: stats-derived link health from the mesh monitor. Overrides the
-   * raw connectionState note: the pc can claim 'connected' while its media is
-   * dead ('recovering' = an automatic restart/relink is in flight).
-   */
-  health?: HealthUi;
-  /** Remote only: ping or loss held high (`RemoteMedia.weak`); the connection note outranks it. */
-  weak?: boolean;
-  /** Remote only: no link opens because one side lacks the Space key ('ours' = we do, 'theirs' = they do); outranks the connection note. */
-  keyGate?: 'ours' | 'theirs';
+  /** Remote only: what the tile says about the link (lib/linkNote.ts). */
+  link?: LinkNote | null;
   /** A remote peer's, synced from the wire; the self tile reads whether we transmit instead. */
   speaking?: boolean;
   /** Remote only: output volume 0–2 (default 1, where 2 = 200% boost). */
@@ -103,11 +93,13 @@ export interface ParticipantTileProps {
   presenceStatus?: PresenceStatus;
 }
 
-const CONN_LABEL: Partial<Record<RTCPeerConnectionState, string>> = {
-  new: 'connecting…',
+const LINK_LABEL: Record<Exclude<LinkNote, 'weak'>, string> = {
+  'key-ours': 'invite code',
+  'key-theirs': 'invite code',
+  unreachable: "can't connect",
+  lost: 'connection lost',
+  reconnecting: 'reconnecting…',
   connecting: 'connecting…',
-  disconnected: 'reconnecting…',
-  failed: 'connection lost',
   closed: 'disconnected',
 };
 
@@ -120,10 +112,7 @@ function ParticipantTileImpl({
   cameraVideoId,
   cameraAudioId,
   color,
-  connectionState,
-  health = 'ok',
-  weak = false,
-  keyGate,
+  link,
   speaking = false,
   volume,
   peerVolume,
@@ -184,31 +173,18 @@ function ParticipantTileImpl({
   // Watch (join) appears when this peer has video available but we haven't joined.
   const showWatch = !isSelf && !subscribed && watchable;
 
-  // Health (stats-derived) outranks the raw connectionState label: a silently
-  // stalled pc still reads 'connected', so only the monitor knows it's healing.
-  const connNote = isSelf
-    ? undefined
-    : keyGate
-      ? 'invite code'
-      : health === 'unreachable'
-      ? "can't connect"
-      : health === 'failed'
-        ? 'connection lost'
-        : health === 'recovering'
-          ? 'reconnecting…'
-          : connectionState
-            ? CONN_LABEL[connectionState]
-            : undefined;
+  const connNote = link && link !== 'weak' ? LINK_LABEL[link] : undefined;
+  const keyNote = link === 'key-ours' || link === 'key-theirs';
   // Never connected: the likely cause is a network that blocks direct connections, and there is no relay to fall back on.
-  const connTitle = keyGate
-    ? keyGate === 'theirs'
-      ? `${displayName} needs the current invite code, so you aren't connected`
-      : `You need the full invite code to connect to ${displayName}`
-    : health === 'unreachable'
-      ? natVerdict === 'strict' || natVerdict === 'blocked'
-        ? "Your network blocks direct connections, so some people can't reach you. Another network usually helps."
-        : `Can't connect to ${displayName} directly. A network on either side may block direct connections (some mobile hotspots and internet providers do). Trying another network usually helps.`
-      : connNote;
+  const connTitle = link === 'key-theirs'
+    ? `${displayName} needs the current invite code, so you aren't connected`
+    : link === 'key-ours'
+      ? `You need the full invite code to connect to ${displayName}`
+      : link === 'unreachable'
+        ? natVerdict === 'strict' || natVerdict === 'blocked'
+          ? "Your network blocks direct connections, so some people can't reach you. Another network usually helps."
+          : `Can't connect to ${displayName} directly. A network on either side may block direct connections (some mobile hotspots and internet providers do). Trying another network usually helps.`
+        : connNote;
 
   const pvMuted = (peerVolume ?? 1) <= 0;
   const pvBoosted = (peerVolume ?? 1) > 1;
@@ -311,15 +287,15 @@ function ParticipantTileImpl({
 
       {connNote && (
         <div
-          className={`tile__conn${keyGate ? ' tile__conn--key' : ''}${connNote === 'connection lost' || connNote === "can't connect" || connNote === 'disconnected' ? ' tile__conn--lost' : ''}`}
+          className={`tile__conn${keyNote ? ' tile__conn--key' : ''}${link === 'lost' || link === 'unreachable' || link === 'closed' ? ' tile__conn--lost' : ''}`}
           title={connTitle}
           aria-label={connTitle}
           role="status"
         >
-          {keyGate ? <KeyRound size={16} /> : <WifiOff size={16} />}
+          {keyNote ? <KeyRound size={16} /> : <WifiOff size={16} />}
         </div>
       )}
-      {!connNote && weak && peerId && <WeakLinkNote peerId={peerId} name={displayName} />}
+      {link === 'weak' && peerId && <WeakLinkNote peerId={peerId} name={displayName} />}
 
       {onStage && (
         <div className="tile__live" title={onStage === 'screen' ? 'Sharing on stage' : 'Camera on stage'}>

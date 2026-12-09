@@ -1,6 +1,6 @@
 import { KeyRound, Wifi } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
-import { fingerprintOf, hostRanks, isLoopbackEndpoint, isSpaceKey, MAX_SPACE_FALLBACKS, parseEndpointList, type SpaceInfo, type SpacePresence } from '@chickadee/shared';
+import { backupListWriter, fingerprintOf, hostRanks, isLoopbackEndpoint, isSpaceKey, MAX_SPACE_FALLBACKS, parseEndpointList, type SpaceInfo, type SpacePresence } from '@chickadee/shared';
 import { usePresence } from '../hooks/usePresence';
 import { copyText } from './clipboard';
 import { keyMatchesMembers, newSpaceKey } from './chatCrypto';
@@ -154,7 +154,7 @@ export function inviteCode(space: SpaceInfo, userId: string): string | null {
       showToast(HOSTING_DOWN, { icon: KeyRound });
       return null;
     }
-    if (space.ledger?.hosts.length) {
+    if (backupListWriter(space) === 'hosts') {
       const own = readSetting('hostTls').fp;
       urls = [...urls, ...(space.fallbackSignalingUrls ?? []).filter((url) => fingerprintOf(url) !== own && !isLoopbackEndpoint(url))];
     }

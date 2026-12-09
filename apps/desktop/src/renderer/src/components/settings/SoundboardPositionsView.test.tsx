@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../../lib/bridgeStub';
 import { describe, it, expect, vi, afterEach, beforeAll } from 'vitest';
 import { render, cleanup, act } from '@testing-library/react';
 import { writeSettings } from '../../lib/settings';
 import { SOUNDBOARD_POSITION_COUNT } from '../../lib/soundboardPositions';
 import { SoundboardPositionsView } from './SoundboardPositionsView';
 
-const clip = { hash: 'h1', name: 'Rimshot', groupId: 'g1', shared: true, durationMs: 1000 };
+const clip = { hash: 'h1', name: 'Rimshot', groupId: 'g1', shared: true, durationMs: 1000, sizeBytes: 0 };
 
 beforeAll(() => {
   window.chickadee = {
@@ -13,7 +14,7 @@ beforeAll(() => {
       listLibrary: () => Promise.resolve({ clips: [clip], groups: [{ id: 'g1', name: 'Drums' }] }),
       onLibraryChanged: () => () => {},
     },
-  } as unknown as typeof window.chickadee;
+  } satisfies BridgeStub as unknown as typeof window.chickadee;
 });
 
 afterEach(cleanup);

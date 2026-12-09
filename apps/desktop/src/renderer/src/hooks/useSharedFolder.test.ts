@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../lib/bridgeStub';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClientMessage, ServerMessage } from '@chickadee/shared';
@@ -60,7 +61,7 @@ beforeAll(async () => {
       abortSave: vi.fn(),
     },
     sharedFolder,
-  } as unknown as typeof window.chickadee;
+  } satisfies BridgeStub as unknown as typeof window.chickadee;
   ({ useFileTransfers } = await import('./useFileTransfers'));
   ({ readFolderGrants } = await import('../lib/folderGrants'));
   ({ writeSetting } = await import('../lib/settings'));

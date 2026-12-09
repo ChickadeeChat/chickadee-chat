@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../../lib/bridgeStub';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { MIN_SOUNDBOARD_TRIM_MS, type SoundboardLibraryClip } from '@chickadee/shared';
@@ -22,7 +23,7 @@ let trimClip: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   trimClip = vi.fn().mockResolvedValue({ ok: true });
-  window.chickadee = { soundboard: { trimClip } } as unknown as typeof window.chickadee;
+  window.chickadee = { soundboard: { trimClip } } satisfies BridgeStub as unknown as typeof window.chickadee;
 });
 
 afterEach(cleanup);

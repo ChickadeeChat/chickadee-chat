@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from './bridgeStub';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { resetSettingsPatch, SETTINGS_BACKUP_KIND } from '@chickadee/shared';
 
@@ -21,7 +22,7 @@ beforeAll(async () => {
     settings: { userId: 'u-test', inputMode: 'ptt', micVolume: 1.5 },
     saveSettings,
     chatHistory: { clear: clearChatHistory },
-  } as unknown as typeof window.chickadee;
+  } satisfies BridgeStub as unknown as typeof window.chickadee;
   ({ store, readSetting, writeSetting, writeSettings, subscribeSetting, onSettingChange } = await import('./settings'));
   ({ importSettings } = await import('./settingsBackup'));
 });

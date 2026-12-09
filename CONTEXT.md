@@ -340,6 +340,16 @@ Space the owner's PC no longer ranks first among them. A backup serves the Space
 only while no host ranked above it says it holds the Space, and stands by
 otherwise, so the Space never splits while its primary is up.
 
+## Backup list
+
+The Space's ranked list of other servers that every member walks, in the same
+order, when its host is unreachable. It is Space state that every member saves,
+so it is on disk before the outage it exists for. It has one writer at a time
+(`backupListWriter`): the granted backup hosts, each with its own addresses,
+once the owner ledger lists any; else, for a Hosted Space, this PC with its own
+addresses; else the Space Owner. Not the community list, which names servers a
+Space can pick to live on.
+
 ## Served Space
 
 A Space this PC's in-app server serves: a Hosted Space, or one this PC backs up
@@ -440,8 +450,17 @@ it but never forge or roll it back. The owner's ban, unban and switch changes
 are signed ledger writes. A Space move carries it to the new id when it grants
 backup hosts, signed before the switch with the grants and bans and without the
 lock; otherwise the owner signs a fresh one on the new Space's first welcome.
-Not the moderation seed, the owner's unsigned re-seed of the backup list and the
-Space name.
+Not the moderation seed, the owner's unsigned re-seed of the backup list, the
+Space name and the pinned note.
+
+## Owner field
+
+One of the four values only the Space Owner sets for a whole Space: its name,
+banner, UI accent and pinned note (`SpaceOwnerField`). The server holds each one
+only as a box sealed under the Space key, and after a restart gets it back one
+of two ways: the banner and UI accent from any member's join, the name and note
+only from the owner's moderation seed, since a member's copy may be one the
+owner never wrote.
 
 ## Space switch
 
@@ -523,9 +542,10 @@ write past.
 A **setting effect** is what a write must do beyond persisting, such as switching
 the live mic when `inputDeviceId` changes, or erasing the stored chat logs when
 chat history is turned off. It is registered on the key with `onSettingChange`,
-or applied by main's save handler when main has to do it (the window, the login
-item). Either way it runs for every writer (a tab, the control bar, Reset or
-Import) and is never wired to the one control that happens to write the key.
+in the renderer, or in main when main has to do it (the window, the login item,
+hosting). Either way it runs for every writer (a tab, the control bar, Reset,
+Import, or main itself) and is never wired to the one control that happens to
+write the key.
 
 ## Settings row
 

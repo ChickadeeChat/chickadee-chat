@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from './bridgeStub';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 let store: typeof import('./floatParticles');
@@ -19,7 +20,7 @@ beforeEach(async () => {
       visibility = l;
       return () => {};
     },
-  } as unknown as typeof window.chickadee;
+  } satisfies BridgeStub as unknown as typeof window.chickadee;
   (globalThis.CSS as unknown) ??= {};
   globalThis.CSS.escape ??= (s: string) => s;
   store = await import('./floatParticles');
