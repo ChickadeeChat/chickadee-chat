@@ -1,10 +1,13 @@
 import {
   MAX_SPACE_FALLBACKS,
+  OWNER_FIELDS,
+  SPACE_OWNER_FIELDS,
   endpointHost,
   fingerprintOf,
   isFreshJoinWelcome,
   isPrimaryHost,
   mergeRooms,
+  ownerStateOf,
   receiveOwnerBox,
   receiveOwnerBoxes,
   seedOntoRecord,
@@ -115,24 +118,13 @@ function receiveBackups(ctx: SpaceSyncContext, held: readonly string[], received
   return [...kept, ...own].slice(0, MAX_SPACE_FALLBACKS);
 }
 
-/** Each owner field's wire: the welcome field its box re-syncs in, and the message that sends it. Total, so a new field cannot compile undecided. */
-const OWNER_WIRE: {
-  [F in SpaceOwnerField]: { welcome: 'spaceNameBox' | 'bannerBox' | 'uiAccentBox' | 'noteBox'; send: (space: SpaceInfo, box: string | null) => NonMirrorMessage | null };
-} = {
-  name: { welcome: 'spaceNameBox', send: (space, box) => (box ? { type: 'rename-space', spaceId: space.id, box } : null) },
-  bannerDataUrl: { welcome: 'bannerBox', send: (_space, box) => ({ type: 'set-banner', box }) },
-  uiAccentColor: { welcome: 'uiAccentBox', send: (_space, box) => ({ type: 'set-space-ui-accent', box }) },
-  note: { welcome: 'noteBox', send: (_space, box) => ({ type: 'set-space-note', box }) },
-};
-const OWNER_FIELDS = Object.keys(OWNER_WIRE) as SpaceOwnerField[];
-
 /**
  * How an owner field reaches the server, sent at once while live, otherwise pushed on the next fresh
  * join: its box, so null while the box is not sealed yet.
  */
 export function ownerSend(space: SpaceInfo, field: SpaceOwnerField): NonMirrorMessage | null {
   const box = space.boxes?.[field];
-  return box === undefined ? null : OWNER_WIRE[field].send(space, box);
+  return box === undefined ? null : SPACE_OWNER_FIELDS[field].set(space.id, box);
 }
 
 /**
@@ -145,12 +137,12 @@ function ownerValue(space: SpaceInfo, field: SpaceOwnerField): string | null {
 }
 
 export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): SpaceSyncResult {
+  const owned = ownerStateOf(msg);
+  if (owned) {
+    const space = ctx.findSpace(owned.spaceId);
+    return space ? forCurrent(ctx, owned.spaceId, receiveOwnerBox(space, owned.field, owned.box)) : EMPTY;
+  }
   switch (msg.type) {
-    case 'space-renamed': {
-      const space = ctx.findSpace(msg.spaceId);
-      return space ? forCurrent(ctx, msg.spaceId, receiveOwnerBox(space, 'name', msg.box)) : EMPTY;
-    }
-
     case 'owner-state': {
       // useSignaling applies an owner-state only once the pin follows it, its hand-overs checked (lib/ownerPin.ts).
       const verdict = ctx.currentSpaceId ? ownerVerdictOf(ctx.currentSpaceId, msg, ctx.findSpace) : null;
@@ -161,14 +153,6 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       if (msg.ownerId === ctx.userId && ctx.findSpace(msg.spaceId)?.ownerId !== ctx.userId) out.cue = 'ownership';
       if (seedIfOwner(ctx, msg.ownerId)) out.seed = true;
       return out;
-    }
-
-    case 'banner-state':
-    case 'space-ui-accent-state':
-    case 'space-note-state': {
-      const space = ctx.findSpace(msg.spaceId);
-      const field = msg.type === 'banner-state' ? 'bannerDataUrl' : msg.type === 'space-ui-accent-state' ? 'uiAccentColor' : 'note';
-      return space ? forCurrent(ctx, msg.spaceId, receiveOwnerBox(space, field, msg.box)) : EMPTY;
     }
 
     case 'rooms-updated': {
@@ -235,7 +219,7 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       // offline for reaches us, since the broadcast went to the sockets open at
       // the time. Omit-means-keep, so a field the server holds no record of
       // keeps ours.
-      const sent = OWNER_FIELDS.map((field): [SpaceOwnerField, string | null | undefined] => [field, msg[OWNER_WIRE[field].welcome]]);
+      const sent = OWNER_FIELDS.map((field): [SpaceOwnerField, string | null | undefined] => [field, msg[SPACE_OWNER_FIELDS[field].key]]);
       // Unless ours is newer: an edit made while this Space was not the live one
       // never reached the server, so it PUSHES and that field's re-sync is
       // dropped: emitting both would revert the edit we are about to send.

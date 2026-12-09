@@ -5,19 +5,17 @@ import { sanitizeLedger } from './ledger';
 import { sanitizeFingerprint } from './signalingEndpoints';
 import { DELTA_MIRROR, PEER_MIRRORS, type MirrorPayload, type PeerMirrorType } from './peerMirrors';
 import type { ChatReplay, ClientMessage, Peer, ServerMessage, SpaceDeltaMessage, SpaceDeltaType, SpacePresence } from './protocol';
+import { OWNER_FIELDS, SPACE_OWNER_FIELDS, type OwnerFieldKey } from './spaceOwnerFields';
+import type { SpaceOwnerField } from './settings';
 import {
   MAX_ID_LEN,
-  SEALED_BANNER_MAX_LEN,
-  SEALED_NOTE_MAX_LEN,
   SEALED_OFFER_MAX_LEN,
   SEALED_SIGNAL_MAX_LEN,
-  SEALED_TEXT_MAX_LEN,
   clampString,
   sanitizeCaps,
   sanitizeContentHashes,
   sanitizeExternalUrl,
   sanitizeSealedBox,
-  wireCap,
   sanitizeSpaceOrRoomId,
 } from './sanitize';
 import { CHAT_REPLAY_MAX, MAX_CHAT_IMAGE_FETCH_HASHES, MAX_WHISPER_RECIPIENTS, sanitizeChatId, sanitizeWhisperKey, sanitizeWhisperKeys } from './chatSanitize';
@@ -260,20 +258,32 @@ function chatReplay(value: unknown): ChatReplay {
 
 const chatReplays = (value: unknown): ChatReplay[] => list(value, chatReplay).slice(-CHAT_REPLAY_MAX);
 
-/** The Space's sealed name; kept only when it is one, so a blank cannot overwrite a name someone holds. */
-const spaceNameBox = (value: unknown): { spaceNameBox?: string } => {
-  const box = sanitizeSealedBox(value, wireCap(SEALED_TEXT_MAX_LEN));
-  return box ? { spaceNameBox: box } : {};
-};
-
 /** Becomes an `<a href>`, and a Space may point at any server: http(s) only, absent otherwise. */
 const sourceUrl = (value: unknown): { sourceUrl?: string } => {
   const url = sanitizeExternalUrl(value);
   return url ? { sourceUrl: url } : {};
 };
-const bannerBox = (value: unknown): string | null => sanitizeSealedBox(value, SEALED_BANNER_MAX_LEN);
-const uiAccentBox = (value: unknown): string | null => sanitizeSealedBox(value, wireCap(SEALED_TEXT_MAX_LEN));
-const noteBox = (value: unknown): string | null => sanitizeSealedBox(value, wireCap(SEALED_NOTE_MAX_LEN));
+
+type Rows = typeof SPACE_OWNER_FIELDS;
+
+type OwnerFieldsCarried = {
+  welcome: { [F in SpaceOwnerField as Rows[F]['key']]?: Rows[F]['clearable'] extends true ? string | null : string };
+  join: { [K in OwnerFieldKey<'join'>]?: string | null };
+  'owner-seed': { [K in OwnerFieldKey<'owner-seed'>]?: string };
+};
+
+/** The owner fields a carrier message holds: a welcome keeps a clearable one's null and only a valid box of the name, a join keeps a junk value as null, the owner's seed only a valid box. */
+function ownerFields<C extends keyof OwnerFieldsCarried>(m: Raw, carrier: C): OwnerFieldsCarried[C] {
+  const out: Raw = {};
+  for (const field of OWNER_FIELDS) {
+    const { key, restore, clearable, parse } = SPACE_OWNER_FIELDS[field];
+    if (carrier !== 'welcome' && carrier !== restore) continue;
+    const box = parse(m[key]);
+    const keep = carrier === 'join' ? m[key] != null : carrier === 'welcome' && clearable ? m[key] !== undefined : box !== null;
+    if (keep) out[key] = box;
+  }
+  return out as OwnerFieldsCarried[C];
+}
 
 /** The hand-overs leading to the owner a message names; absent when there are none, so a sample round-trips. */
 const ownerChain = (value: unknown) => {
@@ -298,6 +308,20 @@ const SPACE_DELTAS = Object.fromEntries(
   ]),
 ) as unknown as Wire<SpaceDeltaMessage>;
 
+const OWNER_SETS = Object.fromEntries(
+  OWNER_FIELDS.map((f) => {
+    const row = SPACE_OWNER_FIELDS[f];
+    return [row.setType, (m: Raw) => need(row.set(id(m.spaceId), row.parse(m.box)))];
+  }),
+) as unknown as Wire<Extract<ClientMessage, { type: Rows[SpaceOwnerField]['setType'] }>>;
+
+const OWNER_STATES = Object.fromEntries(
+  OWNER_FIELDS.map((f) => {
+    const row = SPACE_OWNER_FIELDS[f];
+    return [row.stateType, (m: Raw) => need(row.state(need(id(m.spaceId)), row.parse(m.box), id(m.updatedBy)))];
+  }),
+) as unknown as Wire<Extract<ServerMessage, { type: Rows[SpaceOwnerField]['stateType'] }>>;
+
 /**
  * One row per server message type: the message rebuilt as a fresh literal with
  * the rules the server applies to the same fields.
@@ -305,6 +329,7 @@ const SPACE_DELTAS = Object.fromEntries(
 const SERVER_WIRE: Wire<ServerMessage> = {
   ...MIRRORS,
   ...SPACE_DELTAS,
+  ...OWNER_STATES,
   challenge: (m) => ({ type: 'challenge', nonce: need(sanitizeChallengeNonce(m.nonce)) }),
   welcome: (m) => ({
     type: 'welcome',
@@ -316,15 +341,12 @@ const SERVER_WIRE: Wire<ServerMessage> = {
     ...optional(m, 'spotlightKind', (kind) => stageKind(idOrNull(m.spotlightHolderId), kind)),
     ...optional(m, 'ownerId', idOrNull),
     ...ownerChain(m.ownerChain),
-    ...optional(m, 'bannerBox', bannerBox),
-    ...optional(m, 'uiAccentBox', uiAccentBox),
-    ...optional(m, 'noteBox', noteBox),
+    ...ownerFields(m, 'welcome'),
     ...optional(m, 'moderatorId', idOrNull),
     ...optional(m, 'mutedSoundboards', (v) => ids(v, MAX_PEERS_HYBRID)),
     ...optional(m, 'lockedRooms', (v) => ids(v, MAX_ROOMS)),
     ...optional(m, 'bannedUsers', sanitizeBanList),
     ...optional(m, 'fallbackSignalingUrls', sanitizeSignalingEndpoints),
-    ...spaceNameBox(m.spaceNameBox),
     ...optional(m, 'spaceSwitches', sanitizeSpaceSwitches),
     // null is a server that takes ledgers and holds none; absent, an older server.
     ...optional(m, 'ledger', (v) => (v === null ? null : sanitizeLedger(v))),
@@ -379,21 +401,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
   },
   'spotlight-busy': (m) => ({ type: 'spotlight-busy', holderId: need(id(m.holderId)) }),
   'rooms-updated': (m) => ({ type: 'rooms-updated', spaceId: need(id(m.spaceId)), rooms: sanitizeRoomList(m.rooms), rev: revision(m.rev) }),
-  'space-renamed': (m) => ({ type: 'space-renamed', spaceId: need(id(m.spaceId)), box: need(sanitizeSealedBox(m.box, wireCap(SEALED_TEXT_MAX_LEN))) }),
   'owner-state': (m) => ({ type: 'owner-state', spaceId: need(id(m.spaceId)), ownerId: idOrNull(m.ownerId), ...ownerChain(m.ownerChain) }),
-  'banner-state': (m) => ({
-    type: 'banner-state',
-    spaceId: need(id(m.spaceId)),
-    box: bannerBox(m.box),
-    updatedBy: id(m.updatedBy),
-  }),
-  'space-ui-accent-state': (m) => ({
-    type: 'space-ui-accent-state',
-    spaceId: need(id(m.spaceId)),
-    box: uiAccentBox(m.box),
-    updatedBy: id(m.updatedBy),
-  }),
-  'space-note-state': (m) => ({ type: 'space-note-state', spaceId: need(id(m.spaceId)), box: noteBox(m.box), updatedBy: id(m.updatedBy) }),
   'moderator-state': (m) => ({ type: 'moderator-state', holderId: idOrNull(m.holderId) }),
   'room-lock-state': (m) => ({ type: 'room-lock-state', spaceId: need(id(m.spaceId)), room: need(id(m.room)), locked: flag(m.locked) }),
   'space-switch-state': (m) => ({ type: 'space-switch-state', spaceId: need(id(m.spaceId)), name: spaceSwitch(m.name), on: flag(m.on) }),
@@ -461,6 +469,7 @@ const SERVER_WIRE: Wire<ServerMessage> = {
  */
 const CLIENT_WIRE: Wire<ClientMessage> = {
   ...CLIENT_MIRRORS,
+  ...OWNER_SETS,
   // Clamps rather than drops where the server still answers or seeds: an unusable
   // proof is '' (denied identity-conflict), and only a non-null banner or UI
   // accent seeds, so a junk one is null while an absent or null one stays off.
@@ -479,8 +488,7 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
     proof: sanitizeIdentityProof(m.proof),
     ...optional(m, 'ownerId', idOrNull),
     ...ownerChain(m.ownerChain),
-    ...(m.bannerBox == null ? {} : { bannerBox: bannerBox(m.bannerBox) }),
-    ...(m.uiAccentBox == null ? {} : { uiAccentBox: uiAccentBox(m.uiAccentBox) }),
+    ...ownerFields(m, 'join'),
     soundboardBox: mirrorWire('soundboard-manifest-state', { box: m.soundboardBox }).box,
     // Strict, unlike the shared-folder-state mirror's Boolean.
     sharedFolder: flag(m.sharedFolder),
@@ -523,11 +531,7 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
   'claim-spotlight': (m) => ({ type: 'claim-spotlight', kind: m.kind === 'camera' ? 'camera' : 'screen', ...optional(m, 'force', Boolean) }),
   'release-spotlight': () => ({ type: 'release-spotlight' }),
   'update-rooms': (m) => ({ type: 'update-rooms', spaceId: id(m.spaceId), rooms: sanitizeRoomList(m.rooms), rev: revision(m.rev) }),
-  'rename-space': (m) => ({ type: 'rename-space', spaceId: id(m.spaceId), box: need(sanitizeSealedBox(m.box, wireCap(SEALED_TEXT_MAX_LEN))) }),
   'claim-ownership': () => ({ type: 'claim-ownership' }),
-  'set-banner': (m) => ({ type: 'set-banner', box: bannerBox(m.box) }),
-  'set-space-ui-accent': (m) => ({ type: 'set-space-ui-accent', box: uiAccentBox(m.box) }),
-  'set-space-note': (m) => ({ type: 'set-space-note', box: noteBox(m.box) }),
   'kick-user': (m) => ({ type: 'kick-user', userId: need(id(m.userId)), scope: m.scope === 'space' ? 'space' : 'room' }),
   'set-room-lock': (m) => ({ type: 'set-room-lock', room: need(sanitizeSpaceOrRoomId(m.room)), locked: flag(m.locked) }),
   'set-soundboard-mute': (m) => ({ type: 'set-soundboard-mute', userId: need(id(m.userId)), muted: flag(m.muted) }),
@@ -537,8 +541,7 @@ const CLIENT_WIRE: Wire<ClientMessage> = {
   'seed-moderation': (m) => ({
     type: 'seed-moderation',
     fallbackUrls: sanitizeSignalingEndpoints(m.fallbackUrls),
-    ...spaceNameBox(m.spaceNameBox),
-    ...(noteBox(m.noteBox) ? { noteBox: noteBox(m.noteBox)! } : {}),
+    ...ownerFields(m, 'owner-seed'),
   }),
   rehome: () => ({ type: 'rehome' }),
   'set-ledger': (m) => ({ type: 'set-ledger', ledger: need(sanitizeLedger(m.ledger)) }),
