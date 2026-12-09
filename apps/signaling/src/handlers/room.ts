@@ -25,6 +25,7 @@ import {
   broadcast,
   depart,
   endRoomSession,
+  evict,
   move,
   mutedSoundboardsIn,
   replayOf,
@@ -364,13 +365,19 @@ export function relay(conn: Connection, msg: ClientMessage & { to: PeerId }): vo
   }
 }
 
-/** Runs once per connection: a socket can end through both 'error' and 'close', and an evicted ghost's close comes after its eviction. */
-/** 'dropped': the socket died unclosed; 'replaced': a reconnect took its place. Both the room hears as a drop, so it can keep the member's links. */
-export function endConnection(conn: Connection, reason: 'closed' | 'dropped' | 'replaced'): void {
+/** Runs once per connection: a socket can end through both 'error' and 'close', and a connection the server ended (ghost, kick, ban) has its own close come after. */
+/** 'dropped': the socket died unclosed; 'replaced': a reconnect took its place. Both the room hears as a drop, so it can keep the member's links.
+ *  'kicked' | 'banned': the server ends it now, off the roster and out of the lock, rather than when the close handshake lands. */
+export function endConnection(conn: Connection, reason: 'closed' | 'dropped' | 'replaced' | 'kicked' | 'banned'): void {
   if (spaceConnections.get(conn.space)?.get(conn.peer.id) !== conn) return;
-  if (reason === 'replaced') conn.socket.close(SERVER_CLOSE_CODES.replaced, 'Connected from another device');
-  const dropped = reason !== 'closed';
-  if (conn.room) exitRoom(conn, conn.room, dropped ? 'drop' : 'leave', dropped && !conn.moderated);
+  if (reason === 'kicked' || reason === 'banned') {
+    if (conn.room) roomLocks.get(conn.room)?.delete(conn.peer.userId);
+    evict(conn.space, conn.peer.userId);
+    send(conn.socket, { type: 'kicked', scope: 'space', spaceId: conn.space, reason });
+    conn.socket.close(SERVER_CLOSE_CODES.moderated, reason);
+  } else if (reason === 'replaced') conn.socket.close(SERVER_CLOSE_CODES.replaced, 'Connected from another device');
+  const dropped = reason === 'dropped' || reason === 'replaced';
+  if (conn.room) exitRoom(conn, conn.room, dropped ? 'drop' : 'leave', dropped);
 
   const spaceConns = spaceConnections.get(conn.space);
   spaceConns?.delete(conn.peer.id);

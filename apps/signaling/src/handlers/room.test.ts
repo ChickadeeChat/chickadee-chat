@@ -26,6 +26,7 @@ import {
   spaceOwnerChains,
   spaceConnections,
   presenceOf,
+  rosterKnows,
   spaceSwitches,
   spaceUiAccents,
   spaces,
@@ -36,7 +37,8 @@ import {
 } from '../state';
 import { MAX_IDENTITIES_PER_SPACE, MAX_STICKY_SPACES, STICKY_IDLE_EVICT_MS } from '../config';
 import { FakeSocket, TEST_ROOMS, TEST_BOX as BOX, TEST_SPACE, deliver, deliverJoin, member, nameBoxOf, testIdentity, type Member } from './sessionFakes';
-import { endConnection, handleJoinRoom } from './room';
+import { endConnection, handleJoinRoom, leaveRoom } from './room';
+import { handleKickUser } from './moderation';
 
 const ADA = 'a'.repeat(43);
 const CY = 'c'.repeat(43);
@@ -684,20 +686,59 @@ describe('leaving a room, on purpose or not', () => {
     expect(spotlights.has('space-1:general')).toBe(false);
   });
 
-  it('a drop marks its peer-left, unless a kick or ban ended the session', () => {
+  type Ending = 'closed' | 'dropped' | 'replaced' | 'kicked' | 'banned';
+  const endings: { reason: Ending; dropped: boolean; keepsLock: boolean; closeCode: number | null; kicked: boolean; evicted: boolean }[] = [
+    { reason: 'closed', dropped: false, keepsLock: true, closeCode: null, kicked: false, evicted: false },
+    { reason: 'dropped', dropped: true, keepsLock: true, closeCode: null, kicked: false, evicted: false },
+    { reason: 'replaced', dropped: true, keepsLock: true, closeCode: 4003, kicked: false, evicted: false },
+    { reason: 'kicked', dropped: false, keepsLock: false, closeCode: 4000, kicked: true, evicted: true },
+    { reason: 'banned', dropped: false, keepsLock: false, closeCode: 4000, kicked: true, evicted: true },
+  ];
+
+  it.each(endings)('endConnection($reason) in a locked room', ({ reason, dropped, keepsLock, closeCode, kicked, evicted }) => {
     const ada = member('ada');
     const bob = member('bob');
-    const cy = member('cy');
+    roomLocks.set('space-1:general', new Set(['user-ada', 'user-bob']));
+
+    endConnection(ada, reason);
+
+    expect(bob.fake.of('peer-left')).toEqual([{ type: 'peer-left', peerId: ada.peer.id, ...(dropped ? { dropped: true } : {}) }]);
+    expect(roomLocks.get('space-1:general')?.has('user-ada')).toBe(keepsLock);
+    expect(ada.fake.closedWith).toBe(closeCode);
+    expect(ada.fake.of('kicked')).toEqual(kicked ? [{ type: 'kicked', scope: 'space', spaceId: 'space-1', reason }] : []);
+    expect(rosterKnows('space-1', 'user-ada')).toBe(!evicted);
+    expect(bob.fake.of('space-peer-remove')).toEqual(evicted ? [{ type: 'space-peer-remove', userId: 'user-ada' }] : []);
+    expect(bob.fake.of('space-peer-room')).toEqual(evicted ? [] : [{ type: 'space-peer-room', userId: 'user-ada', roomId: null, leftAt: expect.any(Number) }]);
+  });
+
+  it.each(['left', 'kicked', 'room-deleted'] as const)('leaveRoom(%s) in a locked room lands the member in the lobby', (reason) => {
+    const ada = member('ada');
+    const bob = member('bob');
+    roomLocks.set('space-1:general', new Set(['user-ada', 'user-bob']));
+
+    leaveRoom(ada, reason);
+
+    expect(bob.fake.of('peer-left')).toEqual([{ type: 'peer-left', peerId: ada.peer.id }]);
+    expect(roomLocks.get('space-1:general')?.has('user-ada')).toBe(false);
+    expect(ada.fake.of('kicked')).toEqual(reason === 'left' ? [] : [{ type: 'kicked', scope: 'room', room: 'general', reason }]);
+    expect(ada.fake.of('welcome').at(-1)?.peers).toEqual([]);
+    expect(ada.fake.closed).toBe(false);
+  });
+
+  it('a kick has told the room before the socket closes, and the close later says nothing more', () => {
+    spaceOwners.set('space-1', 'user-owner');
+    const owner = member('owner');
+    const bob = member('bob');
+    const victim = member('victim');
     bob.fake.sent.length = 0;
 
-    endConnection(ada, 'dropped');
-    cy.moderated = true;
-    endConnection(cy, 'dropped');
+    handleKickUser(owner, 'user-victim', 'space');
+    expect(bob.fake.of('peer-left')).toEqual([{ type: 'peer-left', peerId: victim.peer.id }]);
+    bob.fake.sent.length = 0;
 
-    expect(bob.fake.of('peer-left')).toEqual([
-      { type: 'peer-left', peerId: ada.peer.id, dropped: true },
-      { type: 'peer-left', peerId: cy.peer.id },
-    ]);
+    endConnection(victim, 'closed');
+    endConnection(victim, 'dropped');
+    expect(bob.fake.sent).toEqual([]);
   });
 
   it.each(exits)('%s by the last member ends the room', (_, leave) => {

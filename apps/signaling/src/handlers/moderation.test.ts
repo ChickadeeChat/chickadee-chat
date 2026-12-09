@@ -129,10 +129,9 @@ describe('owner commands take effect', () => {
 
   it('kick-space drops the target from the roster, so a locked Space refuses them', () => {
     const owner = asOwner();
-    const victim = member('b');
+    member('b');
     spaceSwitches.set(SPACE, { locked: true });
     handleKickUser(owner, 'user-b', 'space');
-    endConnection(victim, 'closed'); // the close the kick causes
     expect(owner.fake.of('space-peer-remove')).toEqual([{ type: 'space-peer-remove', userId: 'user-b' }]);
 
     const back = new FakeSocket();
@@ -145,10 +144,9 @@ describe('owner commands take effect', () => {
 
   it('kick-space gives up their place in a room lock, so the locked room refuses them back', () => {
     const owner = asOwner();
-    const victim = member('b');
+    member('b');
     handleSetRoomLock(owner, 'general', true);
     handleKickUser(owner, 'user-b', 'space');
-    endConnection(victim, 'closed'); // the close the kick causes
 
     const back = new FakeSocket();
     const conn = deliverJoin(back as unknown as WebSocket, {

@@ -1,4 +1,4 @@
-import { SERVER_CLOSE_CODES, SPACE_SWITCH_NAMES, canModerate, ledgerAbove, ledgerStatement, moveStatement, ownerStatement, type ClientMessage, type ModAction, type RoomId, type SpaceLedger, type SpaceSwitch } from '@chickadee/shared';
+import { SPACE_SWITCH_NAMES, canModerate, ledgerAbove, ledgerStatement, moveStatement, ownerStatement, type ClientMessage, type ModAction, type RoomId, type SpaceLedger, type SpaceSwitch } from '@chickadee/shared';
 import {
   broadcast,
   broadcastSpace,
@@ -31,7 +31,7 @@ import {
 } from '../state';
 import { signedBy } from '../identity';
 import { logTag } from '../logTag';
-import { leaveRoom } from './room';
+import { endConnection, leaveRoom } from './room';
 import { composeBackups } from './hosts';
 import { adoptSpaceSeed } from '../stickySpace';
 
@@ -77,23 +77,11 @@ function bareRoomId(spaceId: string, fullRoomId: string): string {
   return fullRoomId.slice(spaceId.length + 1);
 }
 
-/** A normal close: the socket's own 'close' runs endConnection's full cleanup. */
-function closeModerated(target: Connection, reason: 'kicked' | 'banned'): void {
-  // A deliberate exit like a room kick, which endConnection would read as a blip.
-  if (target.room) roomLocks.get(target.room)?.delete(target.peer.userId);
-  target.moderated = true;
-  send(target.socket, { type: 'kicked', scope: 'space', spaceId: target.space, reason });
-  target.socket.close(SERVER_CLOSE_CODES.moderated, reason);
-}
-
-/**
- * Evicted BEFORE closing so endConnection (fired by the close) finds no
- * roster entry and doesn't re-broadcast them as "offline".
- */
+/** Evicted here as well as in endConnection, because a banned member may be offline with no connection to end. */
 function expelBanned(spaceId: string, userId: string): void {
   evict(spaceId, userId);
   for (const c of [...(spaceConnections.get(spaceId)?.values() ?? [])]) {
-    if (c.peer.userId === userId) closeModerated(c, 'banned');
+    if (c.peer.userId === userId) endConnection(c, 'banned');
   }
 }
 
@@ -107,9 +95,7 @@ export function handleKickUser(conn: Connection, userId: string, scope: 'room' |
     leaveRoom(target, 'kicked');
     console.log(`[kick-room] ${logTag(conn.peer.userId)} kicked ${logTag(target.peer.userId)} from their room`);
   } else {
-    // Off the roster like a ban, so a locked Space treats them as the newcomer it blocks.
-    evict(conn.space, userId);
-    closeModerated(target, 'kicked');
+    endConnection(target, 'kicked');
     console.log(`[kick-space] ${logTag(conn.peer.userId)} kicked ${logTag(target.peer.userId)} from space ${logTag(conn.space)}`);
   }
 }
