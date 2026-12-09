@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { copyFile, mkdir, readFile, rename, rm, unlink } from 'node:fs/promises';
+import { copyFile, mkdir, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { app, dialog, shell } from 'electron';
 import {
@@ -16,7 +16,6 @@ import {
   type SoundboardStorageStats,
 } from '@chickadee/shared';
 import { atomicWriteFileSync } from './atomicWrite';
-import { sha256Hex } from './soundboardHash';
 import {
   CACHE_EXT,
   MAX_SYNCED_CACHE_BYTES,
@@ -34,7 +33,6 @@ import {
   planClipExport,
   reconcileMissingFiles,
 } from './soundboardLibraryLogic';
-import type { TranscodeProfile } from '../ipc/channels';
 import { importErrorMessage, transcodeClip } from './soundboardTranscode';
 import { createContentCache } from './contentCache';
 import { autoSaveDir } from './fileTransfer';
@@ -125,7 +123,7 @@ async function commit(next: SoundboardLibrary, unlinks: readonly string[] = []):
   library = next;
   persistManifest();
   pushToRenderer('chickadee:soundboard-manifest-changed', library);
-  for (const hash of unlinks) await clips.remove(hash);
+  await clips.discard(unlinks);
 }
 
 async function edit(change: SoundboardLibraryEdit): Promise<SoundboardEditResult> {
@@ -136,34 +134,12 @@ async function edit(change: SoundboardLibraryEdit): Promise<SoundboardEditResult
 
 const INVALID: SoundboardEditResult = { ok: false, error: 'invalid' };
 
-/** `created` is false when identical processed content was already cached (e.g. re-adding the same clip). */
-async function transcodeIntoCache(
-  srcPath: string,
-  profile: TranscodeProfile,
-): Promise<{ hash: string; durationMs: number; sizeBytes: number; created: boolean }> {
-  const tempOutputPath = clips.tempPath(CACHE_EXT);
-  try {
-    const result = await transcodeClip(srcPath, tempOutputPath, profile);
-    const bytes = await readFile(tempOutputPath);
-    const hash = await sha256Hex(bytes);
-    const finalPath = clips.path(hash);
-    const created = !existsSync(finalPath);
-    if (created) await rename(tempOutputPath, finalPath);
-    // Not awaited: until the caller lists this hash, a peer's copy of it is evictable by Clear or the byte cap.
-    else void unlink(tempOutputPath).catch(() => {});
-    return { hash, durationMs: result.durationMs, sizeBytes: bytes.length, created };
-  } catch (err) {
-    await unlink(tempOutputPath).catch(() => {});
-    throw err;
-  }
-}
-
 /** Straight from the picked file's own path, no copy step, same as main/customSfx.ts. */
 async function ingestPickedFile(
   srcPath: string,
 ): Promise<{ hash: string; name: string; durationMs: number; sizeBytes: number } | { error: string }> {
   try {
-    const { hash, durationMs, sizeBytes } = await transcodeIntoCache(srcPath, 'soundboard');
+    const { hash, sizeBytes, value: { durationMs } } = await clips.putFile(CACHE_EXT, (temp) => transcodeClip(srcPath, temp, 'soundboard'));
     return { hash, name: deriveClipName(srcPath.split(/[/\\]/).pop() ?? 'sound'), durationMs, sizeBytes };
   } catch (err) {
     return { error: importErrorMessage(err) };
@@ -286,12 +262,14 @@ export function configureSoundboard(): Promise<void> {
         const cut =
           selection === 'full'
             ? { ...original, created: false }
-            : await transcodeIntoCache(clips.path(baseHash), { ...selection, fullMs: durationMs });
+            : await clips
+                .putFile(CACHE_EXT, (temp) => transcodeClip(clips.path(baseHash), temp, { ...selection, fullMs: durationMs }))
+                .then(({ value, ...put }) => ({ ...put, durationMs: value.durationMs }));
         const audio = { hash: cut.hash, durationMs: cut.durationMs, sizeBytes: cut.sizeBytes };
         // Applied to the CURRENT library, which may have changed during the await.
         const step = applyTrimResult(library, clip.hash, audio, selection === 'full' ? null : { ...selection, original });
         if (step.result !== 'ok') {
-          if (cut.created) await clips.remove(cut.hash);
+          if (cut.created) await clips.discard([cut.hash]);
           return { ok: false, error: step.result === 'duplicate' ? 'duplicate' : 'failed' };
         }
         await commit(step.library, step.unlink);

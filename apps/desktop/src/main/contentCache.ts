@@ -107,6 +107,17 @@ export function createContentCache(
     }, 2_000);
   }
 
+  /** Renames the temp onto its hash, or drops it when that file exists. Resolves with whether the file is new. */
+  async function land(temp: string, hash: string, ext: string): Promise<boolean> {
+    const finalPath = path(hash, ext);
+    const created = !existsSync(finalPath);
+    if (created) {
+      await rename(temp, finalPath);
+      scheduleBudget();
+    } else void unlink(temp).catch(() => {});
+    return created;
+  }
+
   // Integrity check: the filename IS the claimed hash, and that name is what
   // every reader trusts, so a corrupted or spoofed transfer must never be
   // accepted under a false name.
@@ -120,8 +131,6 @@ export function createContentCache(
 
     /** A `<sha256><ext>` basename (the tail of a chickadee-img:// URL) as a path, or null: the path-traversal guard. */
     resolve: (name: string): string | null => (cacheFileHash(name, exts) === null ? null : join(dir(), name)),
-
-    tempPath,
 
     /**
      * Index-aligned with the input, the contract every caller relies on: every
@@ -169,19 +178,38 @@ export function createContentCache(
      */
     async put(bytes: Uint8Array, ext: string): Promise<string | null> {
       const hash = await sha256Hex(bytes);
-      const finalPath = path(hash, ext);
       // Content-addressed: identical bytes are already the same file.
-      if (existsSync(finalPath)) return hash;
+      if (existsSync(path(hash, ext))) return hash;
       const temp = tempPath();
       try {
         await writeFile(temp, bytes);
-        await rename(temp, finalPath);
+        await land(temp, hash, ext);
       } catch {
         await unlink(temp).catch(() => {});
         return null;
       }
-      scheduleBudget();
       return hash;
+    },
+
+    /**
+     * A file `write` produces at the temp path, added under its hash. Callers must
+     * list the returned hash before their next await: until then a file that
+     * already existed is evictable by Clear or the byte cap.
+     */
+    async putFile<T>(
+      ext: string,
+      write: (temp: string) => Promise<T>,
+    ): Promise<{ hash: string; created: boolean; sizeBytes: number; value: T }> {
+      const temp = tempPath(ext);
+      try {
+        const value = await write(temp);
+        const bytes = await readFile(temp);
+        const hash = await sha256Hex(bytes);
+        return { hash, created: await land(temp, hash, ext), sizeBytes: bytes.length, value };
+      } catch (err) {
+        await unlink(temp).catch(() => {});
+        throw err;
+      }
     },
 
     beginWrite(hash: unknown, ext?: unknown): boolean {
@@ -225,8 +253,9 @@ export function createContentCache(
       await unlinkAll((await partition()).evictable.map((e) => e.name));
     },
 
-    async remove(hash: string): Promise<void> {
-      await unlink(path(hash)).catch(() => {});
+    /** Deletes the named hashes' files; one already gone is fine. */
+    async discard(hashes: readonly string[]): Promise<void> {
+      await unlinkAll(hashes.map((hash) => `${hash}${exts[0]}`));
     },
 
     /** For will-quit: drops the budget timer, open writes and their `.part` files. */

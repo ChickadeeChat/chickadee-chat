@@ -144,6 +144,60 @@ describe('storing our own bytes', () => {
   });
 });
 
+describe('adding a file a callback writes', () => {
+  const writeText = (text: string) => async (temp: string) => {
+    writeFileSync(temp, text);
+    return 'made';
+  };
+
+  it('lands it under its hash with the callback value, leaving no temp', async () => {
+    const cache = make();
+
+    const result = await cache.putFile('.webp', writeText('pixels'));
+
+    expect(result).toEqual({ hash: sha('pixels'), created: true, sizeBytes: 6, value: 'made' });
+    expect(listCache()).toEqual([`${sha('pixels')}.webp`]);
+    expect(readFileSync(cachePath(`${sha('pixels')}.webp`), 'utf8')).toBe('pixels');
+  });
+
+  it('reports identical bytes as not created and leaves the existing file and no temp', async () => {
+    const cache = make();
+    await cache.putFile('.webp', writeText('pixels'));
+
+    const again = await cache.putFile('.webp', writeText('pixels'));
+
+    expect(again.created).toBe(false);
+    expect(again.hash).toBe(sha('pixels'));
+    await vi.waitFor(() => expect(listCache()).toEqual([`${sha('pixels')}.webp`]));
+  });
+
+  it('rejects with the callback error and leaves no temp', async () => {
+    const cache = make();
+
+    await expect(
+      cache.putFile('.webp', async (temp) => {
+        writeFileSync(temp, 'half');
+        throw new Error('transcode failed');
+      }),
+    ).rejects.toThrow('transcode failed');
+
+    expect(listCache()).toEqual([]);
+  });
+});
+
+describe('discarding files', () => {
+  it('deletes the named hashes, ignores a missing one and leaves the rest', async () => {
+    const cache = make();
+    place(`${h('5')}.webp`);
+    place(`${h('6')}.webp`);
+    place(`${h('7')}.webp`);
+
+    await cache.discard([h('5'), h('6'), h('9')]);
+
+    expect(listCache()).toEqual([`${h('7')}.webp`]);
+  });
+});
+
 describe('receiving a file', () => {
   it('lands it under its hash once verified, and resolves with the hash', async () => {
     const cache = make();
