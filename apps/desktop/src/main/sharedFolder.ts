@@ -12,7 +12,7 @@ import {
   type PersistedSettings,
 } from '@chickadee/shared';
 import type { ShareRootRefusal, SharedFolderStatus } from '../ipc/channels';
-import { autoSaveDir, machineFolders } from './fileTransfer';
+import { autoSaveDir, machineFolders, realPathOf } from './fileTransfer';
 import { handleInvoke } from './ipcHandle';
 import { getMainWindow, oneDialogAtATime, pushToRenderer } from './mainWindow';
 import { getSettings, onSettingChange } from './settings';
@@ -98,7 +98,7 @@ function shareContext(): ShareRootContext {
       env.OneDriveConsumer ?? '',
       env.OneDriveCommercial ?? '',
     ],
-    downloadDir: autoSaveDir(),
+    downloadDir: realPathOf(autoSaveDir()),
   };
 }
 

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -174,6 +174,16 @@ describe('a single save', () => {
     const chosen = join(env.root, ...parts);
     mkdirSync(chosen, { recursive: true });
     env.settings.downloadDirectory = chosen;
+
+    expect(await invoke('chickadee:begin-auto-save', 't1', 'a.txt')).toBe(join(downloads(), 'a.txt'));
+    expect(await invoke('chickadee:download-directory')).toBe(downloads());
+  });
+
+  it('falls back to Downloads when the chosen folder reaches app data through a junction', async () => {
+    await setup();
+    mkdirSync(join(env.root, 'os-appData', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup'), { recursive: true });
+    symlinkSync(join(env.root, 'os-appData'), join(env.root, 'Application Data'), 'junction');
+    env.settings.downloadDirectory = join(env.root, 'Application Data', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup');
 
     expect(await invoke('chickadee:begin-auto-save', 't1', 'a.txt')).toBe(join(downloads(), 'a.txt'));
     expect(await invoke('chickadee:download-directory')).toBe(downloads());
@@ -376,6 +386,26 @@ describe('the download folder picker', () => {
     expect(await invoke('chickadee:choose-download-directory')).toEqual({ ok: false, reason: 'protected' });
     env.folderPick = plain;
     expect(await invoke('chickadee:choose-download-directory')).toEqual({ ok: true, path: plain });
+  });
+
+  it('refuses a folder that reaches app data through a junction', async () => {
+    await setup();
+    mkdirSync(join(env.root, 'os-appData', 'Startup'), { recursive: true });
+    symlinkSync(join(env.root, 'os-appData'), join(env.root, 'Application Data'), 'junction');
+
+    env.folderPick = join(env.root, 'Application Data', 'Startup');
+    expect(await invoke('chickadee:choose-download-directory')).toEqual({ ok: false, reason: 'protected' });
+  });
+
+  it('refuses a junction into the shared folder as overlapping it', async () => {
+    await setup();
+    const shared = join(env.root, 'Shared');
+    mkdirSync(join(shared, 'inside'), { recursive: true });
+    env.settings.sharedFolderPath = shared;
+    symlinkSync(join(shared, 'inside'), join(env.root, 'Moved'), 'junction');
+
+    env.folderPick = join(env.root, 'Moved');
+    expect(await invoke('chickadee:choose-download-directory')).toEqual({ ok: false, reason: 'overlap-share' });
   });
 });
 
