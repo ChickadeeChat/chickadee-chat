@@ -77,8 +77,8 @@ describe('adoptSpaceSeed: the room list', () => {
 
 describe('adoptSpaceSeed: the banner and accent', () => {
   it('adopts a non-null box when absent, recorded as set by the caller', () => {
-    adoptSpaceSeed(SPACE, { bannerBox: BOX, uiAccentBox: 'accent', setBy: 'user-ada' });
-    expect(spaceBanners.get(SPACE)).toEqual({ box: BOX, setBy: 'user-ada' });
+    adoptSpaceSeed(SPACE, { bannerBox: BOX, uiAccentBox: 'accent' });
+    expect(spaceBanners.get(SPACE)).toEqual(BOX);
     expect(spaceUiAccents.get(SPACE)).toBe('accent');
   });
 
@@ -89,10 +89,10 @@ describe('adoptSpaceSeed: the banner and accent', () => {
   });
 
   it('keeps a held box', () => {
-    spaceBanners.set(SPACE, { box: 'held', setBy: 'user-bo' });
+    spaceBanners.set(SPACE, 'held');
     spaceUiAccents.set(SPACE, 'held');
     adoptSpaceSeed(SPACE, { bannerBox: BOX, uiAccentBox: 'accent' });
-    expect(spaceBanners.get(SPACE)).toEqual({ box: 'held', setBy: 'user-bo' });
+    expect(spaceBanners.get(SPACE)).toEqual('held');
     expect(spaceUiAccents.get(SPACE)).toBe('held');
   });
 });

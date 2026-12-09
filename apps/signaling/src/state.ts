@@ -88,11 +88,11 @@ export function ownerChainOf(spaceId: string): { ownerChain?: OwnerLink[] } {
 }
 
 /**
- * space id -> the Space's current sealed banner + who set it. Write through
+ * space id -> the Space's current sealed banner. Write through
  * `rememberBanner`, never `.set`: a banner is up to 400 KB and this map outlives
  * the Space's occupancy, so it carries its own tighter LRU cap.
  */
-export const spaceBanners = new Map<string, { box: string | null; setBy: string }>();
+export const spaceBanners = new Map<string, string | null>();
 
 /** space id -> the Space's sealed custom UI accent color, or null. */
 export const spaceUiAccents = new Map<string, string | null>();
@@ -485,8 +485,8 @@ export function touchStickySpace(spaceId: string, now = Date.now()): void {
 
   // Refresh the banner's own recency too, so an active Space's banner isn't aged
   // out by a churn of new Spaces while the Space itself stays remembered.
-  const banner = spaceBanners.get(spaceId);
-  if (banner) {
+  if (spaceBanners.has(spaceId)) {
+    const banner = spaceBanners.get(spaceId)!;
     spaceBanners.delete(spaceId);
     spaceBanners.set(spaceId, banner);
   }
@@ -510,9 +510,9 @@ export function rememberUiAccent(spaceId: string, box: string | null): void {
   serverInfo.changed(spaceId);
 }
 
-export function rememberBanner(spaceId: string, entry: { box: string | null; setBy: string }): void {
+export function rememberBanner(spaceId: string, box: string | null): void {
   spaceBanners.delete(spaceId);
-  spaceBanners.set(spaceId, entry);
+  spaceBanners.set(spaceId, box);
   trimBanners();
   serverInfo.changed(spaceId);
 }

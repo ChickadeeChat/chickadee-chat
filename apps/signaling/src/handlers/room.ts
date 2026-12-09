@@ -132,8 +132,7 @@ function buildPeer(id: PeerId, msg: Extract<ClientMessage, { type: 'join' }>): P
  */
 function seedStickySpaceState(conn: Connection, msg: Extract<ClientMessage, { type: 'join' }>): void {
   const spaceId = conn.space;
-  const userId = conn.peer.userId;
-  adoptSpaceSeed(spaceId, { ownerId: msg.ownerId, ownerChain: msg.ownerChain, rooms: msg.rooms, bannerBox: msg.bannerBox, uiAccentBox: msg.uiAccentBox, setBy: userId }, conn);
+  adoptSpaceSeed(spaceId, { ownerId: msg.ownerId, ownerChain: msg.ownerChain, rooms: msg.rooms, bannerBox: msg.bannerBox, uiAccentBox: msg.uiAccentBox }, conn);
   // Demonstrably in use: refresh recency and evict a Space idle past STICKY_IDLE_EVICT_MS if over the cap.
   touchStickySpace(spaceId);
 }
@@ -176,7 +175,7 @@ function sendWelcome(
     ...roomWelcome(conn, fullRoomId, existingPeers, spaceRooms),
     ownerId: spaceOwners.get(spaceId) ?? null,
     ...ownerChainOf(spaceId),
-    bannerBox: spaceBanners.get(spaceId)?.box ?? null,
+    bannerBox: spaceBanners.get(spaceId) ?? null,
     uiAccentBox: spaceUiAccents.get(spaceId) ?? null,
     lockedRooms: [...roomLocks.keys()].filter((id) => id.startsWith(spacePrefix)).map((id) => id.slice(spacePrefix.length)),
     // From here on each field is omitted when the server holds no record: the

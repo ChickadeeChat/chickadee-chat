@@ -22,10 +22,7 @@ import {
   type Connection,
 } from './state';
 
-export type SpaceSeedParts = Partial<Pick<SpaceSeed, 'ownerId' | 'ownerChain' | 'rooms' | 'bannerBox' | 'uiAccentBox' | 'fallbackUrls' | 'spaceNameBox' | 'noteBox'>> & {
-  /** Who a seeded banner is recorded as set by. */
-  setBy?: string;
-};
+export type SpaceSeedParts = Partial<Pick<SpaceSeed, 'ownerId' | 'ownerChain' | 'rooms' | 'bannerBox' | 'uiAccentBox' | 'fallbackUrls' | 'spaceNameBox' | 'noteBox'>>;
 
 /**
  * Applies each part by its own rule; an omitted part does nothing. The owner is seeded when the Space has none and
@@ -65,7 +62,7 @@ export function adoptSpaceSeed(spaceId: string, parts: SpaceSeedParts, except?: 
   if (!spaces.has(spaceId) && parts.rooms && parts.rooms.length > 0) seedRoomList(spaceId, parts.rooms);
 
   // Adopt-if-absent, and only a non-null box.
-  if (!spaceBanners.has(spaceId) && parts.bannerBox != null) rememberBanner(spaceId, { box: parts.bannerBox, setBy: parts.setBy ?? '' });
+  if (!spaceBanners.has(spaceId) && parts.bannerBox != null) rememberBanner(spaceId, parts.bannerBox);
   if (!spaceUiAccents.has(spaceId) && parts.uiAccentBox != null) rememberUiAccent(spaceId, parts.uiAccentBox);
 }
 

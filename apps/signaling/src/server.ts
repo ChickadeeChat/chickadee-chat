@@ -198,7 +198,7 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
         adoptSpaceSeed(id, { ownerId, ownerChain });
         // The ledger needs the recorded owner first, and its composed backups must be held before the seeded list is considered.
         if (seed.ledger) adoptLedger(id, seed.ledger, false);
-        adoptSpaceSeed(id, { fallbackUrls: seed.fallbackUrls, spaceNameBox: seed.spaceNameBox, noteBox: seed.noteBox, rooms, bannerBox: seed.bannerBox, uiAccentBox: seed.uiAccentBox, setBy: ownerId ?? '' });
+        adoptSpaceSeed(id, { fallbackUrls: seed.fallbackUrls, spaceNameBox: seed.spaceNameBox, noteBox: seed.noteBox, rooms, bannerBox: seed.bannerBox, uiAccentBox: seed.uiAccentBox });
       }
     },
     snapshot(id) {
@@ -213,7 +213,7 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
         fallbackUrls: spaceFallbacks.get(id) ?? [],
         rooms: roomLists.get(id) ?? [],
         spaceNameBox: spaceNames.get(id),
-        bannerBox: spaceBanners.get(id)?.box,
+        bannerBox: spaceBanners.get(id),
         uiAccentBox: spaceUiAccents.has(id) ? spaceUiAccents.get(id)! : undefined,
         noteBox: spaceNotes.has(id) ? spaceNotes.get(id)! : undefined,
       };

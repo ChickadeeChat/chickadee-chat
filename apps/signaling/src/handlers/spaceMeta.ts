@@ -79,7 +79,7 @@ export function handleClaimOwnership(conn: Connection): void {
 export function handleSetBanner(conn: Connection, box: string | null): void {
   const spaceId = conn.space;
   if (spaceOwners.get(spaceId) !== conn.peer.userId || onBackup(spaceId)) return;
-  rememberBanner(spaceId, { box, setBy: conn.peer.userId });
+  rememberBanner(spaceId, box);
   broadcastSpace(spaceId, { type: 'banner-state', spaceId, box, updatedBy: conn.peer.userId });
 }
 
