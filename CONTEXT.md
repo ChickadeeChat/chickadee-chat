@@ -440,8 +440,17 @@ it but never forge or roll it back. The owner's ban, unban and switch changes
 are signed ledger writes. A Space move carries it to the new id when it grants
 backup hosts, signed before the switch with the grants and bans and without the
 lock; otherwise the owner signs a fresh one on the new Space's first welcome.
-Not the moderation seed, the owner's unsigned re-seed of the backup list and the
-Space name.
+Not the moderation seed, the owner's unsigned re-seed of the backup list, the
+Space name and the pinned note.
+
+## Owner field
+
+One of the four values only the Space Owner sets for a whole Space: its name,
+banner, UI accent and pinned note (`SpaceOwnerField`). The server holds each one
+only as a box sealed under the Space key, and after a restart gets it back one
+of two ways: the banner and UI accent from any member's join, the name and note
+only from the owner's moderation seed, since a member's copy may be one the
+owner never wrote.
 
 ## Space switch
 
