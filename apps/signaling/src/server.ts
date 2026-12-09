@@ -151,7 +151,7 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
     console.error('[signaling] server error:', err);
   });
 
-  // Terminating fires 'close' -> handleDisconnect -> peer-left, so dead peers go
+  // Terminating fires 'close' -> endConnection -> peer-left, so dead peers go
   // promptly instead of lingering until TCP timeout. 10s (silent death detected
   // in 10-20s) is safe because protocol pongs are auto-replied by the client's
   // network stack, never its (possibly busy/minimized) JS thread.

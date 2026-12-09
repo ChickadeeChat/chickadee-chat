@@ -4,7 +4,7 @@ import { admitJoin } from './admission';
 import { MAX_SPACE_MEMBERS, MAX_STICKY_SPACES } from './config';
 import { ROSTER_EXPIRY_MS, markMoved, openLockGrace, resetState, spaceBans, spaceOwners, spaceSwitches, touchStickySpace } from './state';
 import { TEST_BOX, TEST_SPACE, member, testIdentity } from './handlers/sessionFakes';
-import { handleDisconnect } from './handlers/room';
+import { endConnection } from './handlers/room';
 
 const SPACE = TEST_SPACE;
 const OWNER = 'o'.repeat(43);
@@ -16,7 +16,7 @@ const denial = (reason: string, named: object = {}) => ({ type: 'join-denied', s
 
 /** Joined for real, then gone: the presence roster still knows the userId. */
 function leftMember(name: string): void {
-  handleDisconnect(member(name, null));
+  endConnection(member(name, null), 'closed');
 }
 
 afterEach(() => {

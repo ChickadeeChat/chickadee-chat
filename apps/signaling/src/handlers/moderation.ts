@@ -31,7 +31,7 @@ import {
 } from '../state';
 import { signedBy } from '../identity';
 import { logTag } from '../logTag';
-import { handleJoinRoom } from './room';
+import { leaveRoom } from './room';
 import { composeBackups } from './hosts';
 import { adoptSpaceSeed } from '../stickySpace';
 
@@ -77,9 +77,9 @@ function bareRoomId(spaceId: string, fullRoomId: string): string {
   return fullRoomId.slice(spaceId.length + 1);
 }
 
-/** A normal close: the socket's own 'close' runs handleDisconnect's full cleanup. */
+/** A normal close: the socket's own 'close' runs endConnection's full cleanup. */
 function closeModerated(target: Connection, reason: 'kicked' | 'banned'): void {
-  // A deliberate exit like a room kick, which handleDisconnect would read as a blip.
+  // A deliberate exit like a room kick, which endConnection would read as a blip.
   if (target.room) roomLocks.get(target.room)?.delete(target.peer.userId);
   target.moderated = true;
   send(target.socket, { type: 'kicked', scope: 'space', spaceId: target.space, reason });
@@ -87,7 +87,7 @@ function closeModerated(target: Connection, reason: 'kicked' | 'banned'): void {
 }
 
 /**
- * Evicted BEFORE closing so handleDisconnect (fired by the close) finds no
+ * Evicted BEFORE closing so endConnection (fired by the close) finds no
  * roster entry and doesn't re-broadcast them as "offline".
  */
 function expelBanned(spaceId: string, userId: string): void {
@@ -104,10 +104,7 @@ export function handleKickUser(conn: Connection, userId: string, scope: 'room' |
 
   if (scope === 'room') {
     if (!target.room) return;
-    send(target.socket, { type: 'kicked', scope: 'room', room: bareRoomId(conn.space, target.room), reason: 'kicked' });
-    // The existing lobby-return path, so the leave re-derives the moderator like
-    // any other departure.
-    handleJoinRoom(target, null);
+    leaveRoom(target, 'kicked');
     console.log(`[kick-room] ${logTag(conn.peer.userId)} kicked ${logTag(target.peer.userId)} from their room`);
   } else {
     // Off the roster like a ban, so a locked Space treats them as the newcomer it blocks.

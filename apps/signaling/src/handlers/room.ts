@@ -69,8 +69,7 @@ function evictGhosts(spaceId: string, userId: string): void {
   const ghosts = [...spaceConns.values()].filter((conn) => conn.peer.userId === userId);
   for (const ghost of ghosts) {
     console.log(`[join-cleanup] closing ghost connection for user ${logTag(userId)} (${ghost.peer.id})`);
-    ghost.socket.close(SERVER_CLOSE_CODES.replaced, 'Connected from another device');
-    handleDisconnect(ghost, true);
+    endConnection(ghost, 'replaced');
   }
 }
 
@@ -286,26 +285,46 @@ function exitRoom(conn: Connection, fullRoomId: RoomId, tag: string, dropped = f
   else syncRoomModerator(fullRoomId, prevMod);
 }
 
+/** The member lands in no room, still in the Space. */
+function landInNoRoom(conn: Connection, spaceRooms: Room[]): void {
+  // The camera and share stay as the member's client last said: a client that leaves its room stops both and says
+  // so, while one whose refused switch it already clicked past keeps them and never says them again.
+  conn.room = null;
+  // Empty peers, so the client tears its mesh down.
+  send(conn.socket, { type: 'welcome', selfId: conn.peer.id, peers: [], rooms: spaceRooms, roomsRev: spaceRoomsRev.get(conn.space) ?? 0 });
+  console.log(`[leave-room-complete] ${logTag(conn.peer.userId)} (${conn.peer.id}) -> no room`);
+  move(conn, null);
+}
+
+/** The member leaves their room and stays in the Space. A deliberate leave gives up a place in the lock; endConnection keeps it. */
+export function leaveRoom(conn: Connection, reason: 'left' | 'kicked' | 'room-deleted'): void {
+  const room = conn.room;
+  if (!room) return;
+  if (reason !== 'left') send(conn.socket, { type: 'kicked', scope: 'room', room: room.slice(conn.space.length + 1), reason });
+  roomLocks.get(room)?.delete(conn.peer.userId);
+  exitRoom(conn, room, 'leave-room');
+  landInNoRoom(conn, spaces.get(conn.space) ?? []);
+}
+
 export function handleJoinRoom(conn: Connection, newRoom: RoomId | null): void {
   const oldFullRoomId = conn.room;
   const newFullRoomId = newRoom ? `${conn.space}:${newRoom}` : null;
   if (oldFullRoomId === newFullRoomId) return;
+  if (!newRoom) return leaveRoom(conn, 'left');
 
   const spaceRooms = spaces.get(conn.space) ?? [];
 
   if (oldFullRoomId) {
-    // A deliberate leave gives up a place in the lock; handleDisconnect keeps it.
     roomLocks.get(oldFullRoomId)?.delete(conn.peer.userId);
     exitRoom(conn, oldFullRoomId, 'leave-room');
   }
 
   // The old room is already left, so a refused switch lands in no room rather
   // than back where it started.
-  const entry = newRoom ? roomEntryFor(conn.space, newRoom, conn.peer.userId, spaceRooms) : 'ok';
-  const admittedRoom = entry === 'ok' ? newRoom : null;
+  const entry = roomEntryFor(conn.space, newRoom, conn.peer.userId, spaceRooms);
 
-  if (admittedRoom) {
-    const fullRoomId = `${conn.space}:${admittedRoom}`;
+  if (entry === 'ok') {
+    const fullRoomId = `${conn.space}:${newRoom}`;
     const members = rooms.get(fullRoomId) ?? new Map<PeerId, Connection>();
     conn.room = fullRoomId;
     const existingPeers = [...members.values()].map((c) => c.peer);
@@ -317,17 +336,11 @@ export function handleJoinRoom(conn: Connection, newRoom: RoomId | null): void {
     broadcast(fullRoomId, { type: 'peer-joined', peer: conn.peer }, conn.peer.id);
     countStat('roomJoins');
     console.log(`[join-room] ${logTag(conn.peer.userId)} (${conn.peer.id}) -> room ${logTag(fullRoomId)} (${members.size}/${MAX_PEERS_HYBRID})`);
+    move(conn, newRoom);
   } else {
-    if (newRoom && entry !== 'ok') send(conn.socket, { type: 'kicked', scope: 'room', room: newRoom, reason: entry });
-    // The camera and share stay as the member's client last said: a client that leaves its room stops both and says
-    // so, while one whose refused switch it already clicked past keeps them and never says them again.
-    conn.room = null;
-    // Empty peers, so the client tears its mesh down.
-    send(conn.socket, { type: 'welcome', selfId: conn.peer.id, peers: [], rooms: spaceRooms, roomsRev: spaceRoomsRev.get(conn.space) ?? 0 });
-    console.log(`[leave-room-complete] ${logTag(conn.peer.userId)} (${conn.peer.id}) -> no room`);
+    send(conn.socket, { type: 'kicked', scope: 'room', room: newRoom, reason: entry });
+    landInNoRoom(conn, spaceRooms);
   }
-
-  move(conn, admittedRoom);
 }
 
 export function relay(conn: Connection, msg: ClientMessage & { to: PeerId }): void {
@@ -352,9 +365,11 @@ export function relay(conn: Connection, msg: ClientMessage & { to: PeerId }): vo
 }
 
 /** Runs once per connection: a socket can end through both 'error' and 'close', and an evicted ghost's close comes after its eviction. */
-/** `dropped`: the socket died unclosed or a reconnect replaced it, which the room hears so it can keep the member's links. */
-export function handleDisconnect(conn: Connection, dropped = false): void {
+/** 'dropped': the socket died unclosed; 'replaced': a reconnect took its place. Both the room hears as a drop, so it can keep the member's links. */
+export function endConnection(conn: Connection, reason: 'closed' | 'dropped' | 'replaced'): void {
   if (spaceConnections.get(conn.space)?.get(conn.peer.id) !== conn) return;
+  if (reason === 'replaced') conn.socket.close(SERVER_CLOSE_CODES.replaced, 'Connected from another device');
+  const dropped = reason !== 'closed';
   if (conn.room) exitRoom(conn, conn.room, dropped ? 'drop' : 'leave', dropped && !conn.moderated);
 
   const spaceConns = spaceConnections.get(conn.space);

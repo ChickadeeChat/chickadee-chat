@@ -5,7 +5,7 @@ import { JOIN_DEADLINE_MS, type SignalingConfig } from './config';
 import { isKnownSpace, openLockGrace, send, spaceConnections, switchOn, type Connection } from './state';
 import { isLoopbackAddress } from './logic';
 import { provesIdentity } from './identity';
-import { handleDisconnect, handleJoin } from './handlers/room';
+import { endConnection, handleJoin } from './handlers/room';
 import { dispatchClientMessage } from './handlers/dispatch';
 import { publishHostAddresses } from './handlers/hosts';
 import { countStat } from './stats';
@@ -141,7 +141,7 @@ export function openSocketSession(
     },
     ended(dropped) {
       clearTimeout(joinDeadline);
-      if (conn) handleDisconnect(conn, dropped);
+      if (conn) endConnection(conn, dropped ? 'dropped' : 'closed');
     },
   };
 }

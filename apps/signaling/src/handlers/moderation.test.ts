@@ -25,7 +25,7 @@ import {
   handleTransferOwnership,
 } from './moderation';
 import { FakeSocket, TEST_BOX, TEST_ROOMS, TEST_SPACE, deliver, deliverJoin, member, nameBoxOf, testIdentity, type Member } from './sessionFakes';
-import { handleDisconnect } from './room';
+import { endConnection } from './room';
 
 const SPACE = TEST_SPACE;
 const ROOM = 'space-1:general';
@@ -132,7 +132,7 @@ describe('owner commands take effect', () => {
     const victim = member('b');
     spaceSwitches.set(SPACE, { locked: true });
     handleKickUser(owner, 'user-b', 'space');
-    handleDisconnect(victim); // the close the kick causes
+    endConnection(victim, 'closed'); // the close the kick causes
     expect(owner.fake.of('space-peer-remove')).toEqual([{ type: 'space-peer-remove', userId: 'user-b' }]);
 
     const back = new FakeSocket();
@@ -148,7 +148,7 @@ describe('owner commands take effect', () => {
     const victim = member('b');
     handleSetRoomLock(owner, 'general', true);
     handleKickUser(owner, 'user-b', 'space');
-    handleDisconnect(victim); // the close the kick causes
+    endConnection(victim, 'closed'); // the close the kick causes
 
     const back = new FakeSocket();
     const conn = deliverJoin(back as unknown as WebSocket, {
@@ -423,7 +423,7 @@ describe('the owner ledger', () => {
     vi.useFakeTimers();
     try {
       const { boss, eve } = owned();
-      handleDisconnect(eve);
+      endConnection(eve, 'closed');
       deliver(boss, { type: 'set-ledger', ledger: ledger(1, { bans: [{ userId: 'user-eve', nameBox: '' }] }) });
       vi.advanceTimersByTime(ROSTER_EXPIRY_MS);
       expect(boss.fake.of('space-peer-remove')).toHaveLength(1);

@@ -36,7 +36,7 @@ import {
 } from '../state';
 import { MAX_IDENTITIES_PER_SPACE, MAX_STICKY_SPACES, STICKY_IDLE_EVICT_MS } from '../config';
 import { FakeSocket, TEST_ROOMS, TEST_BOX as BOX, TEST_SPACE, deliver, deliverJoin, member, nameBoxOf, testIdentity, type Member } from './sessionFakes';
-import { handleDisconnect, handleJoinRoom } from './room';
+import { endConnection, handleJoinRoom } from './room';
 
 const ADA = 'a'.repeat(43);
 const CY = 'c'.repeat(43);
@@ -445,12 +445,12 @@ describe('handleJoin: admission gates', () => {
 
   it('a flood of fresh Spaces cannot evict a recently active one, and is refused once the table is full', () => {
     const owner = join(socket(), { userId: OWNER, room: null, ownerId: OWNER })!;
-    handleDisconnect(owner);
+    endConnection(owner, 'closed');
     let refused = 0;
     for (let i = 0; i < MAX_STICKY_SPACES; i++) {
       const s = socket();
       const conn = join(s, { spaceId: `flood-${i}`, room: null });
-      if (conn) handleDisconnect(conn);
+      if (conn) endConnection(conn, 'closed');
       else if (s.closedWith === 1013) refused++;
     }
     expect(refused).toBe(1);
@@ -462,10 +462,10 @@ describe('handleJoin: admission gates', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     const owner = join(socket(), { userId: OWNER, room: null, ownerId: OWNER })!;
     vi.setSystemTime(Date.now() + STICKY_IDLE_EVICT_MS + 1);
-    handleDisconnect(owner);
+    endConnection(owner, 'closed');
     for (let i = 0; i < MAX_STICKY_SPACES; i++) {
       const conn = join(socket(), { spaceId: `flood-${i}`, room: null });
-      if (conn) handleDisconnect(conn);
+      if (conn) endConnection(conn, 'closed');
     }
     vi.useRealTimers();
     expect(spaceOwners.get('space-1')).toBe(OWNER);
@@ -563,7 +563,7 @@ describe('a room the Space does not list', () => {
     spaceOwners.set(TEST_SPACE, 'user-ada');
     const ada = member('ada');
     const bob = member('bob', 'lounge');
-    handleDisconnect(bob);
+    endConnection(bob, 'closed');
     deliver(ada, { type: 'update-rooms', spaceId: TEST_SPACE, rooms: [TEST_ROOMS[0]] });
 
     const back = socket();
@@ -666,7 +666,7 @@ describe('handleJoin: a reconnect evicts its ghost', () => {
 describe('leaving a room, on purpose or not', () => {
   const exits: [string, (conn: Member) => void][] = [
     ['leave-room', (conn) => deliver(conn, { type: 'join-room', room: null })],
-    ['a disconnect', (conn) => handleDisconnect(conn)],
+    ['a disconnect', (conn) => endConnection(conn, 'closed')],
   ];
 
   it.each(exits)('%s frees the stage, tells the room once and passes the moderator on', (_, leave) => {
@@ -690,9 +690,9 @@ describe('leaving a room, on purpose or not', () => {
     const cy = member('cy');
     bob.fake.sent.length = 0;
 
-    handleDisconnect(ada, true);
+    endConnection(ada, 'dropped');
     cy.moderated = true;
-    handleDisconnect(cy, true);
+    endConnection(cy, 'dropped');
 
     expect(bob.fake.of('peer-left')).toEqual([
       { type: 'peer-left', peerId: ada.peer.id, dropped: true },
@@ -711,7 +711,7 @@ describe('leaving a room, on purpose or not', () => {
     const lobby = member('cy', null);
     lobby.fake.sent.length = 0;
     deliver(ada, { type: 'join-room', room: 'lounge' });
-    handleDisconnect(ada);
+    endConnection(ada, 'closed');
     const [moved, left] = lobby.fake.of('space-peer-room');
     expect(moved).toEqual({ type: 'space-peer-room', userId: ada.peer.userId, roomId: 'lounge' });
     expect(left).toEqual({ type: 'space-peer-room', userId: ada.peer.userId, roomId: null, leftAt: expect.any(Number) });
@@ -787,7 +787,7 @@ describe('the Space roster', () => {
 
   it('drops an offline member after ten minutes, and tells the Space', () => {
     const ada = member('ada');
-    handleDisconnect(member('bob'));
+    endConnection(member('bob'), 'closed');
     vi.advanceTimersByTime(ROSTER_EXPIRY_MS - 1);
     expect(ada.fake.has('space-peer-remove')).toBe(false);
     vi.advanceTimersByTime(1);
@@ -796,7 +796,7 @@ describe('the Space roster', () => {
 
   it('a rejoin inside the window cancels the removal', () => {
     const ada = member('ada');
-    handleDisconnect(member('bob'));
+    endConnection(member('bob'), 'closed');
     member('bob');
     vi.advanceTimersByTime(ROSTER_EXPIRY_MS * 2);
     expect(ada.fake.has('space-peer-remove')).toBe(false);
@@ -814,12 +814,12 @@ describe('the Space roster', () => {
     member('ada');
     const bob = member('bob');
     spaceSwitches.set(TEST_SPACE, { locked: true });
-    handleDisconnect(bob);
+    endConnection(bob, 'closed');
     vi.advanceTimersByTime(ROSTER_EXPIRY_MS - 1);
     const back = rejoin('bob');
     expect(back.conn).not.toBeNull();
 
-    handleDisconnect(back.conn!);
+    endConnection(back.conn!, 'closed');
     vi.advanceTimersByTime(ROSTER_EXPIRY_MS);
     expect(rejoin('bob').fake.first('join-denied')?.reason).toBe('space-locked');
   });
@@ -827,7 +827,7 @@ describe('the Space roster', () => {
   it('an emptied Space drops its connections but stays known, sticky state and all', () => {
     const ada = member('ada');
     spaceSwitches.set(TEST_SPACE, { locked: true });
-    handleDisconnect(ada);
+    endConnection(ada, 'closed');
     expect(spaceConnections.has(TEST_SPACE)).toBe(false);
     expect(isKnownSpace(TEST_SPACE)).toBe(true);
     expect(spaceSwitches.get(TEST_SPACE)).toEqual({ locked: true });
@@ -836,21 +836,21 @@ describe('the Space roster', () => {
   it('outlives an emptied Space, so its last member gets back into a locked one', () => {
     const ada = member('ada');
     spaceSwitches.set(TEST_SPACE, { locked: true });
-    handleDisconnect(ada);
+    endConnection(ada, 'closed');
     expect(rejoin('ada').conn).not.toBeNull();
   });
 
   it('a rejoin into an emptied Space still lists who left recently', () => {
     const ada = member('ada');
-    handleDisconnect(member('bob'));
-    handleDisconnect(ada);
+    endConnection(member('bob'), 'closed');
+    endConnection(ada, 'closed');
     const ids = rejoin('ada').fake.first('space-presence')?.presence.map((p) => p.peer.userId);
     expect(ids?.sort()).toEqual(['user-ada', 'user-bob']);
   });
 
   it('keeps every userId a client cycles through for ten minutes, each with its whole Peer, past the per-Space identity cap', () => {
     for (let i = 0; i < MAX_IDENTITIES_PER_SPACE + 44; i++) {
-      handleDisconnect(join(socket(), { userId: `user-junk-${i}`, room: null })!);
+      endConnection(join(socket(), { userId: `user-junk-${i}`, room: null })!, 'closed');
     }
     const late = socket();
     join(late, { userId: 'user-late', room: null });
