@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from './bridgeStub';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatRoll, rollFromSeed, type Peer, type ServerMessage, type SpaceInfo, type SpaceOwnerField, type StatusBody } from '@chickadee/shared';
 import { PEER_BOXES, SPACE_BOXES, openedRoom, roomBytes, see, type PeerBox, type PeerBoxKind, type PeerBoxValue, type SeenPeer } from './peerBoxes';
@@ -40,7 +41,7 @@ let others: typeof import('./chatCrypto');
 let mine: string;
 
 beforeAll(async () => {
-  window.chickadee = { settings: { userId: ME, identitySeed: me.seed }, saveSettings: vi.fn() } as unknown as typeof window.chickadee;
+  window.chickadee = { settings: { userId: ME, identitySeed: me.seed }, saveSettings: vi.fn() } satisfies BridgeStub as unknown as typeof window.chickadee;
   settings = await import('./settings');
   room = await import('./currentRoom');
   cipher = await import('./spaceCipher');

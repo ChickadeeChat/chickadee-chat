@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from './bridgeStub';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newSpaceKey } from './chatCrypto';
 import { ownerStatement, type SpaceRoom, type SpaceInfo } from '@chickadee/shared';
@@ -39,7 +40,7 @@ beforeAll(async () => {
     saveSettings: vi.fn(),
     chatHistory: { clear: clearHistory },
     localSignaling: { status: async () => { order.push('status'); return hostStatus; }, onStatus: () => () => {}, claimServedRecords: async () => [], onServedSnapshots: () => () => {} },
-  } as unknown as typeof window.chickadee;
+  } satisfies BridgeStub as unknown as typeof window.chickadee;
   spaces = await import('./spaces');
   ({ subscribeOutbox } = await import('./outbox'));
   ({ readSetting, writeSetting, onSettingChange } = await import('./settings'));

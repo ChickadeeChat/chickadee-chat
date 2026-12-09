@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../lib/bridgeStub';
 import { useCallback } from 'react';
 import { renderHook, act, cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -416,7 +417,7 @@ describe('talking into a muted mic', () => {
       press = null;
       window.chickadee = {
         notifications: { show, close, onAction: (fn: NonNullable<typeof press>) => { press = fn; return () => { press = null; }; } },
-      } as unknown as typeof window.chickadee;
+      } satisfies BridgeStub as unknown as typeof window.chickadee;
       env.settings.notifyMutedTalk = true;
       focus = vi.spyOn(document, 'hasFocus');
       focus.mockReturnValue(false);
@@ -488,7 +489,7 @@ describe('the tray clicks', () => {
       notifications: { onAction: () => () => {} },
       onTrayMute: (fn: () => void) => ((tray.mute = fn), () => (tray.mute = undefined)),
       onTrayDeafen: (fn: () => void) => ((tray.deafen = fn), () => (tray.deafen = undefined)),
-    } as unknown as typeof window.chickadee;
+    } satisfies BridgeStub as unknown as typeof window.chickadee;
     setup();
     act(() => tray.deafen!());
     expect(readDeafened()).toBe(true);

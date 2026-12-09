@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../lib/bridgeStub';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NonMirrorMessage, ServerMessage } from '@chickadee/shared';
@@ -78,7 +79,7 @@ beforeAll(() => {
         },
       },
     },
-  } as unknown as typeof window.chickadee;
+  } satisfies BridgeStub as unknown as typeof window.chickadee;
 });
 
 const T0 = 1_000_000;

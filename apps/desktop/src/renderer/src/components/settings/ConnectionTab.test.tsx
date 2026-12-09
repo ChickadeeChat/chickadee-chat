@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../../lib/bridgeStub';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { readOpenModal, resetModals } from '../../lib/modals';
@@ -12,7 +13,7 @@ const bridge = vi.hoisted(() => {
   const state = { status: { running: false, port: null, urls: [], error: null, reach: 'off', ipv6: null } as LocalSignalingStatus };
   window.chickadee = {
     localSignaling: { status: async () => state.status, onStatus: () => () => {}, claimServedRecords: async () => [], onServedSnapshots: () => () => {} },
-  } as unknown as typeof window.chickadee;
+  } satisfies BridgeStub as unknown as typeof window.chickadee;
   return state;
 });
 

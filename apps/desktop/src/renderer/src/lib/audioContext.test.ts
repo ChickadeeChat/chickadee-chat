@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from './bridgeStub';
 import { describe, expect, it, vi } from 'vitest';
 
 const setSinkId = vi.fn(() => Promise.resolve());
 
 describe('the output sink', () => {
   it('follows outputDeviceId, and a context created later honors the stored one', async () => {
-    window.chickadee = { settings: { userId: 'me', outputDeviceId: 'dev-a' }, saveSettings: vi.fn() } as unknown as typeof window.chickadee;
+    window.chickadee = { settings: { userId: 'me', outputDeviceId: 'dev-a' }, saveSettings: vi.fn() } satisfies BridgeStub as unknown as typeof window.chickadee;
     vi.stubGlobal('AudioContext', class { state = 'running'; setSinkId = setSinkId; });
     const { writeSetting } = await import('./settings');
     const { getSharedAudioContext } = await import('./audioContext');
@@ -22,7 +23,7 @@ describe('the output sink', () => {
 describe('playback stats for a report', () => {
   it('logs one line once audio has played, and nothing before', async () => {
     vi.resetModules();
-    window.chickadee = { settings: { userId: 'me' }, saveSettings: vi.fn() } as unknown as typeof window.chickadee;
+    window.chickadee = { settings: { userId: 'me' }, saveSettings: vi.fn() } satisfies BridgeStub as unknown as typeof window.chickadee;
     const playbackStats = { underrunEvents: 7, underrunDuration: 0.068, totalDuration: 360, averageLatency: 0.0574, maximumLatency: 0.0676 };
     vi.stubGlobal('AudioContext', class { state = 'running'; playbackStats = playbackStats; });
     const info = vi.spyOn(console, 'info').mockImplementation(() => {});

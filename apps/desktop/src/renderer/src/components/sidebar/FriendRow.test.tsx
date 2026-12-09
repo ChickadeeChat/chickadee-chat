@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../../lib/bridgeStub';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SpaceUser } from '../../hooks/useSpacePresence';
@@ -13,7 +14,7 @@ let writeSetting: typeof import('../../lib/settings').writeSetting;
 let writeSettings: typeof import('../../lib/settings').writeSettings;
 
 beforeAll(async () => {
-  window.chickadee = { settings: { userId: 'me' }, saveSettings: vi.fn() } as unknown as typeof window.chickadee;
+  window.chickadee = { settings: { userId: 'me' }, saveSettings: vi.fn() } satisfies BridgeStub as unknown as typeof window.chickadee;
   ({ writeSetting, writeSettings } = await import('../../lib/settings'));
   ({ FriendRow } = await import('./FriendRow'));
 });

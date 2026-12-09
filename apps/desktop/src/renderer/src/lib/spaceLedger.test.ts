@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from './bridgeStub';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ledgerStatement, ownerStatement, resetSettingsPatch, withFingerprint, type SpaceInfo, type SpaceLedger } from '@chickadee/shared';
 import type { OutboxMessage } from './outbox';
@@ -21,7 +22,7 @@ let readToasts: typeof import('./toasts').readToasts;
 let resetToasts: typeof import('./toasts').resetToasts;
 
 beforeAll(async () => {
-  window.chickadee = { settings: { userId: 'u-test' }, saveSettings: () => Promise.resolve() } as unknown as typeof window.chickadee;
+  window.chickadee = { settings: { userId: 'u-test' }, saveSettings: () => Promise.resolve() } satisfies BridgeStub as unknown as typeof window.chickadee;
   ({ receiveLedger, syncLedger, writeLedger, writeBan, writeGrant, writePrimary, canMakePrimary, writeRevoke } = await import('./spaceLedger'));
   ({ readSpace } = await import('./spaceRecord'));
   ({ writeSettings } = await import('./settings'));

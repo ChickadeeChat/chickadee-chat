@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../../lib/bridgeStub';
 import { Profiler } from 'react';
 import { describe, it, expect, vi, afterEach, beforeAll } from 'vitest';
 import type { SoundboardStorageStats } from '@chickadee/shared';
@@ -33,7 +34,7 @@ beforeAll(() => {
       onLibraryChanged: () => () => {},
       storage: { stats: () => new Promise<SoundboardStorageStats>(() => {}) },
     },
-  } as unknown as typeof window.chickadee;
+  } satisfies BridgeStub as unknown as typeof window.chickadee;
 });
 
 afterEach(() => {

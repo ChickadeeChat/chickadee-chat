@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from './bridgeStub';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetSettingsPatch, SETTINGS_BACKUP_KIND } from '@chickadee/shared';
 import type { ChatMessage } from './chatTypes';
@@ -74,7 +75,7 @@ beforeEach(() => {
   speech.render.mockReset().mockImplementation(async () => new Float32Array([0.5, 0.5]));
   speechStatus.current = { pack: { state: 'ready' } };
   vi.mocked(loadVoices).mockResolvedValue([]);
-  window.chickadee = { tts: { voices: vi.fn().mockResolvedValue([]), synthesize }, speech } as unknown as typeof window.chickadee;
+  window.chickadee = { tts: { voices: vi.fn().mockResolvedValue([]), synthesize }, speech } satisfies BridgeStub as unknown as typeof window.chickadee;
   writeSetting('status', 'online');
   writeSettings({
     chatTts: 'all',

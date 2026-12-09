@@ -19,6 +19,7 @@ import type { WhisperCandidate } from './hooks/useWhisperCandidates';
 import type { WhisperThread } from './hooks/useWhispers';
 import type { ChatImageState } from './hooks/useChatImageFetch';
 import type { Chat } from './hooks/useChat';
+import type { BridgeStub } from './lib/bridgeStub';
 
 // jsdom has no AnimationEvent; React DOM must see one before it loads (see RoomRow.test.tsx).
 vi.mock('./lib/localCapture', async () => (await import('./lib/localCaptureFake')).localCaptureFake);
@@ -86,7 +87,7 @@ const LIBRARY = {
 
 function stubBridge(settings: Record<string, unknown>): typeof window.chickadee {
   return withFallback({
-    settings,
+    settings: settings as BridgeStub['settings'],
     soundboard: {
       listLibrary: resolved(LIBRARY),
       onLibraryChanged: unsubscribe,
@@ -112,7 +113,7 @@ function stubBridge(settings: Record<string, unknown>): typeof window.chickadee 
       }),
       onChanged: unsubscribe,
     },
-  }) as typeof window.chickadee;
+  } satisfies BridgeStub) as typeof window.chickadee;
 }
 
 /** One interaction, flushed on its own so the next step sees the DOM it produced. */

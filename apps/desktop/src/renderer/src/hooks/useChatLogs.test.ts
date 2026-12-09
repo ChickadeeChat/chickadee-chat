@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../lib/bridgeStub';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SPACE_CHAT_KEY, type ChatMessage } from '../lib/chatTypes';
@@ -16,7 +17,7 @@ vi.mock('../lib/spaceMove', () => ({
 vi.mock('../lib/spaceRecord', () => ({ readSpace: (id: string) => (world.records.has(id) ? { id } : undefined) }));
 
 beforeAll(() => {
-  window.chickadee = { chatHistory: history } as unknown as typeof window.chickadee;
+  window.chickadee = { chatHistory: history } satisfies BridgeStub as unknown as typeof window.chickadee;
 });
 beforeEach(() => {
   vi.useFakeTimers();

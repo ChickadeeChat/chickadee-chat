@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from './bridgeStub';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // currentRoom reads the settings store, which reads window.chickadee at module load.
@@ -7,7 +8,7 @@ let settings: typeof import('./settings');
 let subs: typeof import('./videoSubscriptions');
 
 beforeAll(async () => {
-  window.chickadee = { settings: { userId: 'me' }, saveSettings: vi.fn() } as unknown as typeof window.chickadee;
+  window.chickadee = { settings: { userId: 'me' }, saveSettings: vi.fn() } satisfies BridgeStub as unknown as typeof window.chickadee;
   room = await import('./currentRoom');
   settings = await import('./settings');
   subs = await import('./videoSubscriptions');

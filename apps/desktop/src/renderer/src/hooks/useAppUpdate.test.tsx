@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../lib/bridgeStub';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UpdateSnapshot } from '../../../ipc/channels';
@@ -29,7 +30,7 @@ function stubBridge(found: Promise<UpdateSnapshot | null> = Promise.resolve(null
         return () => (listener = undefined);
       },
     },
-  } as unknown as typeof window.chickadee;
+  } satisfies BridgeStub as unknown as typeof window.chickadee;
   return { push: (s) => act(() => listener!(s)) };
 }
 

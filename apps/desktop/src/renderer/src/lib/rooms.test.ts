@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from './bridgeStub';
 import { act } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MAX_ROOMS, type SpaceRoom, type SpaceInfo } from '@chickadee/shared';
@@ -16,7 +17,7 @@ let readSetting: typeof import('./settings').readSetting;
 let writeSetting: typeof import('./settings').writeSetting;
 
 beforeAll(async () => {
-  window.chickadee = { settings: { userId: 'me' }, saveSettings: vi.fn() } as unknown as typeof window.chickadee;
+  window.chickadee = { settings: { userId: 'me' }, saveSettings: vi.fn() } satisfies BridgeStub as unknown as typeof window.chickadee;
   rooms = await import('./rooms');
   current = await import('./currentRoom');
   ({ readSetting, writeSetting } = await import('./settings'));

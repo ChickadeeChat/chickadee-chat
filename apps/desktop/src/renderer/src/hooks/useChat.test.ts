@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../lib/bridgeStub';
 import { createElement } from 'react';
 import { act, cleanup, render, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -90,7 +91,7 @@ beforeAll(async () => {
         };
       },
     },
-  } as unknown as typeof window.chickadee;
+  } satisfies BridgeStub as unknown as typeof window.chickadee;
   ({ useChat, ChatEngine } = await import('./useChat'));
   liveChat = await import('../lib/liveChat');
   ({ readSetting, writeSetting, writeSettings } = await import('../lib/settings'));

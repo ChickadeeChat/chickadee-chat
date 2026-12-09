@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from './bridgeStub';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CommunityServer } from '@chickadee/shared';
 import { loadCommunityServers, resetCommunityServers, useCommunityServers } from './communityServers';
@@ -8,7 +9,7 @@ const LIST: CommunityServer[] = [{ name: 'Alpha', url: 'wss://alpha.example', ba
 const communityServers = vi.fn();
 
 function config(communityListHost: string): void {
-  window.chickadee = { communityListHost, communityServers } as unknown as typeof window.chickadee;
+  window.chickadee = { communityListHost, communityServers } satisfies BridgeStub as unknown as typeof window.chickadee;
 }
 
 beforeEach(() => {

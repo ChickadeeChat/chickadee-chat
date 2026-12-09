@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../lib/bridgeStub';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 
 const GITHUB = 'github.com';
 
 // The tab reads the build's config once, at import, as the app does.
-async function renderWith(config: Partial<typeof window.chickadee>): Promise<string> {
+async function renderWith(config: BridgeStub): Promise<string> {
   window.chickadee = config as typeof window.chickadee;
   vi.resetModules();
   const { PrivacyTab } = await import('./PrivacyTab');

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from './bridgeStub';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HostReach, LocalSignalingStatus } from '../../../ipc/channels';
 import type { SeenPeer } from './peerBoxes';
@@ -31,7 +32,7 @@ beforeAll(async () => {
     saveSettings,
     writeClipboard,
     localSignaling: { status: async () => hostNow, onStatus: (listener: typeof pushHost) => { pushHost = listener; return () => {}; }, claimServedRecords: async () => [], onServedSnapshots: () => () => {} },
-  } as unknown as typeof window.chickadee;
+  } satisfies BridgeStub as unknown as typeof window.chickadee;
   ({ enterInviteCode, adoptSpaceKey, awaitingVouch, lacksSpaceKey, parseInviteCode, inviteCode, copyInviteCode, activeSpaceKey, onActiveSpaceKey } = await import('./spaceKey'));
   ({ readSetting, writeSettings } = await import('./settings'));
 });

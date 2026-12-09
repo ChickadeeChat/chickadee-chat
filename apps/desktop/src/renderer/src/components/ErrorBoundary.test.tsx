@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../lib/bridgeStub';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { closeModal, openModal, readOpenModal, resetModals } from '../lib/modals';
@@ -21,7 +22,7 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   window.chickadee = {
     report: { status: vi.fn().mockResolvedValue({ crashAt: null }), discard: vi.fn(), preview: vi.fn(), send: vi.fn() },
-  } as unknown as typeof window.chickadee;
+  } satisfies BridgeStub as unknown as typeof window.chickadee;
 });
 
 afterEach(() => {

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../lib/bridgeStub';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import type { SoundboardGroup, SoundboardLibraryClip } from '@chickadee/shared';
@@ -55,7 +56,7 @@ beforeEach(() => {
         return () => {};
       },
     },
-  } as unknown as typeof window.chickadee;
+  } satisfies BridgeStub as unknown as typeof window.chickadee;
 });
 afterEach(() => {
   vi.useRealTimers();

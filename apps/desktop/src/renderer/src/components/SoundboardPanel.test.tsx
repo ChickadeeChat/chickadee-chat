@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../lib/bridgeStub';
 import { Profiler } from 'react';
 import { describe, it, expect, vi, afterEach, beforeAll, beforeEach } from 'vitest';
 import { render, cleanup, fireEvent, act, screen } from '@testing-library/react';
@@ -76,7 +77,7 @@ function clearSynced(): void {
 }
 
 beforeAll(() => {
-  window.chickadee = { soundboard } as unknown as typeof window.chickadee;
+  window.chickadee = { soundboard } satisfies BridgeStub as unknown as typeof window.chickadee;
   subscribeSoundboardLibrary(() => {});
 });
 

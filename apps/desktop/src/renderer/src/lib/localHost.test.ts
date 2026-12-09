@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from './bridgeStub';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LocalSignalingStatus } from '../../../ipc/channels';
 
@@ -16,7 +17,7 @@ beforeAll(async () => {
     settings: { userId: 'u-test' },
     saveSettings: vi.fn(),
     localSignaling: { status: async () => IDLE, onStatus: (listener: typeof push) => { push = listener; return () => {}; }, claimServedRecords: async () => [], onServedSnapshots: () => () => {} },
-  } as unknown as typeof window.chickadee;
+  } satisfies BridgeStub as unknown as typeof window.chickadee;
   localHost = await import('./localHost');
   ({ readSetting, writeSetting } = await import('./settings'));
 });
@@ -70,7 +71,7 @@ describe('localHost', () => {
   });
 
   it('resolves to the stored status without a bridge', async () => {
-    window.chickadee = { ...window.chickadee, localSignaling: undefined } as unknown as typeof window.chickadee;
+    window.chickadee = { ...window.chickadee, localSignaling: undefined } satisfies BridgeStub as unknown as typeof window.chickadee;
     push(running(28_081));
     await expect(localHost.refreshLocalHost()).resolves.toEqual(running(28_081));
   });

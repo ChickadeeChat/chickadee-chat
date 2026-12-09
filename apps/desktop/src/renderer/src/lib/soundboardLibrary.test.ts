@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from './bridgeStub';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   PersistedSettings,
@@ -40,7 +41,7 @@ async function load(settings: Partial<PersistedSettings> = {}, soundboard: Recor
       },
       ...soundboard,
     },
-  } as unknown as typeof window.chickadee;
+  } satisfies BridgeStub as unknown as typeof window.chickadee;
   return import('./soundboardLibrary');
 }
 

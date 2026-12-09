@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../../lib/bridgeStub';
 import { describe, it, expect, afterEach, beforeAll, beforeEach } from 'vitest';
 import type { SoundboardStorageStats } from '@chickadee/shared';
 import { render, cleanup, act, fireEvent } from '@testing-library/react';
@@ -20,7 +21,7 @@ beforeAll(() => {
       onLibraryChanged: () => () => {},
       storage: { stats: () => new Promise<SoundboardStorageStats>(() => {}) },
     },
-  } as unknown as typeof window.chickadee;
+  } satisfies BridgeStub as unknown as typeof window.chickadee;
 });
 
 beforeEach(() => {

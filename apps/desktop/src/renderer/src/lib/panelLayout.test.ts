@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from './bridgeStub';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_PANEL_LAYOUT, SIDEBAR_BASE_WIDTH, SIDEBAR_MINI_WIDTH, type PanelColumn, type PersistedSettings, type SpaceInfo } from '@chickadee/shared';
 import { computeDockBounds, panelFloor, panelOuterWidth } from './sidePanels';
@@ -49,7 +50,7 @@ async function setup(initial: Partial<PersistedSettings> = {}): Promise<void> {
         };
       },
     },
-  } as unknown as typeof window.chickadee;
+  } satisfies BridgeStub as unknown as typeof window.chickadee;
   vi.stubGlobal('innerWidth', 1600);
   vi.resetModules();
   settings = await import('./settings');

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../lib/bridgeStub';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import type { SeenPeer } from '../lib/peerBoxes';
@@ -20,7 +21,7 @@ let useWhisperCandidates: typeof import('./useWhisperCandidates').useWhisperCand
 let others: typeof import('../lib/chatCrypto');
 
 beforeAll(async () => {
-  window.chickadee = { settings: { userId: ME, identitySeed: me.seed }, saveSettings: vi.fn() } as unknown as typeof window.chickadee;
+  window.chickadee = { settings: { userId: ME, identitySeed: me.seed }, saveSettings: vi.fn() } satisfies BridgeStub as unknown as typeof window.chickadee;
   settings = await import('../lib/settings');
   room = await import('../lib/currentRoom');
   cipher = await import('../lib/spaceCipher');

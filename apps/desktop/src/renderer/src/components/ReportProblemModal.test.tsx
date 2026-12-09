@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../lib/bridgeStub';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReportSendError, ReportStatus } from '@chickadee/shared';
@@ -21,7 +22,7 @@ const sendButton = () => screen.getByRole('button', { name: 'Send' }) as HTMLBut
 
 beforeEach(() => {
   vi.clearAllMocks();
-  window.chickadee = { report, writeClipboard } as unknown as typeof window.chickadee;
+  window.chickadee = { report, writeClipboard } satisfies BridgeStub as unknown as typeof window.chickadee;
 });
 afterEach(cleanup);
 

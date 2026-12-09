@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../lib/bridgeStub';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -11,7 +12,7 @@ beforeAll(async () => {
     settings: { userId: 'me' },
     saveSettings: vi.fn(),
     getScreenSources: vi.fn(() => Promise.resolve([])),
-  } as unknown as typeof window.chickadee;
+  } satisfies BridgeStub as unknown as typeof window.chickadee;
   ({ ScreenSharePicker } = await import('./ScreenSharePicker'));
 });
 

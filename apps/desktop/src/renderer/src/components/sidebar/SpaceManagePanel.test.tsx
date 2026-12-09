@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../../lib/bridgeStub';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import type { SpaceInfo } from '@chickadee/shared';
@@ -15,7 +16,7 @@ beforeAll(async () => {
   window.chickadee = {
     settings: { userId: 'u-me' },
     saveSettings: vi.fn(),
-  } as unknown as typeof window.chickadee;
+  } satisfies BridgeStub as unknown as typeof window.chickadee;
   ({ SpaceManagePanel } = await import('./SpaceManagePanel'));
   ({ writeSetting, readSetting } = await import('../../lib/settings'));
   ledger = await import('../../lib/spaceLedger');

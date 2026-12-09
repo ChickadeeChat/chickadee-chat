@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from './bridgeStub';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TtsVoice } from '../../../ipc/channels';
 import { resolveVoice } from './voices';
@@ -40,7 +41,7 @@ describe('loadVoices', () => {
 
   async function fresh(voices: ReturnType<typeof vi.fn>) {
     vi.resetModules();
-    window.chickadee = { tts: { voices } } as unknown as typeof window.chickadee;
+    window.chickadee = { tts: { voices } } satisfies BridgeStub as unknown as typeof window.chickadee;
     return (await import('./voices')).loadVoices;
   }
 

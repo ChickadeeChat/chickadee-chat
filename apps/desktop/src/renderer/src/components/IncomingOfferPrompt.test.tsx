@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../lib/bridgeStub';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { IncomingOffer } from '../hooks/useFileTransfers';
@@ -7,7 +8,7 @@ let IncomingOfferPrompt: typeof import('./IncomingOfferPrompt').IncomingOfferPro
 let trustedSenders: typeof import('../lib/personLists').trustedSenders;
 
 beforeAll(async () => {
-  window.chickadee = { settings: { userId: 'u-test' }, saveSettings: vi.fn() } as unknown as typeof window.chickadee;
+  window.chickadee = { settings: { userId: 'u-test' }, saveSettings: vi.fn() } satisfies BridgeStub as unknown as typeof window.chickadee;
   ({ IncomingOfferPrompt } = await import('./IncomingOfferPrompt'));
   ({ trustedSenders } = await import('../lib/personLists'));
 });

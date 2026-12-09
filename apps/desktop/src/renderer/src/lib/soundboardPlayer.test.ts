@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from './bridgeStub';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultSettings } from '@chickadee/shared';
@@ -152,7 +153,7 @@ describe('playClip', () => {
           read: vi.fn().mockResolvedValue(new Uint8Array([1, 2, 3])),
         },
       },
-    } as unknown as typeof window.chickadee;
+    } satisfies BridgeStub as unknown as typeof window.chickadee;
     clearDecodedCache();
     stopClipPreview();
   });
@@ -367,7 +368,7 @@ describe('the shared volume and mute', () => {
     vi.mocked(audio.getSharedAudioContext).mockReturnValue(ctx as unknown as AudioContext);
     window.chickadee = {
       soundboard: { cache: { read: vi.fn().mockResolvedValue(new Uint8Array([1, 2, 3])) } },
-    } as unknown as typeof window.chickadee;
+    } satisfies BridgeStub as unknown as typeof window.chickadee;
     // The first play makes the clip's gain, then the volume bus, then the mute bus.
     await player.playClip('clip-1', 'custom');
     const [clipGain, volumeBus, muteBus] = gains;

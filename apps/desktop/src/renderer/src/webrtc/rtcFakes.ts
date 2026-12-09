@@ -1,3 +1,4 @@
+import type { BridgeStub } from '../lib/bridgeStub';
 import { vi } from 'vitest';
 
 /**
@@ -266,7 +267,7 @@ export function withDevices({ holdMic = false, holdCamera = false, noMic = false
     getDisplayMedia: () => Promise.resolve(capture('screen', [track('video'), track('audio')])),
   });
   // 'system': the display capture carries the share's audio itself.
-  window.chickadee = { setShareSource: () => Promise.resolve('system' as const) } as unknown as typeof window.chickadee;
+  window.chickadee = { setShareSource: () => Promise.resolve('system' as const) } satisfies BridgeStub as unknown as typeof window.chickadee;
   // jsdom has no AudioContext: the shared one logs, and the raw mic stream is sent.
   vi.spyOn(console, 'error').mockImplementation(() => {});
   return {

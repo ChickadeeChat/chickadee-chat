@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../lib/bridgeStub';
 import { describe, it, expect, vi, afterEach, beforeAll, beforeEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 // The Privacy tab reads the config at import, before any beforeEach.
 vi.hoisted(() => {
-  window.chickadee = { updateHost: 'updates.example.com', reportHost: 'reports.example.com' } as unknown as typeof window.chickadee;
+  window.chickadee = { updateHost: 'updates.example.com', reportHost: 'reports.example.com' } satisfies BridgeStub as unknown as typeof window.chickadee;
 });
 import { SOURCE_URL } from '@chickadee/shared';
 import { AboutModal } from './AboutModal';
@@ -19,7 +20,7 @@ beforeAll(() => {
 
 describe('AboutModal', () => {
   beforeEach(() => {
-    window.chickadee = { updateHost: 'updates.example.com' } as unknown as typeof window.chickadee;
+    window.chickadee = { updateHost: 'updates.example.com' } satisfies BridgeStub as unknown as typeof window.chickadee;
   });
   afterEach(() => {
     cleanup();
@@ -107,7 +108,7 @@ describe('AboutModal', () => {
 
   it('opens the full notices from the Legal tab', () => {
     const openNotices = vi.fn();
-    window.chickadee = { openNotices } as unknown as typeof window.chickadee;
+    window.chickadee = { openNotices } satisfies BridgeStub as unknown as typeof window.chickadee;
     render(<AboutModal {...baseProps} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Legal' }));
@@ -157,7 +158,7 @@ describe('AboutModal', () => {
   });
 
   it('hides the update button when the build has no update feed', () => {
-    window.chickadee = { updateHost: '' } as unknown as typeof window.chickadee;
+    window.chickadee = { updateHost: '' } satisfies BridgeStub as unknown as typeof window.chickadee;
     render(<AboutModal {...baseProps} />);
 
     expect(screen.queryByRole('button', { name: 'Check for Updates' })).toBeNull();

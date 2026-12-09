@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { BridgeStub } from '../lib/bridgeStub';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SpaceInfo } from '@chickadee/shared';
@@ -11,7 +12,7 @@ let writeSetting: typeof import('../lib/settings').writeSetting;
 let resetCurrentRoom: typeof import('../lib/currentRoom').resetCurrentRoom;
 
 beforeAll(async () => {
-  window.chickadee = { settings: { userId: 'me' }, saveSettings: vi.fn() } as unknown as typeof window.chickadee;
+  window.chickadee = { settings: { userId: 'me' }, saveSettings: vi.fn() } satisfies BridgeStub as unknown as typeof window.chickadee;
   ({ useRoomAuthority, useMayReorderRooms } = await import('./useRoomAuthority'));
   ({ writeSetting } = await import('../lib/settings'));
   ({ resetCurrentRoom } = await import('../lib/currentRoom'));
