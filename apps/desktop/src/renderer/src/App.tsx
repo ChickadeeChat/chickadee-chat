@@ -34,7 +34,7 @@ import { usePanelLayout } from './hooks/usePanelLayout';
 import { useProfileSync, useSelfColor } from './hooks/useProfileSync';
 import { useKeybinds, type KeybindAction } from './hooks/useKeybinds';
 import { useVoiceGate } from './hooks/useVoiceGate';
-import { toggleDeafen, toggleSelfMute, voiceKeybinds } from './lib/voiceGate';
+import { voiceKeybinds } from './lib/voiceGate';
 import { SfxEvents } from './hooks/useSfxEvents';
 import { usePresenceEvents } from './hooks/usePresenceEvents';
 import { useCantConnect, usePresence } from './hooks/usePresence';
@@ -499,7 +499,6 @@ export function App(): React.JSX.Element {
           onSendFile={fileTransfers.sendFileTo}
           onDropFiles={sendFilesTo}
           onWhisper={whisperTo}
-          onToggleSelfMute={toggleSelfMute}
           footer={
             compactMode ? (
               <>
@@ -586,7 +585,6 @@ export function App(): React.JSX.Element {
 
         <ControlBar
           online={status === 'connected'}
-          voice={{ toggleMute: toggleSelfMute, toggleDeafen }}
           onReact={(emoji) => readLiveChat()?.react(emoji)}
           onLeave={leaveRoom}
           fillScreen={fillScreenState.fillScreen}

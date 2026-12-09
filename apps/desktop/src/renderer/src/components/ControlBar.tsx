@@ -31,7 +31,7 @@ import { useTransmitting } from '../hooks/useTransmitting';
 import { useOwnCustomStatus } from '../hooks/useCustomStatus';
 import { useSelfUser } from '../hooks/useProfileSync';
 import { useShareHost } from '../hooks/useSharedFolderHost';
-import { cycleInputMode } from '../lib/voiceGate';
+import { cycleInputMode, toggleDeafen, toggleSelfMute } from '../lib/voiceGate';
 import { useRole } from '../lib/roles';
 import { useRoomFeatureOff } from '../lib/roomFeatures';
 import { store } from '../lib/settings';
@@ -161,7 +161,6 @@ const VIDEO_BUTTON: Record<VideoSource, Record<'live' | 'idle', { icon: LucideIc
 
 interface ControlBarProps {
   online: boolean;
-  voice: { toggleMute: () => void; toggleDeafen: () => void };
   onReact: (emoji: string) => void;
   onLeave: () => void;
   /** Fill screen (toggled from the stage video itself) puts the bar into floating/auto-hide mode. */
@@ -171,7 +170,6 @@ interface ControlBarProps {
 /** The one control bar: profile at the sidebar end, controls at the far end. */
 export function ControlBar({
   online,
-  voice,
   onReact,
   onLeave,
   fillScreen,
@@ -245,7 +243,7 @@ export function ControlBar({
               state={micEnabled ? 'default' : 'muted'}
               disabled={inRoom && micFailed}
               title={inRoom && micFailed ? 'No microphone' : (micEnabled ? 'Mute' : 'Unmute')}
-              onClick={voice.toggleMute}
+              onClick={toggleSelfMute}
               onContextMenu={menuOnRightClick('input')}
             />
             <button
@@ -265,7 +263,7 @@ export function ControlBar({
               label={deafened ? 'Undeafen' : 'Deafen'}
               state={deafened ? 'muted' : 'default'}
               title={deafened ? 'Undeafen' : 'Deafen'}
-              onClick={voice.toggleDeafen}
+              onClick={toggleDeafen}
               onContextMenu={menuOnRightClick('output')}
             />
             <button

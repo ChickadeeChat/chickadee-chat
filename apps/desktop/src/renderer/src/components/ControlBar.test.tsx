@@ -3,8 +3,8 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 import { readSetting, store, writeSettings } from '../lib/settings';
 import { resetPresence, writePresence } from '../lib/presence';
-import { resetMuted, writeMuted } from '../lib/mute';
-import { resetDeafened } from '../lib/deafen';
+import { readMuted, resetMuted, writeMuted } from '../lib/mute';
+import { readDeafened, resetDeafened } from '../lib/deafen';
 import { resetTransmitting, writeTransmitting } from '../lib/transmit';
 import { joinRoom, leaveRoom, resetCurrentRoom } from '../lib/currentRoom';
 import { closeModal, readOpenModal } from '../lib/modals';
@@ -49,14 +49,8 @@ describe('ControlBar', () => {
     vi.useRealTimers();
   });
 
-  const voice = (over: Partial<Props['voice']> = {}): Props['voice'] => ({
-    toggleMute: vi.fn(),
-    toggleDeafen: vi.fn(),
-    ...over,
-  });
   const baseProps: Props = {
     online: true,
-    voice: voice(),
     onReact: vi.fn(),
     onLeave: vi.fn(),
     fillScreen: false,
@@ -110,12 +104,11 @@ describe('ControlBar', () => {
     const videoMenuOpen = (): boolean => document.querySelector('.audio-menu') !== null;
 
     it('a button closes the menu and still acts', () => {
-      const toggleMute = vi.fn();
-      render(<ControlBar {...baseProps} voice={voice({ toggleMute })} />);
+      render(<ControlBar {...baseProps} />);
       fireEvent.click(videoChevron());
       expect(videoMenuOpen()).toBe(true);
       fireEvent.click(screen.getByRole('button', { name: 'Mute' }));
-      expect(toggleMute).toHaveBeenCalledTimes(1);
+      expect(readMuted()).toBe(true);
       expect(videoMenuOpen()).toBe(false);
     });
 
@@ -132,8 +125,7 @@ describe('ControlBar', () => {
     });
 
     it('the status menu closes on a bar button, and its own button toggles it', () => {
-      const toggleDeafen = vi.fn();
-      render(<ControlBar {...baseProps} voice={voice({ toggleDeafen })} />);
+      render(<ControlBar {...baseProps} />);
       const profile = screen.getByRole('button', { name: 'Change status' });
       const statusOpen = (): boolean => document.querySelector('.self-status-menu') !== null;
       fireEvent.click(profile);
@@ -142,7 +134,7 @@ describe('ControlBar', () => {
 
       fireEvent.click(profile);
       fireEvent.click(screen.getByRole('button', { name: 'Deafen' }));
-      expect(toggleDeafen).toHaveBeenCalledTimes(1);
+      expect(readDeafened()).toBe(true);
       expect(statusOpen()).toBe(false);
     });
   });
@@ -266,19 +258,12 @@ describe('ControlBar', () => {
     expect(screen.queryByRole('textbox', { name: 'Custom status' })).toBeNull();
   });
   it('toggles mic and deafen, opens the audio menus from the chevrons and right-click', () => {
-    const onToggleMic = vi.fn();
-    const onToggleDeafen = vi.fn();
-    render(
-      <ControlBar
-        {...baseProps}
-        voice={voice({ toggleMute: onToggleMic, toggleDeafen: onToggleDeafen })}
-      />,
-    );
+    render(<ControlBar {...baseProps} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Mute' }));
-    expect(onToggleMic).toHaveBeenCalledTimes(1);
+    expect(readMuted()).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Deafen' }));
-    expect(onToggleDeafen).toHaveBeenCalledTimes(1);
+    expect(readDeafened()).toBe(true);
 
     fireEvent.click(screen.getByRole('button', { name: 'Input settings' }));
     expect(screen.getByText('Input device')).not.toBeNull();
@@ -287,7 +272,7 @@ describe('ControlBar', () => {
     expect(screen.queryByText('Input device')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Output settings' }));
-    fireEvent.contextMenu(screen.getByRole('button', { name: 'Deafen' }));
+    fireEvent.contextMenu(screen.getByRole('button', { name: 'Undeafen' }));
     expect(screen.getByText('Output device')).not.toBeNull();
   });
 

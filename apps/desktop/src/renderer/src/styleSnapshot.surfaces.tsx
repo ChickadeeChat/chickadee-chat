@@ -273,11 +273,10 @@ describe('style snapshot surfaces', () => {
     writeSettings({ activeSpaceId: 'space-1' });
 
     const { ControlBar } = await import('./components/ControlBar');
-    const voice = { toggleMute: noop, toggleDeafen: noop };
-    await shot('control-bar', 1280, 64, <ControlBar online voice={voice} onReact={noop} onLeave={noop} fillScreen={false} />);
+    await shot('control-bar', 1280, 64, <ControlBar online onReact={noop} onLeave={noop} fillScreen={false} />);
     writeSettings({ spaces: [{ ...space, rooms: [{ ...general, featuresOff: ['reactions'] }, gaming, quiet] }, space2] });
     writeMuted(true);
-    await shot('control-bar-muted', 1280, 64, <ControlBar online voice={voice} onReact={noop} onLeave={noop} fillScreen={false} />);
+    await shot('control-bar-muted', 1280, 64, <ControlBar online onReact={noop} onLeave={noop} fillScreen={false} />);
     writeMuted(false);
     writeSettings({ spaces: [space, space2] });
 
@@ -311,9 +310,9 @@ describe('style snapshot surfaces', () => {
 
     // Control bar menus: the chevrons open the BarMenu family (audio-menu, seg-btn).
     for (const [i, menu] of ['input', 'output', 'input-mode', 'video'].entries()) {
-      await shot(`control-bar-menu-${menu}`, 1280, 800, <ControlBar online voice={voice} onReact={noop} onLeave={noop} fillScreen={false} />, (r) => click(r, '.ctrl-btn--chevron', i));
+      await shot(`control-bar-menu-${menu}`, 1280, 800, <ControlBar online onReact={noop} onLeave={noop} fillScreen={false} />, (r) => click(r, '.ctrl-btn--chevron', i));
     }
-    await shot('control-bar-menu-reaction', 1280, 800, <ControlBar online voice={voice} onReact={noop} onLeave={noop} fillScreen={false} />, (r) => click(r, 'button[aria-label="React"]'));
+    await shot('control-bar-menu-reaction', 1280, 800, <ControlBar online onReact={noop} onLeave={noop} fillScreen={false} />, (r) => click(r, 'button[aria-label="React"]'));
 
     // Chat
     const { ChatPanel } = await import('./components/ChatPanel');
@@ -544,7 +543,7 @@ describe('style snapshot surfaces', () => {
 
     // Live capture: control bar, sidebar strip, tiles
     capture.set({ camera: new MediaStream(), screen: new MediaStream() });
-    await shot('control-bar-live', 1280, 64, <ControlBar online voice={voice} onReact={noop} onLeave={noop} fillScreen={false} />);
+    await shot('control-bar-live', 1280, 64, <ControlBar online onReact={noop} onLeave={noop} fillScreen={false} />);
     const { SidebarLive } = await import('./components/sidebar/SidebarLive');
     await shot('sidebar-live', 280, 200, <SidebarLive />);
     const { SelfTile } = await import('./components/SelfTile');

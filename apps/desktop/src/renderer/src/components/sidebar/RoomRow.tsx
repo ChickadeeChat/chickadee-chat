@@ -16,6 +16,7 @@ import { useLacksSpaceKey } from '../../lib/spaceKey';
 import { toggleMute, usePeerVolume } from '../../lib/peerVolumes';
 import { useLocalCapture } from '../../lib/localCapture';
 import { useMicOff } from '../../lib/mute';
+import { toggleSelfMute } from '../../lib/voiceGate';
 import { ROOM_FEATURE_INFO } from '../../lib/roomFeatures';
 import { openUserMenu } from '../../lib/userMenu';
 import type { SelfUser } from '../../hooks/useProfileSync';
@@ -26,8 +27,6 @@ interface RoomRowProps {
   room: SpaceRoom;
   users: SpaceUser[];
   self: SelfUser;
-  /** Our own avatar's click: the voice gate's mic mute. */
-  onToggleSelfMute?: () => void;
   onContextMenu: (room: SpaceRoom, x: number, y: number) => void;
   /** The mini rail: an icon tile, its name and count in the tooltip. */
   mini?: boolean;
@@ -40,7 +39,6 @@ export function RoomRow({
   room: r,
   users,
   self,
-  onToggleSelfMute,
   onContextMenu,
   mini = false,
   onDragStart,
@@ -143,7 +141,6 @@ export function RoomRow({
               key={u.id}
               user={u}
               active={active}
-              onToggleSelfMute={onToggleSelfMute}
             />
           ))}
         </div>
@@ -155,14 +152,12 @@ export function RoomRow({
 interface RoomAvatarProps {
   user: SpaceUser;
   active: boolean;
-  onToggleSelfMute?: () => void;
 }
 
 /** One member's avatar. It selects its own speaking flag and volume, so a speaking edge or a mute re-renders this avatar alone. */
 export function RoomAvatar({
   user: u,
   active,
-  onToggleSelfMute,
 }: RoomAvatarProps): React.JSX.Element {
   const isSelf = u.id === 'self';
   const peerMuted = usePeerVolume('voice', u.id) <= 0;
@@ -173,7 +168,7 @@ export function RoomAvatar({
   const isSpeaking = isSelf ? selfSpeaking : peerSpeaking;
   const noMic = useLocalCapture((s) => isSelf && s.micFailed);
   // Click an avatar to mute/unmute: them on our side, or our own mic. With no mic, the control bar's mute is disabled too.
-  const onMuteClick = isSelf ? (noMic ? undefined : onToggleSelfMute) : () => toggleMute('voice', u.id);
+  const onMuteClick = isSelf ? (noMic ? undefined : toggleSelfMute) : () => toggleMute('voice', u.id);
   const muteClickable = active && !!onMuteClick;
   const showMute = active && muted;
   const muteLabel = `${muted ? 'Unmute' : 'Mute'}${isSelf ? '' : ` ${u.name}`}`;

@@ -11,7 +11,7 @@ import { joinRoom, resetCurrentRoom } from '../../lib/currentRoom';
 import { contrastInk } from '../../lib/userColors';
 import { readSetting, writeSettings } from '../../lib/settings';
 import { resetTransmitting, writeTransmitting } from '../../lib/transmit';
-import { resetMuted, writeMuted } from '../../lib/mute';
+import { readMuted, resetMuted, writeMuted } from '../../lib/mute';
 import { localCaptureFake as capture } from '../../lib/localCaptureFake';
 import { RoomAvatar, RoomRow } from './RoomRow';
 
@@ -164,16 +164,13 @@ describe('RoomRow speaking outline', () => {
   });
 
   it('toggles our own mic from our own avatar, and shows the mute', () => {
-    const onToggleSelfMute = vi.fn();
-    const { container } = render(<RoomAvatar active user={inside('self')} onToggleSelfMute={onToggleSelfMute} />);
+    const { container } = render(<RoomAvatar active user={inside('self')} />);
     const avatar = container.querySelector('.room-row__avatar')!;
     expect(avatar.getAttribute('title')).toBe('Mute');
 
     fireEvent.click(avatar);
-    expect(onToggleSelfMute).toHaveBeenCalledTimes(1);
+    expect(readMuted()).toBe(true);
     expect(readSetting('peerVolumes').self).toBeUndefined();
-
-    act(() => writeMuted(true));
     expect(avatar.getAttribute('title')).toBe('Unmute');
     expect(container.querySelector('.room-row__avatar-mute')).not.toBeNull();
   });
@@ -181,11 +178,10 @@ describe('RoomRow speaking outline', () => {
   it('leaves our avatar unclickable with no mic, still showing the mute', () => {
     act(() => capture.set({ micFailed: true }));
     writeMuted(true);
-    const onToggleSelfMute = vi.fn();
-    const { container } = render(<RoomAvatar active user={inside('self')} onToggleSelfMute={onToggleSelfMute} />);
+    const { container } = render(<RoomAvatar active user={inside('self')} />);
 
     fireEvent.click(container.querySelector('.room-row__avatar')!);
-    expect(onToggleSelfMute).not.toHaveBeenCalled();
+    expect(readMuted()).toBe(true);
     expect(container.querySelector('.room-row__avatar-mute')).not.toBeNull();
   });
 
