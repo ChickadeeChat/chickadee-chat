@@ -37,7 +37,7 @@ async function setup(initial: Partial<PersistedSettings> = {}): Promise<void> {
   };
   window.chickadee = {
     settings: { userId: 'me', spaces: [SPACE], activeSpaceId: SPACE.id, ...initial },
-    saveSettings: (partial: Partial<PersistedSettings>) => void saves.push(partial),
+    saveSettings: (partial: Partial<PersistedSettings>) => { saves.push(partial); return Promise.resolve(); },
     windowControls: {
       setCompact: bridge.setCompact,
       setOverlayExpand: bridge.setOverlayExpand,

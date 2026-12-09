@@ -19,7 +19,7 @@ let stage: typeof import('./stageWindow');
 
 beforeAll(async () => {
   window.chickadee = {
-    stageWindow: { control: vi.fn(), onState: (fn: typeof env.onState) => (env.onState = fn) },
+    stageWindow: { control: vi.fn(), onState: (fn: NonNullable<typeof env.onState>) => { env.onState = fn; return () => {}; } },
   } as unknown as typeof window.chickadee;
   stage = await import('./stageWindow');
 });

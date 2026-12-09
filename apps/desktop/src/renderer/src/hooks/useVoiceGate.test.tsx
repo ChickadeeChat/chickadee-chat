@@ -408,14 +408,14 @@ describe('talking into a muted mic', () => {
   describe('as an OS toast', () => {
     const show = vi.fn();
     const close = vi.fn();
-    let press: ((id: string, action: unknown) => void) | null = null;
+    let press: ((id: string, action: number | 'click' | { reply: string }) => void) | null = null;
     let focus: { mockRestore: () => void; mockReturnValue: (v: boolean) => void };
     beforeEach(() => {
       show.mockClear();
       close.mockClear();
       press = null;
       window.chickadee = {
-        notifications: { show, close, onAction: (fn: typeof press) => { press = fn; return () => { press = null; }; } },
+        notifications: { show, close, onAction: (fn: NonNullable<typeof press>) => { press = fn; return () => { press = null; }; } },
       } as unknown as typeof window.chickadee;
       env.settings.notifyMutedTalk = true;
       focus = vi.spyOn(document, 'hasFocus');

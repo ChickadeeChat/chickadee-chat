@@ -38,7 +38,7 @@ beforeAll(async () => {
     settings: { userId: 'u-test' },
     saveSettings: vi.fn(),
     chatHistory: { clear: clearHistory },
-    localSignaling: { status: async () => { order.push('status'); return hostStatus; }, onStatus: () => {}, claimServedRecords: async () => [], onServedSnapshots: () => {} },
+    localSignaling: { status: async () => { order.push('status'); return hostStatus; }, onStatus: () => () => {}, claimServedRecords: async () => [], onServedSnapshots: () => () => {} },
   } as unknown as typeof window.chickadee;
   spaces = await import('./spaces');
   ({ subscribeOutbox } = await import('./outbox'));

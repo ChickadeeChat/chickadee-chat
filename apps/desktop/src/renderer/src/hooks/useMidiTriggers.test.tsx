@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { renderHook, act, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
+import type { SoundboardLibrary } from '@chickadee/shared';
 import { armMidiLearn, readMidiLearn, resetMidiLearn } from '../lib/midiLearn';
 import { readSetting, writeSettings } from '../lib/settings';
 import { useMidiTriggers } from './useMidiTriggers';
@@ -13,13 +14,13 @@ const NOTE_ON = 0x90;
 const NOTE_OFF = 0x80;
 
 /** The library main pushes; the hook reads its groups. */
-let pushLibrary: (library: unknown) => void = () => {};
+let pushLibrary: (library: SoundboardLibrary) => void = () => {};
 
 beforeAll(() => {
   window.chickadee = {
     soundboard: {
       listLibrary: async () => ({ clips: [], groups: [] }),
-      onLibraryChanged: (listener: (library: unknown) => void) => {
+      onLibraryChanged: (listener: (library: SoundboardLibrary) => void) => {
         pushLibrary = listener;
         return () => {};
       },

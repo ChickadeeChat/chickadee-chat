@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { HostReach, LocalSignalingStatus } from '../../../ipc/channels';
 import type { SeenPeer } from './peerBoxes';
 import { newSpaceKey, publishedWhisperKey } from './chatCrypto';
 import { newIdentity } from './testIdentity';
@@ -21,15 +22,15 @@ let readSetting: typeof import('./settings').readSetting;
 let writeSettings: typeof import('./settings').writeSettings;
 const saveSettings = vi.fn();
 const writeClipboard = vi.fn().mockResolvedValue(undefined);
-let hostNow = { running: false, port: null as number | null, urls: [] as string[], error: null, reach: 'off', ipv6: null as string | null };
-let pushHost: (status: { running: boolean; port: number | null; urls: string[]; error: string | null; reach: string; ipv6: string | null }) => void;
+let hostNow: LocalSignalingStatus = { running: false, port: null, urls: [], error: null, reach: 'off', ipv6: null };
+let pushHost: (status: LocalSignalingStatus) => void;
 
 beforeAll(async () => {
   window.chickadee = {
     settings: { userId: 'u-test' },
     saveSettings,
     writeClipboard,
-    localSignaling: { status: async () => hostNow, onStatus: (listener: typeof pushHost) => void (pushHost = listener), claimServedRecords: async () => [], onServedSnapshots: () => {} },
+    localSignaling: { status: async () => hostNow, onStatus: (listener: typeof pushHost) => { pushHost = listener; return () => {}; }, claimServedRecords: async () => [], onServedSnapshots: () => () => {} },
   } as unknown as typeof window.chickadee;
   ({ enterInviteCode, adoptSpaceKey, awaitingVouch, lacksSpaceKey, parseInviteCode, inviteCode, copyInviteCode, activeSpaceKey, onActiveSpaceKey } = await import('./spaceKey'));
   ({ readSetting, writeSettings } = await import('./settings'));
@@ -396,18 +397,18 @@ describe('activeSpaceKey', () => {
 
 describe('copyInviteCode', () => {
   const hosted = () => ({ ...stored(), spaceKey: KEY, hosted: true as const });
-  const live = (reach: string, ipv6: string | null = null) => {
+  const live = (reach: HostReach, ipv6: 'open' | null = null) => {
     hostNow = { running: true, port: 28_080, urls: ['ws://192.168.1.5:28080'], error: null, reach, ipv6 };
   };
   const LAN_ONLY = 'Copied · only people on your network can join · see Settings → Connection';
 
-  it.each(['unmapped', 'lan', 'off'])('says the code works only on the network when reach is %s', async (reach) => {
+  it.each(['unmapped', 'lan', 'off'] as const)('says the code works only on the network when reach is %s', async (reach) => {
     live(reach);
     expect(await copyInviteCode(hosted(), 'u-owner')).toBe(true);
     expect(readToasts().map((t) => t.text)).toEqual([LAN_ONLY]);
   });
 
-  it.each(['internet', 'checking'])('says nothing when reach is %s', async (reach) => {
+  it.each(['internet', 'checking'] as const)('says nothing when reach is %s', async (reach) => {
     live(reach);
     expect(await copyInviteCode(hosted(), 'u-owner')).toBe(true);
     expect(readToasts()).toHaveLength(0);

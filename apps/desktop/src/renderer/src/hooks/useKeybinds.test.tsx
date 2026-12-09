@@ -26,7 +26,7 @@ beforeEach(() => {
     keybinds: {
       set: (bindings: KeyBinding[]) => {
         bridge.pushed.push(bindings);
-        return Promise.resolve();
+        return Promise.resolve(false);
       },
       onEdge: (cb: (payload: KeybindEdge) => void) => {
         bridge.edge = cb;

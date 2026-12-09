@@ -5,7 +5,7 @@ import { writeSettings } from '../../lib/settings';
 import { SOUNDBOARD_POSITION_COUNT } from '../../lib/soundboardPositions';
 import { SoundboardPositionsView } from './SoundboardPositionsView';
 
-const clip = { hash: 'h1', name: 'Rimshot', groupId: 'g1', shared: true, durationMs: 1000 };
+const clip = { hash: 'h1', name: 'Rimshot', groupId: 'g1', shared: true, durationMs: 1000, sizeBytes: 0 };
 
 beforeAll(() => {
   window.chickadee = {

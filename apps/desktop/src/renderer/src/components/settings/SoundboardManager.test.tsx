@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { Profiler } from 'react';
 import { describe, it, expect, vi, afterEach, beforeAll } from 'vitest';
+import type { SoundboardStorageStats } from '@chickadee/shared';
 import { render, cleanup, act, fireEvent } from '@testing-library/react';
 import { SoundboardTab } from './SoundboardTab';
 import { SoundboardPositionsView } from './SoundboardPositionsView';
@@ -12,6 +13,7 @@ const clip = (hash: string, groupId: string, shared: boolean) => ({
   groupId,
   shared,
   durationMs: 1000,
+  sizeBytes: 0,
 });
 
 const editMock = vi.fn(() => Promise.resolve({ ok: true }));
@@ -29,7 +31,7 @@ beforeAll(() => {
           ],
         }),
       onLibraryChanged: () => () => {},
-      storage: { stats: () => new Promise(() => {}) },
+      storage: { stats: () => new Promise<SoundboardStorageStats>(() => {}) },
     },
   } as unknown as typeof window.chickadee;
 });
