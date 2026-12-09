@@ -392,7 +392,7 @@ app.whenReady().then(() => {
   if (process.platform === 'win32') app.setAppUserModelId(app.isPackaged ? 'com.chickadee.chat' : process.execPath);
 
   // Reconcile OS-level prefs with the persisted settings on launch.
-  app.setLoginItemSettings({ openAtLogin: getSettings().launchOnStartup, args: LOGIN_ITEM_ARGS });
+  if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: getSettings().launchOnStartup, args: LOGIN_ITEM_ARGS });
 
   // Electron's default menu binds Ctrl+R (a renderer reload drops the call) and
   // zoom keys that bypass UI Scale. Dev keeps it for reload and DevTools.
@@ -411,7 +411,7 @@ app.whenReady().then(() => {
     const win = getMainWindow();
     // Applied on the save every writer sends, so Reset and Import reach the OS too.
     if (partial.uiScale !== undefined && win) applyUiScale(win);
-    if (partial.launchOnStartup !== undefined) app.setLoginItemSettings({ openAtLogin: partial.launchOnStartup, args: LOGIN_ITEM_ARGS });
+    if (partial.launchOnStartup !== undefined && app.isPackaged) app.setLoginItemSettings({ openAtLogin: partial.launchOnStartup, args: LOGIN_ITEM_ARGS });
     if (partial.alwaysOnTop !== undefined && win) win.setAlwaysOnTop(partial.alwaysOnTop);
     if (partial.autoAwayMinutes !== undefined) setIdleThreshold(partial.autoAwayMinutes);
     if (touchesSharedFolder(partial)) onSharedFolderSettingsChanged();
