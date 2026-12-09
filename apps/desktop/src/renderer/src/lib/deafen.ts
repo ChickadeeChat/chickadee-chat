@@ -3,7 +3,7 @@ import { readSetting } from './settings';
 
 /**
  * Whether we are deafened: the one copy, readable outside React, so nothing acting on
- * it can disagree with what the control bar shows. `hooks/useVoiceGate.ts` is the only
+ * it can disagree with what the control bar shows. `lib/voiceGate.ts` is the only
  * writer. Seeded from the `startDeafened` preference, a default, never a remembered
  * live state.
  */

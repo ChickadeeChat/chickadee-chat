@@ -34,6 +34,7 @@ import { usePanelLayout } from './hooks/usePanelLayout';
 import { useProfileSync, useSelfColor } from './hooks/useProfileSync';
 import { useKeybinds, type KeybindAction } from './hooks/useKeybinds';
 import { useVoiceGate } from './hooks/useVoiceGate';
+import { toggleDeafen, toggleSelfMute, voiceKeybinds } from './lib/voiceGate';
 import { SfxEvents } from './hooks/useSfxEvents';
 import { usePresenceEvents } from './hooks/usePresenceEvents';
 import { useCantConnect, usePresence } from './hooks/usePresence';
@@ -186,11 +187,7 @@ export function App(): React.JSX.Element {
   const onboardingNeeded = !displayName;
   const inRoom = currentRoomId !== null;
 
-  // One owner of whether the mic is open. Push-to-talk, mute, the voice gate and
-  // the input mode all feed it, and it is the only caller of setMicEnabled left.
-  const voice = useVoiceGate({
-    setMirror: signaling.setMirror,
-  });
+  useVoiceGate({ setMirror: signaling.setMirror });
   const rawUsers = useSpacePresence(rooms);
 
   // The USERS list shows only OTHER users: self is already the control bar's profile button.
@@ -276,7 +273,7 @@ export function App(): React.JSX.Element {
   // MIDI path can never drift. `start`/`stop` exist only for the three actions
   // with a Hold mode; everything else is toggle-only.
   const keybindActions: Record<KeybindSettingKey, KeybindAction> = {
-    ...voice.actions,
+    ...voiceKeybinds,
     cameraKey: { toggle: toggleCamera },
     screenShareKey: { toggle: toggleScreenShare },
     watchStageKey: {
@@ -502,7 +499,7 @@ export function App(): React.JSX.Element {
           onSendFile={fileTransfers.sendFileTo}
           onDropFiles={sendFilesTo}
           onWhisper={whisperTo}
-          onToggleSelfMute={voice.toggleMute}
+          onToggleSelfMute={toggleSelfMute}
           footer={
             compactMode ? (
               <>
@@ -589,7 +586,7 @@ export function App(): React.JSX.Element {
 
         <ControlBar
           online={status === 'connected'}
-          voice={voice}
+          voice={{ toggleMute: toggleSelfMute, toggleDeafen }}
           onReact={(emoji) => readLiveChat()?.react(emoji)}
           onLeave={leaveRoom}
           fillScreen={fillScreenState.fillScreen}

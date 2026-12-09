@@ -31,7 +31,7 @@ import { useTransmitting } from '../hooks/useTransmitting';
 import { useOwnCustomStatus } from '../hooks/useCustomStatus';
 import { useSelfUser } from '../hooks/useProfileSync';
 import { useShareHost } from '../hooks/useSharedFolderHost';
-import { cycleInputMode, type VoiceGate } from '../hooks/useVoiceGate';
+import { cycleInputMode } from '../lib/voiceGate';
 import { useRole } from '../lib/roles';
 import { useRoomFeatureOff } from '../lib/roomFeatures';
 import { store } from '../lib/settings';
@@ -161,7 +161,7 @@ const VIDEO_BUTTON: Record<VideoSource, Record<'live' | 'idle', { icon: LucideIc
 
 interface ControlBarProps {
   online: boolean;
-  voice: Pick<VoiceGate, 'toggleMute' | 'toggleDeafen'>;
+  voice: { toggleMute: () => void; toggleDeafen: () => void };
   onReact: (emoji: string) => void;
   onLeave: () => void;
   /** Fill screen (toggled from the stage video itself) puts the bar into floating/auto-hide mode. */

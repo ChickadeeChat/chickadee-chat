@@ -9,6 +9,7 @@ import { readDeafened, resetDeafened } from '../lib/deafen';
 import { readMicOff, resetMuted } from '../lib/mute';
 import { joinRoom, leaveRoom, resetCurrentRoom } from '../lib/currentRoom';
 import { readToasts, resetToasts } from '../lib/toasts';
+import { resetVoiceGate, toggleDeafen, toggleSelfMute, voiceKeybinds } from '../lib/voiceGate';
 import { MUTED_TALK_MS, useVoiceGate } from './useVoiceGate';
 
 /**
@@ -140,7 +141,6 @@ function setup(initial: Partial<Props> & { inRoom?: boolean } = {}) {
     level = 0;
     run(VAD_RELEASE_MS + TICK * 3);
   };
-  const gate = () => view.result.current;
   const taken = (): boolean[] => micCalls.splice(0, micCalls.length);
   const takenSent = (): string[] => sent.splice(0, sent.length);
 
@@ -151,7 +151,7 @@ function setup(initial: Partial<Props> & { inRoom?: boolean } = {}) {
     env.cues.length = 0;
   };
 
-  return { view, gate, rerender, run, speak, hush, taken, takenSent, settle, micCalls, sent, renders: () => renders };
+  return { view, rerender, run, speak, hush, taken, takenSent, settle, micCalls, sent, renders: () => renders };
 }
 
 beforeEach(() => {
@@ -167,47 +167,48 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  resetVoiceGate();
   resetMicLevel();
   vi.useRealTimers();
 });
 
 describe('mute as the master switch', () => {
   it('opens nothing on a push-to-talk press while muted, and says so', () => {
-    const { gate, rerender, taken, settle } = setup({ inputMode: 'ptt' });
+    const { rerender, taken, settle } = setup({ inputMode: 'ptt' });
     settle();
-    act(() => gate().toggleMute());
+    act(() => toggleSelfMute());
     taken();
     env.cues.length = 0;
 
-    act(() => gate().actions.pushToTalkKey.start?.());
+    act(() => voiceKeybinds.pushToTalkKey.start?.());
     expect(taken()).toEqual([]);
     expect(env.cues).toEqual(['ptt-blocked']);
 
-    act(() => gate().actions.pushToTalkKey.toggle());
+    act(() => voiceKeybinds.pushToTalkKey.toggle());
     expect(taken()).toEqual([]);
     expect(env.cues).toEqual(['ptt-blocked', 'ptt-blocked']);
     rerender({});
   });
 
   it('cuts transmission the moment it is muted', () => {
-    const { gate, taken, speak, settle } = setup();
+    const { taken, speak, settle } = setup();
     settle();
     speak();
     expect(taken()).toEqual([true]);
 
-    act(() => gate().toggleMute());
+    act(() => toggleSelfMute());
     expect(taken()).toEqual([false]);
   });
 
   it('does not reopen on unmute until something asks again', () => {
-    const { gate, taken, speak, hush, settle } = setup();
+    const { taken, speak, hush, settle } = setup();
     settle();
     speak();
     taken();
-    act(() => gate().toggleMute());
+    act(() => toggleSelfMute());
     taken();
 
-    act(() => gate().toggleMute());
+    act(() => toggleSelfMute());
     expect(taken()).toEqual([]);
 
     // The voice gate restarts closed when it goes active again, so it takes
@@ -219,40 +220,40 @@ describe('mute as the master switch', () => {
   });
 
   it('drops a latched push-to-talk when muted, so unmuting does not resume it', () => {
-    const { gate, taken, settle } = setup({ inputMode: 'ptt' });
+    const { taken, settle } = setup({ inputMode: 'ptt' });
     settle();
-    act(() => gate().actions.pushToTalkKey.toggle());
+    act(() => voiceKeybinds.pushToTalkKey.toggle());
     expect(taken()).toEqual([true]);
 
-    act(() => gate().toggleMute());
+    act(() => toggleSelfMute());
     expect(taken()).toEqual([false]);
-    act(() => gate().toggleMute());
+    act(() => toggleSelfMute());
     expect(taken()).toEqual([]);
   });
 });
 
 describe('deafen mutes too', () => {
   it('cuts transmission and drops a latched push-to-talk', () => {
-    const { gate, taken, settle } = setup({ inputMode: 'ptt' });
+    const { taken, settle } = setup({ inputMode: 'ptt' });
     settle();
-    act(() => gate().actions.pushToTalkKey.toggle());
+    act(() => voiceKeybinds.pushToTalkKey.toggle());
     expect(taken()).toEqual([true]);
 
-    act(() => gate().toggleDeafen());
+    act(() => toggleDeafen());
     expect(taken()).toEqual([false]);
-    act(() => gate().toggleDeafen());
+    act(() => toggleDeafen());
     expect(taken()).toEqual([]);
   });
 
   it('reopens nothing on undeafen until something asks again', () => {
-    const { gate, taken, speak, hush, settle } = setup();
+    const { taken, speak, hush, settle } = setup();
     settle();
     speak();
     expect(taken()).toEqual([true]);
-    act(() => gate().toggleDeafen());
+    act(() => toggleDeafen());
     expect(taken()).toEqual([false]);
 
-    act(() => gate().toggleDeafen());
+    act(() => toggleDeafen());
     expect(taken()).toEqual([]);
     speak();
     expect(taken()).toEqual([true]);
@@ -261,56 +262,56 @@ describe('deafen mutes too', () => {
   });
 
   it('opens nothing on a push-to-talk press while deafened, and says so', () => {
-    const { gate, taken, settle } = setup({ inputMode: 'ptt' });
+    const { taken, settle } = setup({ inputMode: 'ptt' });
     settle();
-    act(() => gate().toggleDeafen());
+    act(() => toggleDeafen());
     taken();
     env.cues.length = 0;
 
-    act(() => gate().actions.pushToTalkKey.start?.());
+    act(() => voiceKeybinds.pushToTalkKey.start?.());
     expect(taken()).toEqual([]);
     expect(env.cues).toEqual(['ptt-blocked']);
   });
 
   it('leaves a muted mic muted after deafen and undeafen', () => {
-    const { gate, settle } = setup();
+    const { settle } = setup();
     settle();
-    act(() => gate().toggleMute());
-    act(() => gate().toggleDeafen());
-    act(() => gate().toggleDeafen());
+    act(() => toggleSelfMute());
+    act(() => toggleDeafen());
+    act(() => toggleDeafen());
     expect(readDeafened()).toBe(false);
     expect(readMicOff()).toBe(true);
   });
 
   it('undeafens on a mute press while deafened and unmuted, under the undeafen cue alone', () => {
-    const { gate, settle } = setup();
+    const { settle } = setup();
     settle();
-    act(() => gate().toggleDeafen());
+    act(() => toggleDeafen());
     env.cues.length = 0;
 
-    act(() => gate().toggleMute());
+    act(() => toggleSelfMute());
     expect(readDeafened()).toBe(false);
     expect(readMicOff()).toBe(false);
     expect(env.cues).toEqual(['undeafen']);
   });
 
   it('undeafens and unmutes on a mute press while deafened and muted', () => {
-    const { gate, settle } = setup();
+    const { settle } = setup();
     settle();
-    act(() => gate().toggleMute());
-    act(() => gate().toggleDeafen());
+    act(() => toggleSelfMute());
+    act(() => toggleDeafen());
 
-    act(() => gate().toggleMute());
+    act(() => toggleSelfMute());
     expect(readDeafened()).toBe(false);
     expect(readMicOff()).toBe(false);
   });
 
   it('carries muted-or-deafened on the mic-state mirror', () => {
-    const { gate, takenSent, settle } = setup();
+    const { takenSent, settle } = setup();
     settle();
-    act(() => gate().toggleDeafen());
+    act(() => toggleDeafen());
     expect(takenSent()).toContain('mic-state:true');
-    act(() => gate().toggleDeafen());
+    act(() => toggleDeafen());
     expect(takenSent()).toContain('mic-state:false');
   });
 });
@@ -320,7 +321,7 @@ describe('talking into a muted mic', () => {
   const muted = () => {
     const made = setup();
     made.settle();
-    act(() => made.gate().toggleMute());
+    act(() => toggleSelfMute());
     made.taken();
     env.cues.length = 0;
     return made;
@@ -328,7 +329,7 @@ describe('talking into a muted mic', () => {
   const toasts = (): string[] => readToasts().map((t) => t.text);
 
   it('says so once per mute, and opens nothing', () => {
-    const { gate, speak, hush, run, taken } = muted();
+    const { speak, hush, run, taken } = muted();
     speak();
     run(MUTED_TALK_MS);
     expect(env.cues).toEqual(['ptt-blocked']);
@@ -341,8 +342,8 @@ describe('talking into a muted mic', () => {
     expect(env.cues).toEqual(['ptt-blocked']);
 
     hush();
-    act(() => gate().toggleMute());
-    act(() => gate().toggleMute());
+    act(() => toggleSelfMute());
+    act(() => toggleSelfMute());
     speak();
     run(MUTED_TALK_MS);
     expect(env.cues).toEqual(['ptt-blocked', 'ptt-blocked']);
@@ -390,16 +391,17 @@ describe('talking into a muted mic', () => {
 
   it('says nothing once unmuted or deafened mid-sentence', () => {
     for (const end of ['toggleMute', 'toggleDeafen'] as const) {
-      const { gate, speak, run } = muted();
+      const { speak, run } = muted();
       speak();
       run(MUTED_TALK_MS / 2);
-      act(() => gate()[end]());
+      act(() => (end === 'toggleMute' ? toggleSelfMute : toggleDeafen)());
       env.cues.length = 0;
       run(MUTED_TALK_MS);
       expect(env.cues, end).toEqual([]);
       cleanup();
       resetDeafened();
       resetMuted();
+      resetVoiceGate();
     }
   });
 
@@ -501,12 +503,12 @@ describe('the tray clicks', () => {
 
 describe('the release hangover', () => {
   it('holds the mic open after the key comes up, then closes', () => {
-    const { gate, taken, run, settle } = setup({ inputMode: 'ptt' });
+    const { taken, run, settle } = setup({ inputMode: 'ptt' });
     settle();
-    act(() => gate().actions.pushToTalkKey.start?.());
+    act(() => voiceKeybinds.pushToTalkKey.start?.());
     expect(taken()).toEqual([true]);
 
-    act(() => gate().actions.pushToTalkKey.stop?.());
+    act(() => voiceKeybinds.pushToTalkKey.stop?.());
     run(PTT_RELEASE_MS - TICK);
     expect(taken()).toEqual([]);
 
@@ -515,10 +517,10 @@ describe('the release hangover', () => {
   });
 
   it('closes at once when there is no hangover configured', () => {
-    const { gate, taken, run, settle } = setup({ inputMode: 'ptt', pttReleaseMs: 0 });
+    const { taken, run, settle } = setup({ inputMode: 'ptt', pttReleaseMs: 0 });
     settle();
-    act(() => gate().actions.pushToTalkKey.start?.());
-    act(() => gate().actions.pushToTalkKey.stop?.());
+    act(() => voiceKeybinds.pushToTalkKey.start?.());
+    act(() => voiceKeybinds.pushToTalkKey.stop?.());
     expect(taken()).toEqual([true, false]);
     run(500);
     expect(taken()).toEqual([]);
@@ -527,13 +529,13 @@ describe('the release hangover', () => {
   // The timer from the FIRST release must not close the mic partway through the
   // second one's window. Arming is what cancels it.
   it('gives the second release its own full window', () => {
-    const { gate, taken, run, settle } = setup({ inputMode: 'ptt' });
+    const { taken, run, settle } = setup({ inputMode: 'ptt' });
     settle();
-    act(() => gate().actions.pushToTalkKey.start?.());
-    act(() => gate().actions.pushToTalkKey.stop?.());
+    act(() => voiceKeybinds.pushToTalkKey.start?.());
+    act(() => voiceKeybinds.pushToTalkKey.stop?.());
     run(PTT_RELEASE_MS / 2);
-    act(() => gate().actions.pushToTalkKey.start?.());
-    act(() => gate().actions.pushToTalkKey.stop?.());
+    act(() => voiceKeybinds.pushToTalkKey.start?.());
+    act(() => voiceKeybinds.pushToTalkKey.stop?.());
     expect(taken()).toEqual([true]);
 
     run(PTT_RELEASE_MS / 2 + TICK);
@@ -543,11 +545,11 @@ describe('the release hangover', () => {
   });
 
   it('is overruled by a mute, and its timer changes nothing afterwards', () => {
-    const { gate, taken, run, settle } = setup({ inputMode: 'ptt' });
+    const { taken, run, settle } = setup({ inputMode: 'ptt' });
     settle();
-    act(() => gate().actions.pushToTalkKey.start?.());
-    act(() => gate().actions.pushToTalkKey.stop?.());
-    act(() => gate().toggleMute());
+    act(() => voiceKeybinds.pushToTalkKey.start?.());
+    act(() => voiceKeybinds.pushToTalkKey.stop?.());
+    act(() => toggleSelfMute());
     expect(taken()).toEqual([true, false]);
 
     run(PTT_RELEASE_MS * 3);
@@ -567,7 +569,7 @@ describe('switching mode', () => {
   });
 
   it('comes back to voice closed, whatever the gate was before', () => {
-    const { gate, rerender, taken, speak, settle } = setup();
+    const { rerender, taken, speak, settle } = setup();
     settle();
     speak();
     taken();
@@ -576,7 +578,6 @@ describe('switching mode', () => {
 
     rerender({ inputMode: 'voice' });
     expect(taken()).toEqual([]);
-    act(() => gate());
     speak();
     expect(taken()).toEqual([true]);
   });
@@ -621,7 +622,7 @@ describe('the stream arriving', () => {
 
 describe('the mirrors', () => {
   it('sends muted-or-deafened, and never on a voice-gate edge', () => {
-    const { takenSent, speak, hush, gate } = setup();
+    const { takenSent, speak, hush } = setup();
     expect(takenSent()).toEqual(['mic-state:false', 'speaking-state:false', 'deafen-state:false']);
 
     speak();
@@ -629,7 +630,7 @@ describe('the mirrors', () => {
     hush();
     expect(takenSent()).toEqual(['speaking-state:false']);
 
-    act(() => gate().toggleMute());
+    act(() => toggleSelfMute());
     expect(takenSent()).toEqual(['mic-state:true']);
   });
 
@@ -640,45 +641,45 @@ describe('the mirrors', () => {
   });
 
   it('announces deafen once per toggle', () => {
-    const { gate, takenSent, settle } = setup();
+    const { takenSent, settle } = setup();
     settle();
 
-    act(() => gate().toggleDeafen());
+    act(() => toggleDeafen());
     expect(readDeafened()).toBe(true);
     expect(readDeafened()).toBe(true);
     expect(takenSent()).toEqual(['mic-state:true', 'deafen-state:true']);
     expect(env.cues.at(-1)).toBe('deafen');
 
-    act(() => gate().toggleDeafen());
+    act(() => toggleDeafen());
     expect(takenSent()).toEqual(['mic-state:false', 'deafen-state:false']);
     expect(env.cues.at(-1)).toBe('undeafen');
   });
 
   it('offers deafen as a hold binding that only ever moves one way per edge', () => {
-    const { gate, takenSent, settle } = setup();
+    const { takenSent, settle } = setup();
     settle();
 
-    act(() => gate().actions.deafenKey.start?.());
-    act(() => gate().actions.deafenKey.start?.());
+    act(() => voiceKeybinds.deafenKey.start?.());
+    act(() => voiceKeybinds.deafenKey.start?.());
     expect(readDeafened()).toBe(true);
     expect(takenSent()).toEqual(['mic-state:true', 'deafen-state:true']);
 
-    act(() => gate().actions.deafenKey.stop?.());
-    act(() => gate().actions.deafenKey.stop?.());
+    act(() => voiceKeybinds.deafenKey.stop?.());
+    act(() => voiceKeybinds.deafenKey.stop?.());
     expect(readDeafened()).toBe(false);
     expect(takenSent()).toEqual(['mic-state:false', 'deafen-state:false']);
   });
 
   it('restores the mute and deafen from before a hold-mode press when it is released', () => {
-    const { gate, settle } = setup();
+    const { settle } = setup();
     settle();
-    act(() => gate().toggleMute());
-    act(() => gate().toggleDeafen());
+    act(() => toggleSelfMute());
+    act(() => toggleDeafen());
 
-    act(() => gate().actions.muteKey.start?.());
-    act(() => gate().actions.muteKey.stop?.());
-    act(() => gate().actions.deafenKey.start?.());
-    act(() => gate().actions.deafenKey.stop?.());
+    act(() => voiceKeybinds.muteKey.start?.());
+    act(() => voiceKeybinds.muteKey.stop?.());
+    act(() => voiceKeybinds.deafenKey.start?.());
+    act(() => voiceKeybinds.deafenKey.stop?.());
     expect(readMicOff()).toBe(true);
     expect(readDeafened()).toBe(true);
   });
