@@ -217,8 +217,8 @@ export function decideSpaceSync(msg: ServerMessage, ctx: SpaceSyncContext): Spac
       if (msg.ownerId && seedIfOwner(ctx, msg.ownerId)) out.seed = true;
       // The owner's fields, re-synced: the only path by which a change we were
       // offline for reaches us, since the broadcast went to the sockets open at
-      // the time. Omit-means-keep, so a field the server holds no record of
-      // keeps ours.
+      // the time. An omitted field keeps ours: an 'owner-seed' field is omitted
+      // while the server holds no record, and a 'join' one our join seeded first.
       const sent = OWNER_FIELDS.map((field): [SpaceOwnerField, string | null | undefined] => [field, msg[SPACE_OWNER_FIELDS[field].key]]);
       // Unless ours is newer: an edit made while this Space was not the live one
       // never reached the server, so it PUSHES and that field's re-sync is
