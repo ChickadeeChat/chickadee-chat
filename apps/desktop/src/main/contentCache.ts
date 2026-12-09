@@ -77,8 +77,26 @@ export function createContentCache(
     return entries;
   }
 
+  const unlinking = new Map<string, Promise<void>>();
+
+  // Re-reads keep() now: a plan made before an await may name a file a caller has since listed.
   async function unlinkAll(names: readonly string[]): Promise<void> {
-    await Promise.all(names.map((name) => unlink(join(dir(), name)).catch(() => {})));
+    const kept = keep();
+    await Promise.all(
+      names.map((name) => {
+        const hash = cacheFileHash(name, exts);
+        if (hash !== null && (kept === 'all' || kept.has(hash))) return;
+        // After any earlier unlink of the same name, so the entry an add waits on settles last.
+        const done: Promise<void> = (unlinking.get(name) ?? Promise.resolve())
+          .then(() => unlink(join(dir(), name)))
+          .catch(() => {})
+          .finally(() => {
+            if (unlinking.get(name) === done) unlinking.delete(name);
+          });
+        unlinking.set(name, done);
+        return done;
+      }),
+    );
   }
 
   const partition = async () => partitionCache(await scan(), exts, keep());
@@ -110,6 +128,8 @@ export function createContentCache(
   /** Renames the temp onto its hash, or drops it when that file exists. Resolves with whether the file is new. */
   async function land(temp: string, hash: string, ext: string): Promise<boolean> {
     const finalPath = path(hash, ext);
+    // A deletion still in flight would take the file this add is about to report.
+    for (let pending; (pending = unlinking.get(`${hash}${ext}`)); ) await pending;
     const created = !existsSync(finalPath);
     if (created) {
       await rename(temp, finalPath);
@@ -179,7 +199,7 @@ export function createContentCache(
     async put(bytes: Uint8Array, ext: string): Promise<string | null> {
       const hash = await sha256Hex(bytes);
       // Content-addressed: identical bytes are already the same file.
-      if (existsSync(path(hash, ext))) return hash;
+      if (existsSync(path(hash, ext)) && !unlinking.has(`${hash}${ext}`)) return hash;
       const temp = tempPath();
       try {
         await writeFile(temp, bytes);
@@ -236,7 +256,7 @@ export function createContentCache(
       // BEFORE the scan, not after: a file added while the scan is in flight has
       // no entry yet, so planning against a newer keep set would report it
       // missing and delete its record out from under a successful add.
-      // Excluded, it counts as evictable and is far inside the TTL.
+      // The deletions re-read keep, so a file listed mid-scan survives them.
       const kept = keep();
       const plan = planCacheSweep(await scan(), exts, kept, Date.now(), policy);
       await unlinkAll(plan.unlink);

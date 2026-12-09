@@ -17,7 +17,34 @@ const env = vi.hoisted(() => ({
   /** Holds every hash until released, so a test can act while a write is being verified. */
   hashGate: null as Promise<void> | null,
   hashing: 0,
+  /** Hashes finished and async file writes finished: an add's last steps before it lands. */
+  hashed: 0,
+  written: 0,
+  /** Holds the unlink of a cache file (not a temp) until released. */
+  unlinkGate: null as Promise<void> | null,
+  /** Makes a held unlink fail without deleting. */
+  unlinkFails: false,
+  unlinkHeld: 0,
 }));
+
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs/promises')>();
+  return {
+    ...actual,
+    unlink: async (file: string) => {
+      if (env.unlinkGate && /[0-9a-f]{64}\.\w+$/.test(file)) {
+        env.unlinkHeld++;
+        await env.unlinkGate;
+        if (env.unlinkFails) throw new Error('locked');
+      }
+      return actual.unlink(file);
+    },
+    writeFile: async (...args: Parameters<typeof actual.writeFile>) => {
+      await actual.writeFile(...args);
+      env.written++;
+    },
+  };
+});
 
 vi.mock('./soundboardHash', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./soundboardHash')>();
@@ -25,7 +52,9 @@ vi.mock('./soundboardHash', async (importOriginal) => {
     sha256Hex: async (data: Uint8Array) => {
       env.hashing++;
       if (env.hashGate) await env.hashGate;
-      return actual.sha256Hex(data);
+      const hash = await actual.sha256Hex(data);
+      env.hashed++;
+      return hash;
     },
   };
 });
@@ -79,6 +108,11 @@ beforeEach(() => {
   env.userData = mkdtempSync(join(tmpdir(), 'chickadee-cc-'));
   env.hashGate = null;
   env.hashing = 0;
+  env.hashed = 0;
+  env.written = 0;
+  env.unlinkGate = null;
+  env.unlinkFails = false;
+  env.unlinkHeld = 0;
   mkdirSync(cacheDir(), { recursive: true });
 });
 
@@ -472,5 +506,98 @@ describe('kept hashes', () => {
     set.add(h('d'));
 
     expect(await swept).toEqual([h('c')]);
+  });
+});
+
+describe('deleting while a caller lists', () => {
+  const STALE = POLICY.ttlMs / DAY + 1;
+
+  it('discard leaves a hash the kept set names by then, and deletes one it no longer names', async () => {
+    const set = new Set<string>();
+    const cache = make(() => set);
+    place(`${h('5')}.webp`);
+    place(`${h('6')}.webp`);
+    set.add(h('5'));
+
+    await cache.discard([h('5'), h('6')]);
+
+    expect(listCache()).toEqual([`${h('5')}.webp`]);
+  });
+
+  it('init spares a file listed after it started, while its report is from before the scan', async () => {
+    const set = new Set<string>();
+    const cache = make(() => new Set(set));
+    place(`${h('5')}.webp`, 'image', STALE);
+
+    const swept = cache.init();
+    set.add(h('5'));
+
+    expect(await swept).toEqual([]);
+    expect(listCache()).toEqual([`${h('5')}.webp`]);
+  });
+
+  async function holdClear(cache: Cache, text: string) {
+    const file = `${sha(text)}.webp`;
+    place(file, text);
+    let release!: () => void;
+    env.unlinkGate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const clearing = cache.clear();
+    await vi.waitFor(() => expect(env.unlinkHeld).toBe(1));
+    return { file, release, clearing };
+  }
+
+  /** Waits for the add's last step before it lands; the add must still be pending then, held by the deletion. */
+  async function expectWaiting(adding: Promise<unknown>, ready: () => boolean): Promise<void> {
+    let settled = false;
+    const done = () => {
+      settled = true;
+    };
+    void adding.then(done, done);
+    await vi.waitFor(() => expect(ready()).toBe(true));
+    expect(settled).toBe(false);
+  }
+
+  it('putFile waits out a deletion of its file, then lands its own copy', async () => {
+    const cache = make();
+    const { file, release, clearing } = await holdClear(cache, 'pixels');
+
+    const adding = cache.putFile('.webp', async (temp) => writeFileSync(temp, 'pixels'));
+    await expectWaiting(adding, () => env.hashed === 1);
+    release();
+
+    expect((await adding).created).toBe(true);
+    await clearing;
+    expect(listCache()).toEqual([file]);
+    expect(readFileSync(cachePath(file), 'utf8')).toBe('pixels');
+  });
+
+  it('put waits out a deletion of its file, then lands its own copy', async () => {
+    const cache = make();
+    const { file, release, clearing } = await holdClear(cache, 'pixels');
+
+    const adding = cache.put(bytes('pixels'), '.webp');
+    await expectWaiting(adding, () => env.written === 1);
+    release();
+
+    expect(await adding).toBe(sha('pixels'));
+    await clearing;
+    expect(listCache()).toEqual([file]);
+    expect(readFileSync(cachePath(file), 'utf8')).toBe('pixels');
+  });
+
+  it('a deletion that fails leaves the file, so the add reports it as not created and leaves no temp', async () => {
+    const cache = make();
+    env.unlinkFails = true;
+    const { file, release, clearing } = await holdClear(cache, 'pixels');
+
+    const adding = cache.putFile('.webp', async (temp) => writeFileSync(temp, 'pixels'));
+    await expectWaiting(adding, () => env.hashed === 1);
+    release();
+
+    expect((await adding).created).toBe(false);
+    await clearing;
+    await vi.waitFor(() => expect(listCache()).toEqual([file]));
   });
 });
