@@ -2,10 +2,14 @@ import { randomUUID } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import {
   MAX_PEERS_HYBRID,
+  OWNER_FIELDS,
   SERVER_CLOSE_CODES,
+  SPACE_OWNER_FIELDS,
   evaluateRoomEntry,
   moveStatement,
   type ClientMessage,
+  type OwnerFieldKey,
+  type OwnerFieldRestore,
   type Peer,
   type PeerId,
   type Room,
@@ -16,6 +20,7 @@ import {
 import { countStat } from '../stats';
 import { logTag } from '../logTag';
 import {
+  OWNER_FIELD_STORES,
   arrive,
   broadcast,
   depart,
@@ -28,15 +33,11 @@ import {
   roomModeratorId,
   rooms,
   send,
-  spaceBanners,
   spaceChat,
-  spaceUiAccents,
   spaceBans,
   spaceLedgers,
   spaceConnections,
   spaceFallbacks,
-  spaceNames,
-  spaceNotes,
   markMoved,
   movedMark,
   spaceSwitches,
@@ -132,7 +133,7 @@ function buildPeer(id: PeerId, msg: Extract<ClientMessage, { type: 'join' }>): P
  */
 function seedStickySpaceState(conn: Connection, msg: Extract<ClientMessage, { type: 'join' }>): void {
   const spaceId = conn.space;
-  adoptSpaceSeed(spaceId, { ownerId: msg.ownerId, ownerChain: msg.ownerChain, rooms: msg.rooms, bannerBox: msg.bannerBox, uiAccentBox: msg.uiAccentBox }, conn);
+  adoptSpaceSeed(spaceId, msg, conn);
   // Demonstrably in use: refresh recency and evict a Space idle past STICKY_IDLE_EVICT_MS if over the cap.
   touchStickySpace(spaceId);
 }
@@ -160,6 +161,19 @@ function roomWelcome(conn: Connection, fullRoomId: RoomId | null, existingPeers:
   };
 }
 
+/** A 'join' field is always welcomed (null when unheld); an 'owner-seed' one only when held, the stored value, null included. */
+function ownerBoxesHeld<R extends OwnerFieldRestore>(spaceId: string, restore: R): Pick<Extract<ServerMessage, { type: 'welcome' }>, OwnerFieldKey<R>> {
+  const out: Record<string, string | null> = {};
+  for (const field of OWNER_FIELDS) {
+    const row = SPACE_OWNER_FIELDS[field];
+    const { map } = OWNER_FIELD_STORES[field];
+    if (row.restore !== restore) continue;
+    if (restore === 'join') out[row.key] = map.get(spaceId) ?? null;
+    else if (map.has(spaceId)) out[row.key] = map.get(spaceId)!;
+  }
+  return out as Pick<Extract<ServerMessage, { type: 'welcome' }>, OwnerFieldKey<R>>;
+}
+
 /** The joiner persists the ban list, so a future owner can re-seed it after a
  *  server restart. */
 function sendWelcome(
@@ -175,16 +189,14 @@ function sendWelcome(
     ...roomWelcome(conn, fullRoomId, existingPeers, spaceRooms),
     ownerId: spaceOwners.get(spaceId) ?? null,
     ...ownerChainOf(spaceId),
-    bannerBox: spaceBanners.get(spaceId) ?? null,
-    uiAccentBox: spaceUiAccents.get(spaceId) ?? null,
+    ...ownerBoxesHeld(spaceId, 'join'),
     lockedRooms: [...roomLocks.keys()].filter((id) => id.startsWith(spacePrefix)).map((id) => id.slice(spacePrefix.length)),
     // From here on each field is omitted when the server holds no record: the
     // client saves a welcome before seeding from its record, so a post-restart
     // default would overwrite the very value a re-seed has to restore.
     ...(spaceBanList ? { bannedUsers: [...spaceBanList.entries()].map(([uid, nameBox]) => ({ userId: uid, nameBox })) } : {}),
     ...(spaceFallbacks.has(spaceId) ? { fallbackSignalingUrls: spaceFallbacks.get(spaceId)! } : {}),
-    ...(spaceNames.has(spaceId) ? { spaceNameBox: spaceNames.get(spaceId)! } : {}),
-    ...(spaceNotes.has(spaceId) ? { noteBox: spaceNotes.get(spaceId)! } : {}),
+    ...ownerBoxesHeld(spaceId, 'owner-seed'),
     ...(spaceSwitches.has(spaceId) ? { spaceSwitches: spaceSwitches.get(spaceId)! } : {}),
     // Always present, so a client knows this server takes ledgers even when it holds none.
     ledger: spaceLedgers.get(spaceId) ?? null,

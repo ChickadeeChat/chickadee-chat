@@ -1,5 +1,5 @@
 import type { WebSocket } from 'ws';
-import { CHAT_REPLAY_MAX, MAX_OWNER_CHAIN, ROLL_POLICY, SOURCE_URL, ownerHead, pruneRateStates, takeToken, type ChatReplay, type LineReplay, type MovedMark, type OwnerLink, type Peer, type PeerId, type RateState, type RollReplay, type Room, type RoomFeature, type RoomId, type ServerMessage, type SpaceLedger, type SpacePresence, type SpaceSwitch, type SpaceSwitches } from '@chickadee/shared';
+import { CHAT_REPLAY_MAX, MAX_OWNER_CHAIN, ROLL_POLICY, SOURCE_URL, ownerHead, pruneRateStates, takeToken, type ChatReplay, type LineReplay, type MovedMark, type OwnerLink, type Peer, type PeerId, type RateState, type RollReplay, type Room, type RoomFeature, type RoomId, type ServerMessage, type SpaceLedger, type SpaceOwnerField, type SpacePresence, type SpaceSwitch, type SpaceSwitches } from '@chickadee/shared';
 import { MAX_BUFFERED_BYTES, MAX_CONNECTIONS, MAX_IDENTITIES_PER_SPACE, MAX_STICKY_BANNERS, MAX_STICKY_SPACE_CHATS, MAX_STICKY_SPACES, STICKY_IDLE_EVICT_MS } from './config';
 import { bumpRateWindow, planLruEvictions, type RateWindow } from './logic';
 import { logTag } from './logTag';
@@ -105,7 +105,7 @@ export const spaceNotes = new Map<string, string | null>();
  * sockets open at that instant: without a record here, a member offline at the
  * time has nothing to re-sync from and keeps the old name forever.
  */
-export const spaceNames = new Map<string, string>();
+export const spaceNames = new Map<string, string | null>();
 
 /** space id -> banned userId -> their sealed name box at ban time. The owner's client re-seeds it after a restart. */
 export const spaceBans = new Map<string, Map<string, string>>();
@@ -179,7 +179,7 @@ export function writeFallbacks(spaceId: string, urls: string[]): void {
   serverInfo.changed(spaceId);
 }
 
-export function writeSpaceName(spaceId: string, box: string): void {
+export function writeSpaceName(spaceId: string, box: string | null): void {
   spaceNames.set(spaceId, box);
   serverInfo.changed(spaceId);
 }
@@ -516,6 +516,14 @@ export function rememberBanner(spaceId: string, box: string | null): void {
   trimBanners();
   serverInfo.changed(spaceId);
 }
+
+/** Each owner field's map and its one writer: write through `write`, never `map.set`. */
+export const OWNER_FIELD_STORES: { [F in SpaceOwnerField]: { map: Map<string, string | null>; write: (spaceId: string, box: string | null) => void } } = {
+  name: { map: spaceNames, write: writeSpaceName },
+  bannerDataUrl: { map: spaceBanners, write: rememberBanner },
+  uiAccentColor: { map: spaceUiAccents, write: rememberUiAccent },
+  note: { map: spaceNotes, write: writeSpaceNote },
+};
 
 function trimSpaceChats(): void {
   for (const evicted of planLruEvictions(spaceChat.keys(), spaceChat.size, MAX_STICKY_SPACE_CHATS, isSpaceIdle)) {

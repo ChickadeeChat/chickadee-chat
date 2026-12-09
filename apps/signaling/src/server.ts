@@ -2,13 +2,13 @@ import { STATUS_CODES } from 'node:http';
 import type { Socket } from 'node:net';
 import { createServer } from 'node:https';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { SOURCE_URL, parseClientMessage, type SpaceSeed, type SpaceSnapshot } from '@chickadee/shared';
+import { OWNER_FIELDS, SOURCE_URL, SPACE_OWNER_FIELDS, parseClientMessage, type SpaceSeed, type SpaceSnapshot } from '@chickadee/shared';
 import {
   MAX_CONNECTIONS,
   MAX_WS_PAYLOAD,
   type SignalingConfig,
 } from './config';
-import { isKnownSpace, resetState, serverInfo, spaceBanners, spaceConnections, spaceFallbacks, spaceLedgers, spaceNames, spaceOwnerChains, spaceOwners, spaceNotes, spaceRoomsRev, spaceUiAccents, spaces as roomLists, touchStickySpace } from './state';
+import { OWNER_FIELD_STORES, isKnownSpace, resetState, serverInfo, spaceConnections, spaceFallbacks, spaceLedgers, spaceOwnerChains, spaceOwners, spaceRoomsRev, spaces as roomLists, touchStickySpace } from './state';
 import { isLoopbackAddress, resolveClientIp } from './logic';
 import { createConnectionGuards } from './guards';
 import { adoptLedger, setSpaceFallbacks } from './handlers/moderation';
@@ -186,19 +186,16 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
     forget(spaceId) {
       roomLists.delete(spaceId);
       spaceRoomsRev.delete(spaceId);
-      spaceNames.delete(spaceId);
-      spaceBanners.delete(spaceId);
-      spaceUiAccents.delete(spaceId);
-      spaceNotes.delete(spaceId);
+      for (const { map } of Object.values(OWNER_FIELD_STORES)) map.delete(spaceId);
     },
     seed(spaces) {
       for (const seed of spaces) {
-        const { id, ownerId, ownerChain, rooms } = seed;
+        const { id, ownerId, ownerChain, ledger, ...rest } = seed;
         touchStickySpace(id);
         adoptSpaceSeed(id, { ownerId, ownerChain });
         // The ledger needs the recorded owner first, and its composed backups must be held before the seeded list is considered.
-        if (seed.ledger) adoptLedger(id, seed.ledger, false);
-        adoptSpaceSeed(id, { fallbackUrls: seed.fallbackUrls, spaceNameBox: seed.spaceNameBox, noteBox: seed.noteBox, rooms, bannerBox: seed.bannerBox, uiAccentBox: seed.uiAccentBox });
+        if (ledger) adoptLedger(id, ledger, false);
+        adoptSpaceSeed(id, rest);
       }
     },
     snapshot(id) {
@@ -212,10 +209,7 @@ export function startSignalingServer(config: SignalingConfig): RunningSignalingS
         ...(ledger ? { ledger } : {}),
         fallbackUrls: spaceFallbacks.get(id) ?? [],
         rooms: roomLists.get(id) ?? [],
-        spaceNameBox: spaceNames.get(id),
-        bannerBox: spaceBanners.get(id),
-        uiAccentBox: spaceUiAccents.has(id) ? spaceUiAccents.get(id)! : undefined,
-        noteBox: spaceNotes.has(id) ? spaceNotes.get(id)! : undefined,
+        ...Object.fromEntries(OWNER_FIELDS.map((f) => [SPACE_OWNER_FIELDS[f].key, OWNER_FIELD_STORES[f].map.get(id)])),
       };
     },
     setFallbacks(spaceId, urls) {

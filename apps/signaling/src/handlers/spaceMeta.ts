@@ -1,5 +1,5 @@
-import type { Room } from '@chickadee/shared';
-import { broadcastSpace, rememberBanner, rememberUiAccent, roomChat, rooms, send, serverInfo, spaceOwners, ownerChainOf, recordOwner, spaceRoomsRev, spaces, writeRoomList, writeSpaceName, writeSpaceNote, type Connection } from '../state';
+import { SPACE_OWNER_FIELDS, type Room, type SpaceOwnerField } from '@chickadee/shared';
+import { OWNER_FIELD_STORES, broadcastSpace, roomChat, rooms, send, serverInfo, spaceOwners, ownerChainOf, recordOwner, spaceRoomsRev, spaces, writeRoomList, type Connection } from '../state';
 import { evaluateRoomsUpdate } from '../logic';
 import { logTag } from '../logTag';
 import { handleJoinRoom } from './room';
@@ -43,21 +43,19 @@ export function handleUpdateRooms(conn: Connection, roomsList: Room[], builtOn: 
 }
 
 /**
- * Owner-gated, silent no-op on deny. A rename keeps the Space id (invite code),
- * so it can't strand offline members or shared invite codes on a diverged copy;
- * only a move changes the id. An unowned space stays un-renamable until someone claims it.
- *
- * Stored before broadcasting: the broadcast reaches only the sockets open right
- * now, so the record is what lets `welcome` re-sync everyone else on their next
- * connect. Sticky like the owner and banner: a Space emptying overnight must
- * not revert its name.
+ * Owner-gated, silent no-op on deny: a deterrent, not a security boundary. A rename keeps the
+ * Space id (invite code), so only a move changes it. Stored before broadcasting: the broadcast
+ * reaches only the sockets open now, and the record is what lets `welcome` re-sync everyone else.
  */
-export function handleRenameSpace(conn: Connection, box: string): void {
+export function handleSetOwnerField(conn: Connection, field: SpaceOwnerField, box: string | null): void {
   const spaceId = conn.space;
   if (spaceOwners.get(spaceId) !== conn.peer.userId || onBackup(spaceId)) return;
-  writeSpaceName(spaceId, box);
-  broadcastSpace(spaceId, { type: 'space-renamed', spaceId, box }, conn);
-  console.log(`[space-rename] space ${logTag(spaceId)} renamed by ${logTag(conn.peer.userId)}`);
+  OWNER_FIELD_STORES[field].write(spaceId, box);
+  const state = SPACE_OWNER_FIELDS[field].state(spaceId, box, conn.peer.userId);
+  // Name-only quirk, pinned by ownerFields.test.ts until a later commit drops it: its confirmation skips the sender.
+  if (state) broadcastSpace(spaceId, state, field === 'name' ? conn : undefined);
+  // Name-only quirk, same: no other field logs.
+  if (field === 'name') console.log(`[space-rename] space ${logTag(spaceId)} renamed by ${logTag(conn.peer.userId)}`);
 }
 
 /**
@@ -75,26 +73,3 @@ export function handleClaimOwnership(conn: Connection): void {
   broadcastSpace(spaceId, { type: 'owner-state', spaceId, ownerId: spaceOwners.get(spaceId)!, ...ownerChainOf(spaceId) });
 }
 
-/** Owner-gated, silent no-op on deny: a deterrent, not a security boundary. */
-export function handleSetBanner(conn: Connection, box: string | null): void {
-  const spaceId = conn.space;
-  if (spaceOwners.get(spaceId) !== conn.peer.userId || onBackup(spaceId)) return;
-  rememberBanner(spaceId, box);
-  broadcastSpace(spaceId, { type: 'banner-state', spaceId, box, updatedBy: conn.peer.userId });
-}
-
-/** Owner-gated, silent no-op on deny. */
-export function handleSetSpaceNote(conn: Connection, box: string | null): void {
-  const spaceId = conn.space;
-  if (spaceOwners.get(spaceId) !== conn.peer.userId || onBackup(spaceId)) return;
-  writeSpaceNote(spaceId, box);
-  broadcastSpace(spaceId, { type: 'space-note-state', spaceId, box, updatedBy: conn.peer.userId });
-}
-
-/** Owner-gated, silent no-op on deny. */
-export function handleSetSpaceUiAccent(conn: Connection, box: string | null): void {
-  const spaceId = conn.space;
-  if (spaceOwners.get(spaceId) !== conn.peer.userId || onBackup(spaceId)) return;
-  rememberUiAccent(spaceId, box);
-  broadcastSpace(spaceId, { type: 'space-ui-accent-state', spaceId, box, updatedBy: conn.peer.userId });
-}

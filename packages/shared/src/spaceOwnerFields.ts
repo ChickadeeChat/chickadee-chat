@@ -1,5 +1,5 @@
 import type { NonMirrorMessage } from './peerMirrors';
-import type { ServerMessage } from './protocol';
+import type { ClientMessage, ServerMessage } from './protocol';
 import { SEALED_BANNER_MAX_LEN, SEALED_NOTE_MAX_LEN, SEALED_TEXT_MAX_LEN, sanitizeSealedBox, wireCap } from './sanitize';
 import type { SpaceInfo, SpaceOwnerField } from './settings';
 
@@ -88,4 +88,10 @@ export function ownerBoxesFor<R extends OwnerFieldRestore>(boxes: SpaceInfo['box
 export function ownerStateOf(msg: ServerMessage): { field: SpaceOwnerField; spaceId: string; box: string | null } | null {
   const field = OWNER_FIELDS.find((f) => SPACE_OWNER_FIELDS[f].stateType === msg.type);
   return field && 'spaceId' in msg && 'box' in msg ? { field, spaceId: msg.spaceId, box: msg.box } : null;
+}
+
+/** The owner field a set message writes, with its box. */
+export function ownerSetOf(msg: ClientMessage): { field: SpaceOwnerField; box: string | null } | null {
+  const field = OWNER_FIELDS.find((f) => SPACE_OWNER_FIELDS[f].setType === msg.type);
+  return field && 'box' in msg ? { field, box: msg.box } : null;
 }

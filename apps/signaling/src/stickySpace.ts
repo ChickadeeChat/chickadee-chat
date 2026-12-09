@@ -1,34 +1,27 @@
-import { isIdentityKey, type OwnerLink, type SpaceSeed } from '@chickadee/shared';
+import { OWNER_FIELDS, SPACE_OWNER_FIELDS, isIdentityKey, type OwnerFieldKey, type OwnerLink, type SpaceSeed } from '@chickadee/shared';
 import { chainReaches } from './identity';
 import { logTag } from './logTag';
 import {
+  OWNER_FIELD_STORES,
   broadcastSpace,
   ownerChainOf,
   recordOwner,
   recordedOwner,
-  rememberBanner,
-  rememberUiAccent,
   seedRoomList,
-  spaceBanners,
   spaceFallbacks,
-  spaceNames,
-  spaceNotes,
   spaceOwnerChains,
-  spaceUiAccents,
   spaces,
   writeFallbacks,
-  writeSpaceName,
-  writeSpaceNote,
   type Connection,
 } from './state';
 
-export type SpaceSeedParts = Partial<Pick<SpaceSeed, 'ownerId' | 'ownerChain' | 'rooms' | 'bannerBox' | 'uiAccentBox' | 'fallbackUrls' | 'spaceNameBox' | 'noteBox'>>;
+export type SpaceSeedParts = Partial<Pick<SpaceSeed, 'ownerId' | 'ownerChain' | 'rooms' | 'fallbackUrls' | OwnerFieldKey>>;
 
 /**
  * Applies each part by its own rule; an omitted part does nothing. The owner is seeded when the Space has none and
  * moved along newer verified hand-overs when it has one. Every other part is adopted only where the server holds no
  * record, which after a restart is exactly what a seed restores, so a duplicate or late seed changes nothing.
- * Only the backup list (when non-empty), the name, the note and an advanced owner are broadcast.
+ * Only the backup list (when non-empty), the owner-seeded fields (name, note) and an advanced owner are broadcast.
  */
 export function adoptSpaceSeed(spaceId: string, parts: SpaceSeedParts, except?: Connection): void {
   adoptOwner(spaceId, parts.ownerId, parts.ownerChain ?? [], except);
@@ -41,18 +34,18 @@ export function adoptSpaceSeed(spaceId: string, parts: SpaceSeedParts, except?: 
     if (parts.fallbackUrls.length > 0) broadcastSpace(spaceId, { type: 'space-fallbacks-state', spaceId, urls: parts.fallbackUrls });
     adopted.push('fallbacks');
   }
-  // Owner-only, unlike the banner's any-joiner reseed: the owner set the name,
-  // so the owner's copy is the one that cannot be a joiner's placeholder.
-  if (!spaceNames.has(spaceId) && parts.spaceNameBox) {
-    writeSpaceName(spaceId, parts.spaceNameBox);
-    broadcastSpace(spaceId, { type: 'space-renamed', spaceId, box: parts.spaceNameBox });
-    adopted.push('name');
-  }
-  // Owner-only like the name: any member holds the Space key, so a member's copy could be one the owner never wrote.
-  if (!spaceNotes.has(spaceId) && parts.noteBox) {
-    writeSpaceNote(spaceId, parts.noteBox);
-    broadcastSpace(spaceId, { type: 'space-note-state', spaceId, box: parts.noteBox, updatedBy: recordedOwner(spaceId)?.ownerId ?? '' });
-    adopted.push('note');
+  // An 'owner-seed' row comes only from the owner: a member's copy may be one the owner never wrote or predate a rename.
+  // A 'join' row is adopted from any joiner, silently: banner eviction relies on the next joiner re-seeding it.
+  for (const field of OWNER_FIELDS) {
+    const row = SPACE_OWNER_FIELDS[field];
+    const { map, write } = OWNER_FIELD_STORES[field];
+    const box = parts[row.key];
+    if (map.has(spaceId) || !box) continue;
+    write(spaceId, box);
+    if (row.restore !== 'owner-seed') continue;
+    const state = row.state(spaceId, box, recordedOwner(spaceId)?.ownerId ?? '');
+    if (state) broadcastSpace(spaceId, state);
+    adopted.push(field);
   }
   if (adopted.length > 0) {
     console.log(`[seed-moderation] space ${logTag(spaceId)} restored ${adopted.join(', ')} from owner's persisted copy`);
@@ -60,10 +53,6 @@ export function adoptSpaceSeed(spaceId: string, parts: SpaceSeedParts, except?: 
 
   // The list carries saved settings, so a stale copy wins only right after a restart.
   if (!spaces.has(spaceId) && parts.rooms && parts.rooms.length > 0) seedRoomList(spaceId, parts.rooms);
-
-  // Adopt-if-absent, and only a non-null box.
-  if (!spaceBanners.has(spaceId) && parts.bannerBox != null) rememberBanner(spaceId, parts.bannerBox);
-  if (!spaceUiAccents.has(spaceId) && parts.uiAccentBox != null) rememberUiAccent(spaceId, parts.uiAccentBox);
 }
 
 /**
