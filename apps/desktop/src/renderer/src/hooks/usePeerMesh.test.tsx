@@ -1398,6 +1398,23 @@ describe('re-home across a signaling host change', () => {
     expect(sent).toContainEqual(expect.objectContaining({ type: 'answer', to: 'a2' }));
   });
 
+  it('keeps the carried list itself when an uncarried link closes', async () => {
+    const { deliver, setPeers } = await connectedThenLost([rh('a')]);
+    deliver(freshWelcome([plain('b')], 'self-2'));
+    await settle();
+    setPeers([plain('b')]);
+    setStatus('connected');
+    const carried = readRemoteMedia().carried;
+    expect(carried.map((c) => c.id)).toEqual(['a']);
+    expect(FakePeerConnection.instances).toHaveLength(2);
+
+    deliver({ type: 'peer-left', peerId: 'b' } as unknown as ServerMessage);
+    await settle();
+
+    expect(FakePeerConnection.instances[1]!.closed).toBe(true);
+    expect(readRemoteMedia().carried).toBe(carried);
+  });
+
   it('closes a carried link once the grace passes', async () => {
     vi.useFakeTimers();
     const { deliver } = await connectedThenLost([rh('a')]);
