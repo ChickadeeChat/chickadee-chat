@@ -32,6 +32,8 @@ const env = vi.hoisted(() => ({
   gate: null as Promise<void> | null,
   /** Every folder an export revealed. */
   revealed: [] as string[],
+  /** Every file given Mark-of-the-Web. */
+  marked: [] as string[],
   /** Makes renameSync fail like a file another process holds. */
   locked: false,
   /** Holds every temp-file unlink until released. */
@@ -64,7 +66,12 @@ vi.mock('electron', () => ({
   shell: { showItemInFolder: (path: string) => env.revealed.push(path) },
 }));
 
-vi.mock('./fileTransfer', () => ({ autoSaveDir: () => env.userData }));
+vi.mock('./fileTransfer', () => ({
+  autoSaveDir: () => env.userData,
+  markOfTheWeb: async (path: string) => {
+    env.marked.push(path);
+  },
+}));
 
 vi.mock('./ipcHandle', () => ({
   handleInvoke: (channel: string, handler: (...args: unknown[]) => unknown) => {
@@ -176,6 +183,7 @@ async function setup(seed?: Library | string, prepare?: () => void) {
   env.gate = null;
   env.tempUnlinkGate = null;
   env.revealed = [];
+  env.marked = [];
   pushes.length = 0;
   mkdirSync(join(env.userData, 'soundboard-cache'), { recursive: true });
   if (seed !== undefined) {
@@ -766,6 +774,7 @@ describe('export', () => {
     expect(readFileSync(join(out, 'My sounds (2)', 'g1', 'Horn.mp3'), 'utf8')).toBe('audio');
     expect(readdirSync(join(out, 'My sounds'))).toEqual([]);
     expect(env.revealed).toEqual([join(out, 'My sounds (2)')]);
+    expect(env.marked).toEqual([join(out, 'My sounds (2)', 'g1', 'Horn.mp3')]);
   });
 
   it('counts a synced clip that is not on disk as skipped, and leaves no folder when nothing copied', async () => {
@@ -788,6 +797,7 @@ describe('export', () => {
     expect(await exportClips({ kind: 'clip', hash: A })).toEqual({ exported: 1, skipped: 0 });
     expect(readFileSync(dest, 'utf8')).toBe('audio');
     expect(env.revealed).toEqual([dest]);
+    expect(env.marked).toEqual([dest]);
   });
 
   it('returns null for a cancelled save or an unknown clip, writing nothing', async () => {

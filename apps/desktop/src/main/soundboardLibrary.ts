@@ -35,7 +35,7 @@ import {
 } from './soundboardLibraryLogic';
 import { importErrorMessage, transcodeClip } from './soundboardTranscode';
 import { createContentCache } from './contentCache';
-import { autoSaveDir } from './fileTransfer';
+import { autoSaveDir, markOfTheWeb } from './fileTransfer';
 import { availableDirName } from './fileTransferLogic';
 import { handleInvoke } from './ipcHandle';
 import { loadJsonStore } from './jsonStore';
@@ -316,6 +316,7 @@ export function configureSoundboard(): Promise<void> {
       } catch {
         return { exported: 0, skipped: 1 };
       }
+      await markOfTheWeb(filePath);
       shell.showItemInFolder(filePath);
       return { exported: 1, skipped: 0 };
     }
@@ -335,6 +336,7 @@ export function configureSoundboard(): Promise<void> {
       try {
         await mkdir(dirname(dest), { recursive: true });
         await copyFile(clips.path(hash), dest);
+        await markOfTheWeb(dest);
         exported++;
       } catch {
         // A synced clip still on its way, or one swept since it was advertised.
