@@ -82,10 +82,13 @@ export type Where = 'here' | 'community' | 'custom' | 'none';
 
 export const WHERE_LABEL: Record<Where, string> = { here: 'This PC', community: 'Community', custom: 'Custom', none: 'No server' };
 
-export function whereItLives(space: Pick<SpaceInfo, 'hosted' | 'customSignalingUrl'>, servers?: readonly CommunityServer[] | null): Where {
+/** undefined: a pinned Space before the community list has answered. */
+export function whereItLives(space: Pick<SpaceInfo, 'hosted' | 'customSignalingUrl'>, servers?: readonly CommunityServer[] | null): Where | undefined {
   if (space.hosted) return 'here';
-  if (!space.customSignalingUrl) return 'none';
-  return servers?.some((s) => s.url === normalizeEndpoint(space.customSignalingUrl!)) ? 'community' : 'custom';
+  const url = space.customSignalingUrl;
+  if (!url) return 'none';
+  if (!servers) return undefined;
+  return servers.some((s) => s.url === normalizeEndpoint(url)) ? 'community' : 'custom';
 }
 
 function serverFields(server: 'here' | string, backups?: string[]): Partial<SpaceInfo> {

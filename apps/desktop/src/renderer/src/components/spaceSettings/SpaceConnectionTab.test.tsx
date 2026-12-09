@@ -8,14 +8,17 @@ const SERVERS = vi.hoisted(() => [
   { name: 'Beta', url: 'wss://beta.example', backups: [] as string[] },
 ]);
 
+const communityServers = vi.hoisted(() => vi.fn(async () => SERVERS));
+
 vi.hoisted(() => {
   (window as unknown as { chickadee: unknown }).chickadee = {
     communityListHost: 'list.example',
-    communityServers: async () => SERVERS,
+    communityServers,
   };
 });
 
 import { SpaceConnectionTab } from './SpaceConnectionTab';
+import { resetCommunityServers } from '../../lib/communityServers';
 import { readOpenModal, resetModals } from '../../lib/modals';
 import type { SeenPeer, SeenSpacePresence } from '../../lib/peerBoxes';
 import { resetPresence, writePresence } from '../../lib/presence';
@@ -280,5 +283,22 @@ describe('SpaceConnectionTab: where it lives', () => {
       expect(screen.queryByLabelText('Join secret')).toBeNull();
       cleanup();
     }
+  });
+
+  it('never asks main for the list of a hosted Space', () => {
+    resetCommunityServers();
+    setup({ hosted: true });
+    expect(communityServers).not.toHaveBeenCalled();
+  });
+
+  it('shows no field and no segment for a pinned Space while the list has not answered', () => {
+    resetCommunityServers();
+    communityServers.mockImplementationOnce(() => new Promise(() => {}));
+    setup({ customSignalingUrl: 'wss://alpha.example' });
+    expect(communityServers).toHaveBeenCalledTimes(1);
+    for (const name of ['This PC', 'Community', 'Custom']) expect(screen.getByRole('button', { name }).className).not.toContain('seg-btn--active');
+    expect(screen.queryByLabelText('Signaling server URL')).toBeNull();
+    expect(screen.queryByText('No server yet')).toBeNull();
+    resetCommunityServers();
   });
 });

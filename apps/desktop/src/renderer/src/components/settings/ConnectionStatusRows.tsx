@@ -1,12 +1,11 @@
 import { Check, CircleAlert } from 'lucide-react';
 import { endpointLabel, fingerprintOf } from '@chickadee/shared';
-import { useCommunityServers } from '../../lib/communityServers';
+import { useWhereItLives } from '../../lib/communityServers';
 import { onBackupHost } from '../../lib/presence';
 import { SettingsRow } from './SettingsRow';
 import { usePresence } from '../../hooks/usePresence';
 import { useSetting } from '../../hooks/useSetting';
 import { useLocalHost } from '../../lib/localHost';
-import { whereItLives } from '../../lib/spaces';
 import { ROWS } from './settingsRows';
 import type { HostReach } from '../../../../ipc/channels';
 
@@ -51,8 +50,7 @@ export function SignalingStatusRow(): React.JSX.Element {
   const [activeSpaceId] = useSetting('activeSpaceId');
   const activeSpace = spaces.find((space) => space.id === activeSpaceId);
   const activeHosted = !!activeSpace?.hosted;
-  const servers = useCommunityServers();
-  const where = activeSpace && whereItLives(activeSpace, servers);
+  const where = useWhereItLives(activeSpace);
   const [{ fp: ownFp }] = useSetting('hostTls');
   const fp = fingerprintOf(signalingEndpoint);
   const hostUserId = activeSpace?.ledger?.hosts.flatMap((h) => ('fp' in h && h.fp === fp ? [h.userId] : []))[0];

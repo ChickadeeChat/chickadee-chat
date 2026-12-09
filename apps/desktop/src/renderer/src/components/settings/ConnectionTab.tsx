@@ -5,14 +5,14 @@ import { SettingsRow } from './SettingsRow';
 import { HostErrorRow, HostReachRow, SignalingStatusRow } from './ConnectionStatusRows';
 import { ToggleRow } from './ToggleRow';
 import { SettingsCard } from './SettingsCard';
-import { useCommunityServers } from '../../lib/communityServers';
+import { useWhereItLives } from '../../lib/communityServers';
 import { useDraft } from '../../hooks/useDraft';
 import { usePresence } from '../../hooks/usePresence';
 import { useSetting } from '../../hooks/useSetting';
 import { copyText } from '../../lib/clipboard';
 import { refreshLocalHost, useLocalHost } from '../../lib/localHost';
 import { openModal } from '../../lib/modals';
-import { WHERE_LABEL, whereItLives } from '../../lib/spaces';
+import { WHERE_LABEL } from '../../lib/spaces';
 import { checkNetwork, useNatVerdict, type NatVerdict } from '../../lib/natCheck';
 import { ROWS } from './settingsRows';
 
@@ -30,13 +30,12 @@ const NAT_HINT: Partial<Record<NatVerdict, string>> = {
 };
 
 export function ConnectionTab(): React.JSX.Element {
-  const servers = useCommunityServers();
   // '' when the connected server sent none.
   const sourceUrl = usePresence((p) => p.sourceUrl);
   const [spaces] = useSetting('spaces');
   const [activeSpaceId] = useSetting('activeSpaceId');
   const activeSpace = spaces.find((space) => space.id === activeSpaceId);
-  const where = activeSpace && whereItLives(activeSpace, servers);
+  const where = useWhereItLives(activeSpace);
   const addr = activeSpace?.customSignalingUrl;
   const backupCount = activeSpace?.fallbackSignalingUrls?.length ?? 0;
   const host = useLocalHost();
@@ -77,13 +76,17 @@ export function ConnectionTab(): React.JSX.Element {
       <SettingsCard id="section-connection-status" wide>
         <SignalingStatusRow />
 
-        {activeSpace && where && (
+        {activeSpace && (
           <SettingsRow
             row={ROWS.spaceWhere}
             hint={`${backupCount || 'No'} backup server${backupCount === 1 ? '' : 's'} · set in Space Settings`}
           >
             <span className="hint">
-              {where !== 'here' && addr ? `${WHERE_LABEL[where]} · ${endpointLabel(addr)}` : WHERE_LABEL[where]}
+              {where === undefined
+                ? endpointLabel(addr ?? '')
+                : where !== 'here' && addr
+                  ? `${WHERE_LABEL[where]} · ${endpointLabel(addr)}`
+                  : WHERE_LABEL[where]}
             </span>
             <button className="seg-btn" onClick={() => openModal({ kind: 'spaceSettings', spaceId: activeSpace.id, tab: 'connection' })}>
               Open Space Settings

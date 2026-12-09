@@ -227,7 +227,8 @@ describe('whereItLives', () => {
   it('reads a listed pin as community, an unlisted one as custom, and no address as none', () => {
     expect(spaces.whereItLives({ customSignalingUrl: 'wss://alpha.example/' }, SERVERS)).toBe('community');
     expect(spaces.whereItLives({ customSignalingUrl: 'wss://own.example' }, SERVERS)).toBe('custom');
-    expect(spaces.whereItLives({ customSignalingUrl: 'wss://alpha.example' }, null)).toBe('custom');
+    expect(spaces.whereItLives({ customSignalingUrl: 'wss://alpha.example' }, null)).toBeUndefined();
+    expect(spaces.whereItLives({ customSignalingUrl: 'wss://alpha.example' })).toBeUndefined();
     expect(spaces.whereItLives({})).toBe('none');
     expect(spaces.whereItLives({ customSignalingUrl: '' }, SERVERS)).toBe('none');
     expect(spaces.whereItLives({ hosted: true }, SERVERS)).toBe('here');

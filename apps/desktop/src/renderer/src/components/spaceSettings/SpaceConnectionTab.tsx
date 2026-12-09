@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { MAX_SPACE_HOSTS, backupListWriter, fingerprintOf, grantHost, isIdentityKey, ledgerGrants, normalizeEndpoint, servesSpace, signalingUrlError, type SpaceInfo } from '@chickadee/shared';
-import { useCommunityServers } from '../../lib/communityServers';
+import { useCommunityServers, useWhereItLives } from '../../lib/communityServers';
 import { CommunityServerSelect } from '../CommunityServerSelect';
 import { useDraft } from '../../hooks/useDraft';
 import { usePresence } from '../../hooks/usePresence';
@@ -15,7 +15,7 @@ import { SettingsCard } from '../settings/SettingsCard';
 import { HostErrorRow, HostReachRow, SignalingStatusRow, MOVED_HINT } from '../settings/ConnectionStatusRows';
 import { openModal } from '../../lib/modals';
 import { canMakePrimary, writeGrant, writePrimary, writeRevoke } from '../../lib/spaceLedger';
-import { WHERE_LABEL, editSpace, homeOf, saveSpaceFallbacks, setBackupHost, setSpaceServer, whereItLives, type Where } from '../../lib/spaces';
+import { WHERE_LABEL, editSpace, homeOf, saveSpaceFallbacks, setBackupHost, setSpaceServer, type Where } from '../../lib/spaces';
 
 // The config never changes at run time.
 const hasCommunity = !!window.chickadee?.communityListHost;
@@ -40,9 +40,9 @@ export function SpaceConnectionTab({ space, isOwner, isLive, isActive }: SpaceCo
   const onBackup = isLive && !onOwnHost(homeOf(space), endpoint);
   const [picked, setPicked] = useState<'community' | 'custom' | null>(null);
   const [moved, setMoved] = useState<string | null>(null);
-  const servers = useCommunityServers();
-  const saved = whereItLives(space, servers);
+  const saved = useWhereItLives(space);
   const where = picked ?? saved;
+  const servers = useCommunityServers(where === 'community');
   const serves = servesSpace(space, store.getUserId(), readSetting('hostTls').fp);
   const writer = backupListWriter(space);
 
@@ -99,7 +99,7 @@ export function SpaceConnectionTab({ space, isOwner, isLive, isActive }: SpaceCo
       <SettingsCard title="Signaling">
         <SettingsRow label="Where it lives" hint={moved ?? (where === 'none' ? 'No server yet' : undefined)}>
           <SegmentedGroup
-            // 'none' matches no option, so no segment reads as selected.
+            // 'none' and unknown match no option, so no segment reads as selected.
             value={where as Exclude<Where, 'none'>}
             onChange={choose}
             options={[
@@ -140,7 +140,7 @@ export function SpaceConnectionTab({ space, isOwner, isLive, isActive }: SpaceCo
           </SettingsRow>
         )}
 
-        {(where === 'custom' || !!space.joinSecret) && fingerprintOf(space.customSignalingUrl ?? '') === null && (
+        {(where === 'custom' || !!space.joinSecret) &&fingerprintOf(space.customSignalingUrl ?? '') === null && (
           <SettingsRow
             label="Join secret"
             hint="Only needed if whoever runs this signaling server set one."
