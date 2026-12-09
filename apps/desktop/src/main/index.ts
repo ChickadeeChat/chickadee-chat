@@ -134,7 +134,7 @@ let hostNoticeShown = false;
 // The args make a login-item launch a background one: with host-only it opens no window.
 const LOGIN_ITEM_ARGS = ['--background'];
 
-/** What a new document, and a window that is gone, both leave open in main. */
+/** What a new document, a crashed renderer awaiting its prompt, and a window that is gone leave open in main. */
 function releaseRendererHolds(): void {
   closeStageWindow();
   closeSharedFolderHandles();
@@ -257,6 +257,8 @@ function createWindow({ minimize = getSettings().startMinimized }: { minimize?: 
     const action = rendererRecovery(reason, Date.now(), lastReloadAt);
     if (action === 'reload') reload();
     if (action !== 'ask') return;
+    // A reload's did-navigate releases these too, but the prompt can wait for minutes with the capture still running.
+    releaseRendererHolds();
     revealMainWindow();
     void oneDialogAtATime(() =>
       dialog.showMessageBox(window, {
