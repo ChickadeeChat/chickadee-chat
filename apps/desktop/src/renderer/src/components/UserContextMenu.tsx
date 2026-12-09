@@ -17,7 +17,7 @@ import { popOutStage, useStageWindow } from '../lib/stageWindow';
 import { isWatchable, joinVideo, toggleWatch } from '../lib/videoSubscriptions';
 import { formatStatusLine } from '../lib/customStatus';
 import { useLinkQuality } from '../lib/linkQuality';
-import { useRemoteMedia } from '../lib/remoteMedia';
+import { useLinkNote } from '../lib/linkNote';
 import { formatLinkQuality } from '../webrtc/linkQualityPolicy';
 import { ContextMenu, MenuSubmenu, MenuSwitchItem } from './ContextMenu';
 import { TileVolumeControl } from './TileVolumeControl';
@@ -56,8 +56,7 @@ export function UserContextMenu({
   const game = usePresence((s) => s.spacePresence.find((p) => p.peer.userId === menu.userId)?.peer.playing?.name ?? '');
   const peerId = usePresence((s) => s.peers.find((p) => p.userId === menu.userId)?.id);
   const link = formatLinkQuality(useLinkQuality(peerId));
-  const [weakLinkWarnings] = useSetting('weakLinkWarnings');
-  const weak = useRemoteMedia((s) => (peerId ? s.media[peerId]?.weak ?? false : false)) && weakLinkWarnings;
+  const weak = useLinkNote(peerId) === 'weak';
   const can = usePersonActions(menu.userId);
   // Their VOICE, the same volume-0 silence the tile's volume icon toggles.
   const volume = usePeerVolume('voice', menu.userId);

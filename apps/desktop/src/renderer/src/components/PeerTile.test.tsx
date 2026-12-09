@@ -121,17 +121,17 @@ describe('PeerTile', () => {
     act(() => setRemoteMedia((prev) => ({ ...prev, a: media('unreachable') })));
 
     expect(commits).toEqual({ a: 1, b: 0 });
-    expect(tiles.a.health).toBe('unreachable');
-    expect(tiles.b.health).toBe('ok');
+    expect(tiles.a.link).toBe('unreachable');
+    expect(tiles.b.link).toBeNull();
   });
 
   it('hands its tile a weak link only while weak connection warnings are on', () => {
     const media = { cameraStream: null, cameraVideoId: null, cameraAudioId: null, screenStream: null, connectionState: 'connected' as const, health: 'ok' as const, weak: true };
     setRemoteMedia(() => ({ a: media }));
     render(<PeerTile peerId="a" />);
-    expect(tiles.a.weak).toBe(true);
+    expect(tiles.a.link).toBe('weak');
     act(() => writeSettings({ weakLinkWarnings: false }));
-    expect(tiles.a.weak).toBe(false);
+    expect(tiles.a.link).toBeNull();
     act(() => writeSettings({ weakLinkWarnings: true }));
   });
 
