@@ -62,7 +62,7 @@ export function SignalingStatusRow(): React.JSX.Element {
       row={ROWS.signalingServer}
       hint={
         backupHost
-          ? `On backup host · ${hostName ?? 'a member'}`
+          ? `On backup host · ${fp === ownFp ? 'This PC' : hostName ?? 'a member'}`
           : signalingUsingFallback
           ? "You're on a backup signaling server. People still on the main one won't see you, and rooms may look empty."
           : activeHosted && hostUserId && fp !== ownFp

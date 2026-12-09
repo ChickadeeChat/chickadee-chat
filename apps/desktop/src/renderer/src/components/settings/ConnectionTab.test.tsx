@@ -85,6 +85,24 @@ describe('ConnectionTab', () => {
     expect(screen.getByText('On backup host · Ada')).toBeTruthy();
   });
 
+  it('names this PC when the backup host the connection fell back to is its own server', () => {
+    const own = 'F'.repeat(43);
+    const owner = 'o'.repeat(43);
+    const ledger = { gen: 0, rev: 1, hosts: [{ userId: 'b'.repeat(43), fp: 'A'.repeat(43) }, { userId: owner, fp: own }], bans: [], switches: {}, sig: 'x' };
+    writeSettings({ hostTls: { cert: 'C', key: 'K', fp: own }, userId: owner, spaces: [{ id: 'space-1', name: 'Lounge', rooms: [], hosted: true, ledger }] });
+    act(() =>
+      writePresence((s) => ({
+        ...s,
+        status: 'connected',
+        endpoint: `wss://127.0.0.1:1/?fp=${own}`,
+        usingFallback: true,
+        spacePresence: [{ peer: { id: 'p1', userId: owner, displayName: 'Ada' }, roomId: null }] as unknown as typeof s.spacePresence,
+      })),
+    );
+    render(<ConnectionTab />);
+    expect(screen.getByText('On backup host · This PC')).toBeTruthy();
+  });
+
   it('says a hosted Space is on a member\'s host while the connection is on that PC, and on this PC otherwise', () => {
     const own = 'F'.repeat(43);
     const FP = 'A'.repeat(43);
