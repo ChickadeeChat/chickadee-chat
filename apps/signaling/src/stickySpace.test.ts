@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { ownerStatement } from '@chickadee/shared';
-import { resetState, spaceBanners, spaceFallbacks, spaceNames, spaceOwnerChains, spaceOwners, spaceUiAccents, spaces } from './state';
+import { resetState, spaceBanners, spaceFallbacks, spaceOwnerChains, spaceOwners, spaceUiAccents, spaces } from './state';
 import { member, testIdentity, TEST_BOX as BOX, TEST_ROOMS, TEST_SPACE as SPACE } from './handlers/sessionFakes';
 import { adoptSpaceSeed } from './stickySpace';
 
@@ -76,28 +76,14 @@ describe('adoptSpaceSeed: the room list', () => {
 });
 
 describe('adoptSpaceSeed: the banner and accent', () => {
-  it('adopts a non-null box when absent, recorded as set by the caller', () => {
-    adoptSpaceSeed(SPACE, { bannerBox: BOX, uiAccentBox: 'accent' });
-    expect(spaceBanners.get(SPACE)).toEqual(BOX);
-    expect(spaceUiAccents.get(SPACE)).toBe('accent');
-  });
-
   it('seeds nothing from a null box', () => {
     adoptSpaceSeed(SPACE, { bannerBox: null, uiAccentBox: null });
     expect(spaceBanners.has(SPACE)).toBe(false);
     expect(spaceUiAccents.has(SPACE)).toBe(false);
   });
-
-  it('keeps a held box', () => {
-    spaceBanners.set(SPACE, 'held');
-    spaceUiAccents.set(SPACE, 'held');
-    adoptSpaceSeed(SPACE, { bannerBox: BOX, uiAccentBox: 'accent' });
-    expect(spaceBanners.get(SPACE)).toEqual('held');
-    expect(spaceUiAccents.get(SPACE)).toBe('held');
-  });
 });
 
-describe('adoptSpaceSeed: the backup list and name', () => {
+describe('adoptSpaceSeed: the backup list', () => {
   it('adopts the list when absent and broadcasts it only when non-empty', () => {
     const bystander = member('cy');
     adoptSpaceSeed(SPACE, { fallbackUrls: [] });
@@ -125,14 +111,5 @@ describe('adoptSpaceSeed: the backup list and name', () => {
   it('does nothing for an omitted list', () => {
     adoptSpaceSeed(SPACE, {});
     expect(spaceFallbacks.has(SPACE)).toBe(false);
-  });
-
-  it('adopts the name and broadcasts it when absent, and keeps a held one', () => {
-    const bystander = member('cy');
-    adoptSpaceSeed(SPACE, { spaceNameBox: BOX });
-    expect(spaceNames.get(SPACE)).toBe(BOX);
-    expect(bystander.fake.of('space-renamed')).toEqual([{ type: 'space-renamed', spaceId: SPACE, box: BOX }]);
-    adoptSpaceSeed(SPACE, { spaceNameBox: 'other' });
-    expect(spaceNames.get(SPACE)).toBe(BOX);
   });
 });

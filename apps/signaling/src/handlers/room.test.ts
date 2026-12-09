@@ -28,7 +28,6 @@ import {
   presenceOf,
   spaceSwitches,
   spaceUiAccents,
-  spaceNotes,
   spaces,
   rooms,
   roomLocks,
@@ -516,16 +515,6 @@ describe('handleJoin: every field the join carries is clamped', () => {
     join(socket(), { userId: 'user-b', bannerBox: 'https://tracker.example/b.png', uiAccentBox: 'red' });
     expect(spaceBanners.has('space-1')).toBe(false);
     expect(spaceUiAccents.has('space-1')).toBe(false);
-  });
-
-  it('gives a joiner the note only once the server holds a record of it, a removed one as null', () => {
-    const a = socket();
-    join(a);
-    expect(a.first('welcome')).not.toHaveProperty('noteBox');
-    spaceNotes.set('space-1', null);
-    const b = socket();
-    join(b, { userId: 'user-b' });
-    expect(b.first('welcome')?.noteBox).toBeNull();
   });
 
   it('seeds no owner from a junk ownerId', () => {

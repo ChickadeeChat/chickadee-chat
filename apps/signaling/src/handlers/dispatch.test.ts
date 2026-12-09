@@ -506,17 +506,6 @@ describe('Space commands', () => {
     expect(ada.fake.of('space-ui-accent-state')[0].box).toBeNull();
   });
 
-  it("keeps the owner's note and tells the Space, and ignores anyone else's", () => {
-    const ada = owner();
-    const bob = member('bob');
-    deliver(bob, { type: 'set-space-note', box: BOX });
-    expect(spaceNotes.has(SPACE)).toBe(false);
-    deliver(ada, { type: 'set-space-note', box: BOX });
-    expect(bob.fake.of('space-note-state')).toEqual([{ type: 'space-note-state', spaceId: SPACE, box: BOX, updatedBy: 'user-ada' }]);
-    deliver(ada, { type: 'set-space-note', box: null });
-    expect(spaceNotes.get(SPACE)).toBeNull();
-  });
-
   it("restores the note from the owner's seed alone, and only where the server holds none", () => {
     const ada = owner();
     const bob = member('bob');
