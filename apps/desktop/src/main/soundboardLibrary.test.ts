@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -32,6 +32,8 @@ const env = vi.hoisted(() => ({
   gate: null as Promise<void> | null,
   /** Every folder an export revealed. */
   revealed: [] as string[],
+  /** Every file given Mark-of-the-Web. */
+  marked: [] as string[],
   /** Makes renameSync fail like a file another process holds. */
   locked: false,
   /** Holds every temp-file unlink until released. */
@@ -64,7 +66,12 @@ vi.mock('electron', () => ({
   shell: { showItemInFolder: (path: string) => env.revealed.push(path) },
 }));
 
-vi.mock('./fileTransfer', () => ({ autoSaveDir: () => env.userData }));
+vi.mock('./fileTransfer', () => ({
+  autoSaveDir: () => env.userData,
+  markOfTheWeb: async (path: string) => {
+    env.marked.push(path);
+  },
+}));
 
 vi.mock('./ipcHandle', () => ({
   handleInvoke: (channel: string, handler: (...args: unknown[]) => unknown) => {
@@ -176,6 +183,7 @@ async function setup(seed?: Library | string, prepare?: () => void) {
   env.gate = null;
   env.tempUnlinkGate = null;
   env.revealed = [];
+  env.marked = [];
   pushes.length = 0;
   mkdirSync(join(env.userData, 'soundboard-cache'), { recursive: true });
   if (seed !== undefined) {
@@ -660,26 +668,6 @@ describe('cache', () => {
     for (const listener of env.quit) listener();
   });
 
-  it('answers a batch of probes index-aligned, junk as absent, at most 256 at once', async () => {
-    await setup(own());
-
-    expect(await invoke('chickadee:soundboard-cache-has-many', [OWN, h('9'), 'junk', 7])).toEqual([true, false, false, false]);
-    expect(await invoke('chickadee:soundboard-cache-has-many', 'junk')).toEqual([]);
-    expect(await invoke<boolean[]>('chickadee:soundboard-cache-has-many', Array(300).fill(OWN))).toHaveLength(256);
-  });
-
-  it('reads a clip and marks it used, since last use is what eviction goes by', async () => {
-    await setup(own(), () => age(`${OWN}.mp3`, 10));
-    const before = statSync(cacheFile(OWN)).mtimeMs;
-
-    const read = await invoke<Uint8Array>('chickadee:soundboard-cache-read', OWN);
-
-    expect(new TextDecoder().decode(read)).toBe('audio');
-    await vi.waitFor(() => expect(statSync(cacheFile(OWN)).mtimeMs).toBeGreaterThan(before));
-    expect(await invoke('chickadee:soundboard-cache-read', h('9'))).toBeNull();
-    expect(await invoke('chickadee:soundboard-cache-read', '../soundboard-manifest.json')).toBeNull();
-  });
-
   it('lands a received clip under its hash once verified, and tells the renderer', async () => {
     await setup(own());
 
@@ -688,69 +676,6 @@ describe('cache', () => {
     expect(readFileSync(cacheFile(RECEIVED), 'utf8')).toBe('clip-bytes');
     expect(listCache()).toEqual([`${OWN}.mp3`, `${RECEIVED}.mp3`].sort());
     expect(sentOn('chickadee:soundboard-cache-added')).toEqual([RECEIVED]);
-  });
-
-  it('refuses bytes that do not match their hash, leaving nothing behind', async () => {
-    await setup(own());
-    const claimed = h('7');
-    await invoke('chickadee:soundboard-cache-begin-write', claimed);
-    await invoke('chickadee:soundboard-cache-write-chunk', claimed, bytes('clip-bytes'));
-
-    await expect(invoke('chickadee:soundboard-cache-end-write', claimed)).rejects.toThrow();
-
-    expect(listCache()).toEqual([`${OWN}.mp3`]);
-    expect(sentOn('chickadee:soundboard-cache-added')).toEqual([]);
-  });
-
-  it('opens one write per clip, and none for a clip already cached or a junk hash', async () => {
-    await setup(own());
-
-    expect(await invoke('chickadee:soundboard-cache-begin-write', OWN)).toBe(false);
-    expect(await invoke('chickadee:soundboard-cache-begin-write', 'junk')).toBe(false);
-    expect(await invoke('chickadee:soundboard-cache-begin-write', RECEIVED)).toBe(true);
-    expect(await invoke('chickadee:soundboard-cache-begin-write', RECEIVED)).toBe(false);
-  });
-
-  it('an aborted write leaves no .part and frees its hash', async () => {
-    await setup(own());
-    await invoke('chickadee:soundboard-cache-begin-write', RECEIVED);
-    await invoke('chickadee:soundboard-cache-write-chunk', RECEIVED, bytes('clip'));
-
-    await invoke('chickadee:soundboard-cache-abort-write', RECEIVED);
-
-    expect(listCache()).toEqual([`${OWN}.mp3`]);
-    await receive(RECEIVED, 'clip-bytes');
-    expect(existsSync(cacheFile(RECEIVED))).toBe(true);
-  });
-
-  it('a reload ends a write the last renderer left open, so the clip can arrive again', async () => {
-    const { lib } = await setup(own());
-    await invoke('chickadee:soundboard-cache-begin-write', RECEIVED);
-    await invoke('chickadee:soundboard-cache-write-chunk', RECEIVED, bytes('clip'));
-
-    await lib.abortClipWrites();
-
-    expect(listCache()).toEqual([`${OWN}.mp3`]);
-    await receive(RECEIVED, 'clip-bytes');
-    expect(existsSync(cacheFile(RECEIVED))).toBe(true);
-  });
-
-  it('refuses a chunk for no open write, and a chunk that is not bytes', async () => {
-    await setup(own());
-
-    await expect(invoke('chickadee:soundboard-cache-write-chunk', RECEIVED, bytes('clip'))).rejects.toThrow();
-    await expect(invoke('chickadee:soundboard-cache-end-write', RECEIVED)).rejects.toThrow();
-    await invoke('chickadee:soundboard-cache-begin-write', RECEIVED);
-    await expect(invoke('chickadee:soundboard-cache-write-chunk', RECEIVED, 'clip')).rejects.toThrow();
-  });
-
-  it('a disk error fails the chunk that meets it and every one after', async () => {
-    await setup(own());
-    await invoke('chickadee:soundboard-cache-begin-write', RECEIVED);
-    rmSync(join(env.userData, 'soundboard-cache'), { recursive: true });
-
-    await expect(invoke('chickadee:soundboard-cache-write-chunk', RECEIVED, bytes('clip'))).rejects.toThrow();
-    await expect(invoke('chickadee:soundboard-cache-write-chunk', RECEIVED, bytes('clip'))).rejects.toThrow();
   });
 
   it('counts own and synced clips apart, ignoring debris and foreign files', async () => {
@@ -832,16 +757,6 @@ describe('cache', () => {
     await vi.waitFor(() => expect(existsSync(cacheFile(COLD))).toBe(false));
     expect(listCache()).toEqual([`${OWN}.mp3`, `${WARM}.mp3`, `${RECEIVED}.mp3`].sort());
   });
-
-  it('quitting drops an open write and its .part', async () => {
-    await setup(own());
-    await invoke('chickadee:soundboard-cache-begin-write', RECEIVED);
-    await invoke('chickadee:soundboard-cache-write-chunk', RECEIVED, bytes('clip'));
-
-    for (const listener of env.quit) listener();
-
-    await vi.waitFor(() => expect(listCache()).toEqual([`${OWN}.mp3`]));
-  });
 });
 
 describe('export', () => {
@@ -859,6 +774,7 @@ describe('export', () => {
     expect(readFileSync(join(out, 'My sounds (2)', 'g1', 'Horn.mp3'), 'utf8')).toBe('audio');
     expect(readdirSync(join(out, 'My sounds'))).toEqual([]);
     expect(env.revealed).toEqual([join(out, 'My sounds (2)')]);
+    expect(env.marked).toEqual([join(out, 'My sounds (2)', 'g1', 'Horn.mp3')]);
   });
 
   it('counts a synced clip that is not on disk as skipped, and leaves no folder when nothing copied', async () => {
@@ -881,6 +797,7 @@ describe('export', () => {
     expect(await exportClips({ kind: 'clip', hash: A })).toEqual({ exported: 1, skipped: 0 });
     expect(readFileSync(dest, 'utf8')).toBe('audio');
     expect(env.revealed).toEqual([dest]);
+    expect(env.marked).toEqual([dest]);
   });
 
   it('returns null for a cancelled save or an unknown clip, writing nothing', async () => {

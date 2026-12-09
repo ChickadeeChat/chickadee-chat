@@ -24,7 +24,7 @@ import {
   spotlights,
 } from '../state';
 import { ROOM_SWITCH_RATE_LIMIT, ROOM_SWITCH_RATE_WINDOW_MS, SPACE_MIRROR_RATE_LIMIT, SPACE_MIRROR_RATE_WINDOW_MS } from '../config';
-import { handleDisconnect } from './room';
+import { endConnection } from './room';
 import { TEST_BOX as BOX, deliver, member, nameBoxOf, testIdentity, type Member } from './sessionFakes';
 
 const SPACE = 'space-1';
@@ -184,7 +184,7 @@ describe('a connection past its Space-wide mirror and room-switch windows', () =
     const ada = member('ada');
     const cy = member('cy', 'lounge');
     for (let i = 0; i < SPACE_MIRROR_RATE_LIMIT + 1; i++) rename(ada, `n${i}`);
-    handleDisconnect(ada);
+    endConnection(ada, 'closed');
     cy.fake.sent.length = 0;
     vi.advanceTimersByTime(SPACE_MIRROR_RATE_WINDOW_MS + 2);
     expect(cy.fake.has('space-peer-update')).toBe(false);

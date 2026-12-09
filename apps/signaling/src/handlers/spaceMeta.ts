@@ -2,7 +2,7 @@ import { SPACE_OWNER_FIELDS, type Room, type SpaceOwnerField } from '@chickadee/
 import { OWNER_FIELD_STORES, broadcastSpace, roomChat, rooms, send, serverInfo, spaceOwners, ownerChainOf, recordOwner, spaceRoomsRev, spaces, writeRoomList, type Connection } from '../state';
 import { evaluateRoomsUpdate } from '../logic';
 import { logTag } from '../logTag';
-import { handleJoinRoom } from './room';
+import { leaveRoom } from './room';
 
 /** A backup host takes no unsigned whole-value write: the primary's copy would overwrite it, silently, on the group's return. */
 const onBackup = (spaceId: string): boolean => serverInfo.backup(spaceId);
@@ -36,8 +36,7 @@ export function handleUpdateRooms(conn: Connection, roomsList: Room[], builtOn: 
   for (const room of decision.removed) {
     for (const member of [...(rooms.get(`${spaceId}:${room}`)?.values() ?? [])]) {
       if (member === conn) continue;
-      send(member.socket, { type: 'kicked', scope: 'room', room, reason: 'room-deleted' });
-      handleJoinRoom(member, null);
+      leaveRoom(member, 'room-deleted');
     }
   }
 }

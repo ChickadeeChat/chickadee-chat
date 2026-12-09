@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -87,6 +87,14 @@ describe('shared folder index', () => {
     shared.onSharedFolderSettingsChanged();
     expect(await first).toBeNull();
     expect([...env.watching]).toEqual([]);
+  });
+
+  it('refuses a share root that holds the download folder through a junction', async () => {
+    const root = folder('Share', 'a.txt');
+    mkdirSync(join(root, 'dl'));
+    symlinkSync(join(root, 'dl'), join(env.root, 'Downloads'), 'junction');
+    env.settings.sharedFolderPath = root;
+    expect(await catalog()).toBeNull();
   });
 
   it('opens no file for a request still in flight when sharing is switched off', async () => {

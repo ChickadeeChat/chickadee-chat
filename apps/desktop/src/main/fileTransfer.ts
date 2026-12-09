@@ -1,6 +1,6 @@
 import { dirname, join } from 'node:path';
 import { rename, statfs, writeFile } from 'node:fs/promises';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, realpathSync } from 'node:fs';
 import { app, dialog, shell } from 'electron';
 import { handleInvoke } from './ipcHandle';
 import { getMainWindow, oneDialogAtATime } from './mainWindow';
@@ -68,10 +68,24 @@ export function machineFolders(): { appData: string[]; userData: string; systemR
   };
 }
 
-/** One direction only: a folder that merely contains one of them (the home folder) stays allowed. */
+/** Native, to match the `realpath` the share root check uses; a path that does not resolve stands for itself. */
+export function realPathOf(path: string): string {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    return path;
+  }
+}
+
+/**
+ * One direction only: a folder that merely contains one of them (the home folder) stays allowed.
+ * Judged where it really leads too, because every Windows profile keeps junctions such as
+ * `Application Data` into app data.
+ */
 function isProtected(dir: string): boolean {
   const { appData, userData, systemRoots, install } = machineFolders();
-  return [...appData, userData, ...systemRoots, install].some((folder) => isSameOrInside(dir, folder));
+  const real = realPathOf(dir);
+  return [...appData, userData, ...systemRoots, install].some((folder) => isSameOrInside(dir, folder) || isSameOrInside(real, folder));
 }
 
 /**
@@ -113,7 +127,8 @@ export function configureFileTransfer(): void {
     if (isProtected(dir)) return { ok: false, reason: 'protected' };
     // Received files landing inside the shared folder would be published the moment they arrive.
     const shared = getSettings().sharedFolderPath;
-    if (shared && (isSameOrInside(dir, shared) || isSameOrInside(shared, dir))) return { ok: false, reason: 'overlap-share' };
+    const [realDir, realShared] = [realPathOf(dir), realPathOf(shared)];
+    if (shared && (isSameOrInside(realDir, realShared) || isSameOrInside(realShared, realDir))) return { ok: false, reason: 'overlap-share' };
     return { ok: true, path: dir };
   });
 
