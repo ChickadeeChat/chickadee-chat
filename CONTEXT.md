@@ -542,9 +542,10 @@ write past.
 A **setting effect** is what a write must do beyond persisting, such as switching
 the live mic when `inputDeviceId` changes, or erasing the stored chat logs when
 chat history is turned off. It is registered on the key with `onSettingChange`,
-or applied by main's save handler when main has to do it (the window, the login
-item). Either way it runs for every writer (a tab, the control bar, Reset or
-Import) and is never wired to the one control that happens to write the key.
+in the renderer, or in main when main has to do it (the window, the login item,
+hosting). Either way it runs for every writer (a tab, the control bar, Reset,
+Import, or main itself) and is never wired to the one control that happens to
+write the key.
 
 ## Settings row
 

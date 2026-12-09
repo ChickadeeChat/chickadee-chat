@@ -33,6 +33,8 @@ const env = vi.hoisted(() => ({
   hooks: null as { ipv6: () => { address: string; scopeId: number } | null; onChange: () => void } | null,
   awakeStart: vi.fn(() => 7),
   awakeStop: vi.fn(),
+  /** What registerLocalSignalingIpc handed onSettingChange. */
+  effect: null as { keys: string[]; run: () => void } | null,
 }));
 
 vi.mock('electron', () => ({ powerSaveBlocker: { start: env.awakeStart, stop: env.awakeStop } }));
@@ -54,7 +56,14 @@ vi.mock('node:os', () => ({
 }));
 vi.mock('./tray', () => ({ setTrayStatus: env.trayStatus }));
 vi.mock('./config', () => ({ stunUrls: () => [] }));
-vi.mock('./settings', () => ({ getSettings: () => env.settings, saveSettings: env.save }));
+vi.mock('./settings', () => ({
+  getSettings: () => env.settings,
+  saveSettings: env.save,
+  onSettingChange: (keys: string[], effect: () => void) => {
+    env.effect = { keys, run: effect };
+    return () => {};
+  },
+}));
 vi.mock('@chickadee/signaling/embed', () => ({
   startSignalingServer: (config: FakeConfig) => {
     const code = env.busy.get(config.port);
@@ -78,7 +87,7 @@ vi.mock('@chickadee/signaling/embed', () => ({
   },
 }));
 
-import { probeReach, reconcileHosting, releaseBeforeQuit, resumeHosting, touchesHosting } from './localSignaling';
+import { probeReach, reconcileHosting, registerLocalSignalingIpc, releaseBeforeQuit, resumeHosting } from './localSignaling';
 import type { PortMappingResult } from './portMapping';
 
 type Mapping = PortMappingResult;
@@ -264,6 +273,11 @@ describe('keeping the saved records in step with the server', () => {
     const mine = { userId: env.settings.userId, fp: env.settings.hostTls.fp };
     env.settings.spaces = [{ id: 'b', ownerId: 'owner-b', backupHost: true, ledger: ledgerOf(1, [mine]) } as never];
     await reconcileHosting();
+    registerLocalSignalingIpc();
+    env.save.mockImplementation((partial: object) => {
+      Object.assign(env.settings, partial);
+      env.effect!.run();
+    });
     const started = env.started[0]!;
     expect(started.config.hosted.serves('b')).toBe(true);
     env.snapshots.set('b', snapOf('b', { ledger: ledgerOf(2) }));
@@ -446,10 +460,15 @@ describe('keeping the PC awake', () => {
   });
 });
 
-describe('touchesHosting', () => {
-  it('counts hostOnly', () => {
-    expect(touchesHosting({ hostOnly: true })).toBe(true);
-    expect(touchesHosting({ volume: 1 } as never)).toBe(false);
+describe('the hosting setting effect', () => {
+  it('follows the hosting keys and reconciles', async () => {
+    registerLocalSignalingIpc();
+    expect(env.effect!.keys).toEqual(expect.arrayContaining(['hostOnly', 'spaces']));
+    host('a');
+    expect(env.started).toHaveLength(0);
+    env.effect!.run();
+    await flush();
+    expect(env.started).toHaveLength(1);
   });
 });
 

@@ -26,7 +26,7 @@ import { defaultRoute, type GlobalIpv6 } from './portMappingLogic';
 import { handleInvoke } from './ipcHandle';
 import { pushToRenderer } from './mainWindow';
 import { createServedRecords, isPrimary, servedSpaces } from './servedRecords';
-import { getSettings } from './settings';
+import { getSettings, onSettingChange } from './settings';
 import { setTrayStatus } from './tray';
 import type { HostReach, LocalSignalingStatus } from '../ipc/channels';
 
@@ -64,7 +64,7 @@ function serialize<T>(op: () => Promise<T>): Promise<T> {
 }
 
 const hostSeeds = (): SpaceSeed[] => servedSpaces().map(spaceSeedOf);
-const records = createServedRecords({ snapshot: (spaceId) => server?.snapshot(spaceId) ?? null, reconcile: reconcileHosting });
+const records = createServedRecords({ snapshot: (spaceId) => server?.snapshot(spaceId) ?? null });
 
 /** Takes the served records back from a renderer that is gone, writing every served Space now. */
 export function releaseServedRecords(): void {
@@ -92,10 +92,6 @@ export const isHosting = needsServer;
 
 // Not hostTls: once minted at load, only Move to another PC replaces it, and that relaunches the app.
 const HOSTING_SETTING_KEYS: (keyof PersistedSettings)[] = ['spaces', 'hostPort', 'hostPortMapping', 'hostAddress', 'hostOnly'];
-
-export function touchesHosting(partial: Partial<PersistedSettings>): boolean {
-  return HOSTING_SETTING_KEYS.some((key) => key in partial);
-}
 
 // The interface the default route leaves by: the LAN address friends on this network reach.
 let routeAddress: string | null = null;
@@ -315,6 +311,7 @@ export function probeReach(): Promise<HostReach> {
 }
 
 export function registerLocalSignalingIpc(): void {
+  onSettingChange(HOSTING_SETTING_KEYS, () => void reconcileHosting());
   // Through the queue, so it answers after the reconcile a save just before it started.
   handleInvoke('chickadee:local-signaling-status', () => serialize(async () => currentStatus()));
   handleInvoke('chickadee:local-signaling-probe', probeReach);

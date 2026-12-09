@@ -70,9 +70,29 @@ export function flushSettings(): void {
   }
 }
 
+const effects: { keys: readonly (keyof PersistedSettings)[]; effect: () => void }[] = [];
+
+/** A setting effect, run by every save that carries one of `keys`, main's own saves included. */
+export function onSettingChange(keys: readonly (keyof PersistedSettings)[], effect: () => void): () => void {
+  const entry = { keys, effect };
+  effects.push(entry);
+  return () => {
+    const at = effects.indexOf(entry);
+    if (at >= 0) effects.splice(at, 1);
+  };
+}
+
 export function saveSettings(partial: Partial<PersistedSettings>): void {
   currentSettings = { ...currentSettings, ...partial };
   if (writable) flushTimer ??= setTimeout(flushSettings, FLUSH_WINDOW_MS);
+  for (const { keys, effect } of [...effects]) {
+    if (!keys.some((key) => key in partial)) continue;
+    try {
+      effect();
+    } catch (err) {
+      console.error('setting effect failed', err);
+    }
+  }
 }
 
 /**

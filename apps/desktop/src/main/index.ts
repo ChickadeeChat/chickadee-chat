@@ -17,7 +17,7 @@ import {
 import { type PersistedSettings } from '@chickadee/shared';
 import { configureReports, logLostLock, startDiagnostics, stopDiagnostics, writeRendererLines } from './diagnostics';
 import { configureCommunityServers } from './communityServers';
-import { loadSettings, saveSettings, getSettings, configureSettingsIo, flushSettings, knownSettings } from './settings';
+import { loadSettings, saveSettings, getSettings, configureSettingsIo, flushSettings, knownSettings, onSettingChange } from './settings';
 import { loadDotEnv, buildConfig } from './config';
 import { registerHotkeys, handleBeforeInput, stopHotkeys } from './hotkeys';
 import { configureTray, destroyTray, showHostTray } from './tray';
@@ -25,23 +25,18 @@ import { configureInviteLinks, receiveInviteLink } from './inviteLink';
 import { configureScreenShare, releaseScreenShare } from './screenShare';
 import { configurePlaying } from './playing';
 import { configureFileTransfer, releaseFileSaves } from './fileTransfer';
-import {
-  closeSharedFolderHandles,
-  configureSharedFolder,
-  onSharedFolderSettingsChanged,
-  touchesSharedFolder,
-} from './sharedFolder';
+import { closeSharedFolderHandles, configureSharedFolder } from './sharedFolder';
 import { abortClipWrites, configureSoundboard } from './soundboardLibrary';
 import { configureChatHistory, flushChatHistory } from './chatHistory';
 import { abortChatImageWrites, configureChatImageCache } from './chatImageCache';
-import { isHosting, reconcileHosting, registerLocalSignalingIpc, releaseBeforeQuit, releaseServedRecords, resumeHosting, stopLocalSignaling, touchesHosting } from './localSignaling';
+import { isHosting, reconcileHosting, registerLocalSignalingIpc, releaseBeforeQuit, releaseServedRecords, resumeHosting, stopLocalSignaling } from './localSignaling';
 import { registerNotifications, showNotification } from './notifications';
 import { configureCustomSfx } from './customSfx';
 import { configureTranscode } from './soundboardTranscode';
 import { configureTts } from './tts';
 import { configureSpeech, stopSpeechHost } from './speech';
 import { configureAutoUpdate, resumeUnattendedUpdate } from './autoUpdate';
-import { configureIdle, setIdleThreshold } from './idle';
+import { configureIdle } from './idle';
 import { handleInvoke, handleSend } from './ipcHandle';
 import { takeStoreNotices } from './jsonStore';
 import { rendererFile } from './rendererProtocolLogic';
@@ -392,7 +387,16 @@ app.whenReady().then(() => {
   if (process.platform === 'win32') app.setAppUserModelId(app.isPackaged ? 'com.chickadee.chat' : process.execPath);
 
   // Reconcile OS-level prefs with the persisted settings on launch.
-  if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: getSettings().launchOnStartup, args: LOGIN_ITEM_ARGS });
+  const applyLoginItem = (): void => {
+    if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: getSettings().launchOnStartup, args: LOGIN_ITEM_ARGS });
+  };
+  applyLoginItem();
+  onSettingChange(['launchOnStartup'], applyLoginItem);
+  onSettingChange(['alwaysOnTop'], () => getMainWindow()?.setAlwaysOnTop(getSettings().alwaysOnTop));
+  onSettingChange(['uiScale'], () => {
+    const win = getMainWindow();
+    if (win) applyUiScale(win);
+  });
 
   // Electron's default menu binds Ctrl+R (a renderer reload drops the call) and
   // zoom keys that bypass UI Scale. Dev keeps it for reload and DevTools.
@@ -405,18 +409,7 @@ app.whenReady().then(() => {
     e.returnValue = getSettings();
   });
   handleSend('chickadee:log', (_e, lines) => writeRendererLines(lines));
-  handleInvoke('chickadee:save-settings', (_e, raw: Partial<PersistedSettings>) => {
-    const partial = knownSettings(raw);
-    saveSettings(partial);
-    const win = getMainWindow();
-    // Applied on the save every writer sends, so Reset and Import reach the OS too.
-    if (partial.uiScale !== undefined && win) applyUiScale(win);
-    if (partial.launchOnStartup !== undefined && app.isPackaged) app.setLoginItemSettings({ openAtLogin: partial.launchOnStartup, args: LOGIN_ITEM_ARGS });
-    if (partial.alwaysOnTop !== undefined && win) win.setAlwaysOnTop(partial.alwaysOnTop);
-    if (partial.autoAwayMinutes !== undefined) setIdleThreshold(partial.autoAwayMinutes);
-    if (touchesSharedFolder(partial)) onSharedFolderSettingsChanged();
-    if (touchesHosting(partial)) void reconcileHosting();
-  });
+  handleInvoke('chickadee:save-settings', (_e, raw: Partial<PersistedSettings>) => saveSettings(knownSettings(raw)));
   handleInvoke('chickadee:read-clipboard', () => clipboard.readText());
   handleInvoke('chickadee:write-clipboard', (_e, text: string) => {
     clipboard.writeText(text);

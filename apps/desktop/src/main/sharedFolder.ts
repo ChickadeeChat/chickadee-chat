@@ -15,7 +15,7 @@ import type { ShareRootRefusal, SharedFolderStatus } from '../ipc/channels';
 import { autoSaveDir, machineFolders } from './fileTransfer';
 import { handleInvoke } from './ipcHandle';
 import { getMainWindow, oneDialogAtATime, pushToRenderer } from './mainWindow';
-import { getSettings } from './settings';
+import { getSettings, onSettingChange } from './settings';
 import {
   evaluateShareRoot,
   isSameOrInside,
@@ -75,10 +75,6 @@ const SCAN_IO: ScanIo = {
   stat: (file) => stat(file),
   join,
 };
-
-export function touchesSharedFolder(partial: Partial<PersistedSettings>): boolean {
-  return SHARE_SETTING_KEYS.some((key) => key in partial);
-}
 
 function pathOr(name: Parameters<typeof app.getPath>[0]): string {
   try {
@@ -257,6 +253,7 @@ export function onSharedFolderSettingsChanged(): void {
 }
 
 export function configureSharedFolder(): void {
+  onSettingChange(SHARE_SETTING_KEYS, onSharedFolderSettingsChanged);
   handleInvoke('chickadee:shared-folder-choose', async () => {
     const win = getMainWindow();
     if (!win) return null;
