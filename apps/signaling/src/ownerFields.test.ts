@@ -12,8 +12,6 @@ type Case = {
   key: 'spaceNameBox' | 'bannerBox' | 'uiAccentBox' | 'noteBox';
   restore: 'join' | 'owner-seed';
   clearable: boolean;
-  /** Whether the setter itself receives the state message. */
-  sender: boolean;
   held: () => string | null | undefined;
   expected: (box: string | null) => object;
 };
@@ -25,7 +23,6 @@ const CASES = {
     key: 'spaceNameBox',
     restore: 'owner-seed',
     clearable: false,
-    sender: false, // a rename skips its sender today
     held: () => spaceNames.get(SPACE),
     expected: (box) => ({ type: 'space-renamed', spaceId: SPACE, box }),
   },
@@ -35,7 +32,6 @@ const CASES = {
     key: 'bannerBox',
     restore: 'join',
     clearable: true,
-    sender: true,
     held: () => spaceBanners.get(SPACE),
     expected: (box) => ({ type: 'banner-state', spaceId: SPACE, box, updatedBy: 'user-ada' }),
   },
@@ -45,7 +41,6 @@ const CASES = {
     key: 'uiAccentBox',
     restore: 'join',
     clearable: true,
-    sender: true,
     held: () => spaceUiAccents.get(SPACE),
     expected: (box) => ({ type: 'space-ui-accent-state', spaceId: SPACE, box, updatedBy: 'user-ada' }),
   },
@@ -55,7 +50,6 @@ const CASES = {
     key: 'noteBox',
     restore: 'owner-seed',
     clearable: true,
-    sender: true,
     held: () => spaceNotes.get(SPACE),
     expected: (box) => ({ type: 'space-note-state', spaceId: SPACE, box, updatedBy: 'user-ada' }),
   },
@@ -96,13 +90,13 @@ afterEach(async () => {
 });
 
 describe.each(Object.entries(CASES) as [SpaceOwnerField, Case][])('owner field %s', (_field, c) => {
-  it('stores the owner\'s set and tells the others, the sender too where it does', () => {
+  it('stores the owner\'s set and tells the whole Space, the sender included', () => {
     const ada = owner();
     const bob = member('bob');
     deliver(ada, c.set(TEST_BOX));
     expect(c.held()).toBe(TEST_BOX);
     expect(bob.fake.of(c.state)).toEqual([c.expected(TEST_BOX)]);
-    expect(ada.fake.of(c.state)).toEqual(c.sender ? [c.expected(TEST_BOX)] : []);
+    expect(ada.fake.of(c.state)).toEqual([c.expected(TEST_BOX)]);
   });
 
   it('ignores a non-owner\'s set', () => {

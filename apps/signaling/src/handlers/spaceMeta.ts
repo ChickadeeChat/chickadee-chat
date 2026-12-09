@@ -52,10 +52,8 @@ export function handleSetOwnerField(conn: Connection, field: SpaceOwnerField, bo
   if (spaceOwners.get(spaceId) !== conn.peer.userId || onBackup(spaceId)) return;
   OWNER_FIELD_STORES[field].write(spaceId, box);
   const state = SPACE_OWNER_FIELDS[field].state(spaceId, box, conn.peer.userId);
-  // Name-only quirk, pinned by ownerFields.test.ts until a later commit drops it: its confirmation skips the sender.
-  if (state) broadcastSpace(spaceId, state, field === 'name' ? conn : undefined);
-  // Name-only quirk, same: no other field logs.
-  if (field === 'name') console.log(`[space-rename] space ${logTag(spaceId)} renamed by ${logTag(conn.peer.userId)}`);
+  if (state) broadcastSpace(spaceId, state);
+  console.log(`[owner-field] space ${logTag(spaceId)} ${field} set by ${logTag(conn.peer.userId)}`);
 }
 
 /**
