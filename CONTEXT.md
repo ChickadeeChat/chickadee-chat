@@ -340,6 +340,16 @@ Space the owner's PC no longer ranks first among them. A backup serves the Space
 only while no host ranked above it says it holds the Space, and stands by
 otherwise, so the Space never splits while its primary is up.
 
+## Backup list
+
+The Space's ranked list of other servers that every member walks, in the same
+order, when its host is unreachable. It is Space state that every member saves,
+so it is on disk before the outage it exists for. It has one writer at a time
+(`backupListWriter`): the granted backup hosts, each with its own addresses,
+once the owner ledger lists any; else, for a Hosted Space, this PC with its own
+addresses; else the Space Owner. Not the community list, which names servers a
+Space can pick to live on.
+
 ## Served Space
 
 A Space this PC's in-app server serves: a Hosted Space, or one this PC backs up

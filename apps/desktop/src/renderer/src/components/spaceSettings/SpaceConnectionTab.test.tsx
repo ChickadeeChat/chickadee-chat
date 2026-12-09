@@ -144,6 +144,8 @@ describe('SpaceConnectionTab: backup hosts', () => {
     const props = { ownerId: OWNER, hosted: true as const, ledger: ledger(hosts), fallbackSignalingUrls: [boxAddress] };
     present();
     setup(props);
+    expect(screen.getByText('Backup servers')).toBeTruthy();
+    expect(screen.queryByText("This PC's addresses")).toBeNull();
     // The Where it lives option and this PC's own row.
     expect(screen.getAllByText('This PC')).toHaveLength(2);
     expect(screen.getByText('Primary')).toBeTruthy();

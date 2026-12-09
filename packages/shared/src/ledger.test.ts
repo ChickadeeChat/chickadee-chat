@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_SPACE_HOSTS, grantHost, isPrimaryHost, ledgerAbove, ledgerGrants, ledgerStatement, promoteHost, sanitizeLedger, servesSpace, type SpaceLedger } from './ledger';
+import { MAX_SPACE_HOSTS, backupListWriter, grantHost, isPrimaryHost, ledgerAbove, ledgerGrants, ledgerStatement, promoteHost, sanitizeLedger, servesSpace, type SpaceLedger } from './ledger';
+import type { SpaceInfo } from './settings';
 
 const SIG = 's'.repeat(86);
 const HOST = { userId: 'u'.repeat(43), fp: 'f'.repeat(43) };
@@ -56,6 +57,19 @@ describe('servesSpace', () => {
     expect(servesSpace({ backupHost: true, ledger: LEDGER }, HOST.userId, HOST.fp)).toBe(true);
     expect(servesSpace({ backupHost: true, ledger: { ...LEDGER, hosts: [] } }, HOST.userId, HOST.fp)).toBe(false);
     expect(servesSpace({ ledger: LEDGER }, HOST.userId, HOST.fp)).toBe(false);
+  });
+});
+
+describe('backupListWriter', () => {
+  const one = { ...LEDGER, hosts: [HOST] };
+  it.each<[string, Pick<SpaceInfo, 'hosted' | 'ledger'>, string]>([
+    ['no ledger, not hosted', {}, 'owner'],
+    ['hosted', { hosted: true }, 'here'],
+    ['hosted, ledger lists no host', { hosted: true, ledger: { ...LEDGER, hosts: [] } }, 'here'],
+    ['hosted, ledger lists a host', { hosted: true, ledger: one }, 'hosts'],
+    ['not hosted, ledger lists a host', { ledger: one }, 'hosts'],
+  ])('%s', (_name, space, writer) => {
+    expect(backupListWriter(space)).toBe(writer);
   });
 });
 

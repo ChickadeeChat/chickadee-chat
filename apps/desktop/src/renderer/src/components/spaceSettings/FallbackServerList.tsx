@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { normalizeEndpoint, signalingUrlError, withoutFingerprint } from '@chickadee/shared';
+import { normalizeEndpoint, signalingUrlError, withoutFingerprint, type BackupListWriter } from '@chickadee/shared';
 import { SettingsRow } from '../settings/SettingsRow';
 
 // Below MAX_SPACE_FALLBACKS, which leaves room for hosts' own addresses: each typed entry is a possible dead end in every member's walk.
@@ -13,8 +13,8 @@ interface FallbackServerListProps {
   canEdit: boolean;
   /** False when the Space isn't currently connected: edits can't be broadcast. */
   isLive: boolean;
-  /** This PC hosts the Space and keeps the list itself, so it is shown read-only. */
-  managed?: boolean;
+  /** Who writes the list; only the owner's is edited here. */
+  writer: BackupListWriter;
   /** Connected to a server that is not the Space's own host: every member drops a list edited there, so it is shown read-only. */
   onBackup?: boolean;
 }
@@ -31,13 +31,13 @@ export function FallbackServerList({
   onChange,
   canEdit,
   isLive,
-  managed = false,
+  writer,
   onBackup = false,
 }: FallbackServerListProps): React.JSX.Element {
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const editable = canEdit && isLive && !managed && !onBackup;
+  const editable = canEdit && isLive && writer === 'owner' && !onBackup;
   const atCap = urls.length >= MANUAL_LIMIT;
 
   const addUrl = (): void => {
@@ -84,11 +84,13 @@ export function FallbackServerList({
       ))}
 
       <SettingsRow
-        label={urls.length === 0 ? 'No backup servers' : managed ? 'Hosted here' : 'Add a backup server'}
+        label={urls.length === 0 ? 'No backup servers' : writer === 'here' ? 'Hosted here' : writer === 'hosts' ? 'Set by the backup hosts' : 'Add a backup server'}
         hint={
           error ??
-          (managed
+          (writer === 'here'
             ? 'Managed while this PC hosts the Space · these are its addresses.'
+            : writer === 'hosts'
+            ? "Each backup host's own addresses, in rank order."
             : !canEdit
             ? "Tried in order if this Space's server is unreachable. Only the Space Owner can change these."
             : !isLive

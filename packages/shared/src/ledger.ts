@@ -37,6 +37,13 @@ export function servesSpace(space: Pick<SpaceInfo, 'hosted' | 'backupHost' | 'le
   return !!space.hosted || (!!space.backupHost && ledgerGrants(space.ledger, userId, fp));
 }
 
+export type BackupListWriter = 'owner' | 'here' | 'hosts';
+
+/** Who writes the Space's backup list: the granted hosts once the ledger lists any, else this PC for a Space it hosts, else the owner. */
+export function backupListWriter(space: Pick<SpaceInfo, 'hosted' | 'ledger'>): BackupListWriter {
+  return space.ledger?.hosts.length ? 'hosts' : space.hosted ? 'here' : 'owner';
+}
+
 /** Whether this `{ userId, fp }` is the Space's primary host, rank 0 of the ledger; a Space whose ledger lists none is primary on whichever PC hosts it. */
 export function isPrimaryHost(ledger: SpaceLedger | undefined, hosted: boolean, userId: string, fp: string): boolean {
   if (!ledger?.hosts.length) return hosted;

@@ -3,6 +3,7 @@ import { powerSaveBlocker } from 'electron';
 import { startSignalingServer, type RunningSignalingServer } from '@chickadee/signaling/embed';
 import { stunUrls } from './config';
 import {
+  backupListWriter,
   ownAddressUrl,
   sanitizeSignalingEndpoints,
   spaceSeedOf,
@@ -177,7 +178,7 @@ function publish(): LocalSignalingStatus {
 function writeOwnFallbacks(urls: string[]): void {
   const list = sanitizeSignalingEndpoints(urls);
   if (!server || list.length === 0) return;
-  for (const space of getSettings().spaces) if (space.hosted && !space.ledger?.hosts.length) server.setFallbacks(space.id, list);
+  for (const space of getSettings().spaces) if (backupListWriter(space) === 'here') server.setFallbacks(space.id, list);
 }
 
 /**

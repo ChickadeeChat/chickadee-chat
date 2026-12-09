@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MAX_SPACE_HOSTS, fingerprintOf, grantHost, isIdentityKey, ledgerGrants, normalizeEndpoint, servesSpace, signalingUrlError, type SpaceInfo } from '@chickadee/shared';
+import { MAX_SPACE_HOSTS, backupListWriter, fingerprintOf, grantHost, isIdentityKey, ledgerGrants, normalizeEndpoint, servesSpace, signalingUrlError, type SpaceInfo } from '@chickadee/shared';
 import { useCommunityServers } from '../../lib/communityServers';
 import { CommunityServerSelect } from '../CommunityServerSelect';
 import { useDraft } from '../../hooks/useDraft';
@@ -63,6 +63,7 @@ export function SpaceConnectionTab({
   const saved = whereItLives(space, servers);
   const where = picked ?? saved;
   const serves = servesSpace(space, store.getUserId(), readSetting('hostTls').fp);
+  const writer = backupListWriter(space);
 
   // No allowEmpty: clearing the field reverts, so Community or This PC is the way to leave a pin.
   const url = useDraft(
@@ -174,14 +175,14 @@ export function SpaceConnectionTab({
         )}
       </SettingsCard>
 
-      <SettingsCard title={space.hosted ? "This PC's addresses" : 'Backup servers'}>
+      <SettingsCard title={writer === 'here' ? "This PC's addresses" : 'Backup servers'}>
         <FallbackServerList
           urls={space.fallbackSignalingUrls ?? []}
           onChange={onSaveFallbacks}
           canEdit={isOwner}
           isLive={isLive}
           onBackup={onBackup}
-          managed={!!space.hosted}
+          writer={writer}
         />
       </SettingsCard>
 
