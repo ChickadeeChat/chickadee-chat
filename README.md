@@ -75,7 +75,7 @@ Electron + React + TypeScript, plus a minimal Bun WebSocket signaling server tha
 - **The "Blaze" UI**: light and dark themes, a personal or Space-wide UI accent, UI scale and reduced motion.
 - **Flexible layout**: a 64px mini sidebar, a compact sidebar-only dock, chat and soundboard panels that resize and dock left or right, custom SVG room icons, and the system tray.
 - **Settings** persist locally, with search, export/import and reset.
-- **Auto-update** with release notes in the prompt, plus in-app Help and "What's new" under About.
+- **Auto-update**, plus in-app Help and "What's new" under About, which also lists a downloaded update's changes.
 
 ## Quick start (development)
 
@@ -105,7 +105,7 @@ Output:
 
 Notes:
 
-- **`npm run dist` needs a `CHANGELOG.md` section for the current version**: its `predist` step extracts that section as the update prompt's release notes and fails without it.
+- **`npm run dist` needs a `CHANGELOG.md` section for the current version**: its `predist` step extracts that section as the update's release notes and fails without it.
 - **Windows only.** The app relies on Windows-specific pieces: per-process WASAPI audio loopback for window share (`packages/process-loopback`) and the global keyboard hook behind the hotkeys.
 - The installer is **unsigned**, so on first launch Windows SmartScreen shows a warning. Click **More info → Run anyway**. (Code signing needs a certificate and is not set up.)
 - The app icon is generated from `apps/desktop/src/renderer/src/assets/chickadee-logo.svg` into `apps/desktop/resources/icon.ico` (committed). To regenerate it after changing the logo: `npm run icons --workspace @chickadee/desktop`.
@@ -114,15 +114,15 @@ Notes:
 
 The **installer build** auto-updates in place via [electron-updater](https://www.electron.build/auto-update), checking this repo's **GitHub Releases**, which are also where first-time downloads come from. To ship a release:
 
-1. Draft the patch notes. `/patch-notes` in Claude Code condenses the commits since the last tag into a new `CHANGELOG.md` section. **Read and edit it**: it is what users see in the update prompt.
-2. Bump `version` in `package.json`, `apps/desktop/package.json` and `package-lock.json`, commit as `chore(release): v<version>`, and merge to `main`. `npm test` fails until `CHANGELOG.md` has a dated section for that version, so a release can't ship with a blank update prompt.
+1. Draft the patch notes. `/patch-notes` in Claude Code condenses the commits since the last tag into a new `CHANGELOG.md` section. **Read and edit it**: it is what users see under **See changes** when the update is ready.
+2. Bump `version` in `package.json`, `apps/desktop/package.json` and `package-lock.json`, commit as `chore(release): v<version>`, and merge to `main`. `npm test` fails until `CHANGELOG.md` has a dated section for that version, so a release can't ship without notes.
    - **Merging to `main` redeploys the signaling server on Northflank and Render.** Server changes must be live before you tag a client that depends on them. If no server code changed since the last deploy, put `[skip render]` in the release commit's body to skip a pointless restart (never `[skip ci]`).
 3. Tag that commit `v<version>` (e.g. `v0.7.0`) and push the tag.
 4. `.github/workflows/release.yml` stops if the tag isn't `v` plus the `apps/desktop/package.json` version, typechecks, runs the tests and builds the Windows installer. It then creates the GitHub Release as a draft with the installer, its `.blockmap` (which makes a delta update possible and must be in every release) and `latest.yml` (the file electron-updater reads to detect a newer version), and publishes it only once all three are attached, so clients never see `latest.yml` before the installer. It finally re-fetches the feed anonymously to prove installed clients can see the release.
 
-`scripts/release-notes.mjs` (the root `predist` hook) extracts the version's CHANGELOG section into `apps/desktop/release-notes.md`. electron-builder's `releaseInfo.releaseNotesFile` turns that into `latest.yml`'s `releaseNotes`, so the update prompt can show what the new version contains. The full history is bundled into the app under **About → What's new**.
+`scripts/release-notes.mjs` (the root `predist` hook) extracts the version's CHANGELOG section into `apps/desktop/release-notes.md`. electron-builder's `releaseInfo.releaseNotesFile` turns that into `latest.yml`'s `releaseNotes`, so About → What's new can show what the downloaded version contains. The full history is bundled into the app under **About → What's new**.
 
-Installed apps check for updates ~10 s after launch and every 4 hours. A newer version downloads in the background (never during a call), then shows an **"Update ready (v…)"** card with its release notes and **Restart & Update**; otherwise it installs on the next quit. A manual **Check for Updates** button lives in About (click the title-bar logo).
+Installed apps check for updates ~10 s after launch and every 4 hours. A newer version downloads in the background (never during a call), then shows an **"Update ready (v…)"** card with **See changes** and **Restart & Update**; otherwise it installs on the next quit. A manual **Check for Updates** button lives in About (click the title-bar logo).
 
 The voice pack and the LAME source live in a prerelease tagged `assets` in the same repo (a prerelease, because the updater reads only the latest full release); publish them with `scripts/publish-voice-pack.mjs` and `scripts/publish-lame-source.mjs`, which need `gh` logged in with write access. Releases are built by CI only: `npm run dist` builds the installer locally and uploads nothing.
 

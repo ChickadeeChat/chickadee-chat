@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Info, Bug, CircleHelp, FileText, RefreshCw, Scale, Settings, ShieldCheck } from 'lucide-react';
 import { SOURCE_URL } from '@chickadee/shared';
 import { Logo } from './Logo';
@@ -27,7 +27,7 @@ const TAB_LABELS: Record<AboutTabId, string> = {
 };
 
 const VERSION = { id: 'about-version', title: 'Version & updates' };
-const WHATS_NEW = { id: 'about-whats-new', title: "What's new" };
+export const WHATS_NEW = { id: 'about-whats-new', title: "What's new" };
 const LICENCE = { id: 'legal-licence', title: 'Chickadee Chat' };
 const OPEN_SOURCE = { id: 'legal-open-source', title: 'Open-source software' };
 
@@ -45,7 +45,9 @@ export interface AboutModalProps {
   updateError: string | null;
   onCheckForUpdates: () => void;
   onInstall: () => void;
+  releaseNotes: string | null;
   initialTab?: AboutTabId;
+  initialSection?: string;
 }
 
 /** One-line status under the version, for the manual "Check for Updates" click. */
@@ -75,9 +77,15 @@ export function AboutModal({
   updateError,
   onCheckForUpdates,
   onInstall,
+  releaseNotes,
   initialTab = 'about',
+  initialSection,
 }: AboutModalProps): React.JSX.Element {
   const [activeTab, setActiveTab] = useState<AboutTabId>(initialTab);
+  const pending = useMemo(
+    () => (updateStatus === 'downloaded' ? parseChangelog(releaseNotes ?? '')[0] : undefined),
+    [updateStatus, releaseNotes],
+  );
   const statusLabel = updateStatusLabel(updateStatus, updateVersion, updateError);
   const checking = updateStatus === 'checking';
 
@@ -87,6 +95,7 @@ export function AboutModal({
       active={activeTab}
       onSelect={setActiveTab}
       onClose={onClose}
+      initialSection={initialSection}
       head={
         <div className="about-modal__sidebar-brand">
           <Logo size={18} staticLogo className="about-modal__sidebar-logo" />
@@ -140,7 +149,7 @@ export function AboutModal({
           {RELEASES.length > 0 && (
             <SettingsCard id={WHATS_NEW.id} title={WHATS_NEW.title} wide>
               <div className="about-modal__notes">
-                {RELEASES.map((release) => (
+                {(pending && pending.bullets.length > 0 ? [{ ...pending, date: 'Ready to install' }, ...RELEASES] : RELEASES).map((release) => (
                   <div key={release.version}>
                     <div className="about-modal__release-head">
                       <span className="about-modal__release-version">{release.version}</span>
