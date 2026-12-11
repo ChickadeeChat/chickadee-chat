@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { parseBindingId } from '../lib/keybindConflicts';
 import { parseMidiMessage } from '../lib/midi';
 import { normalizeKeybindMidiNotes, resolveNoteBindings } from '../lib/midiBindings';
-import { armMidiLearn, readMidiLearn, setMidiLastNote, setMidiStatus } from '../lib/midiLearn';
+import { armMidiLearn, readMidiLearn, setMidiLastPress, setMidiStatus } from '../lib/midiLearn';
 import { readSetting, writeSetting } from '../lib/settings';
 import { setGroupNote, setNoteAt, useSoundboardBindings } from './useSoundboardBindings';
 import { useSetting } from './useSetting';
@@ -81,12 +81,12 @@ export function useMidiTriggers({ onPress, onRelease }: MidiTriggersArgs): void 
 
   useEffect(() => {
     if (!enabled) {
-      setMidiStatus(false, 0);
+      setMidiStatus(false);
       return;
     }
     const requestAccess = navigator.requestMIDIAccess?.bind(navigator);
     if (!requestAccess) {
-      setMidiStatus(false, 0);
+      setMidiStatus(false);
       return;
     }
 
@@ -104,6 +104,10 @@ export function useMidiTriggers({ onPress, onRelease }: MidiTriggersArgs): void 
     const handleMessage = (inputId: string, event: MIDIMessageEvent): void => {
       const parsed = parseMidiMessage(event.data);
       if (!parsed) return;
+      if (parsed.type === 'control') {
+        setMidiLastPress('control', parsed.controller);
+        return;
+      }
       const notes = held.get(inputId);
       if (parsed.type === 'release') {
         const heldId = notes?.get(parsed.note);
@@ -113,7 +117,7 @@ export function useMidiTriggers({ onPress, onRelease }: MidiTriggersArgs): void 
         releaseRef.current(heldId);
         return;
       }
-      setMidiLastNote(parsed.note);
+      setMidiLastPress('note', parsed.note);
       // Capture on the DOWN edge only, so lifting off the pad that just bound
       // a note cannot immediately rebind whatever is armed next.
       const learning = readMidiLearn().learnTarget;
@@ -141,10 +145,10 @@ export function useMidiTriggers({ onPress, onRelease }: MidiTriggersArgs): void 
         list.push(input.name ?? 'unnamed');
       });
       for (const inputId of [...held.keys()]) if (!live.has(inputId)) releaseHeld(inputId);
-      setMidiStatus(true, live.size);
       const names = list.join(', ');
       if (names !== loggedInputs) {
         loggedInputs = names;
+        setMidiStatus(true, list);
         console.info(`[midi] ${live.size} input${live.size === 1 ? '' : 's'}${names ? `: ${names}` : ''}`);
       }
     };
@@ -159,7 +163,7 @@ export function useMidiTriggers({ onPress, onRelease }: MidiTriggersArgs): void 
       .catch((err: unknown) => {
         if (cancelled) return;
         console.warn(`[midi] access refused: ${err instanceof Error ? err.name : 'unknown'}`);
-        setMidiStatus(false, 0);
+        setMidiStatus(false);
       });
 
     return () => {

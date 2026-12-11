@@ -8,7 +8,7 @@ import { ROWS } from './settingsRows';
 
 beforeEach(() => {
   resetMidiLearn();
-  setMidiStatus(true, 1);
+  setMidiStatus(true, ['Launchpad X']);
   writeSettings({
     midiEnabled: true,
     muteKey: 'F1',

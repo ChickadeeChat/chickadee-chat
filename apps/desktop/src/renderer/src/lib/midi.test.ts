@@ -24,10 +24,19 @@ describe('parseMidiMessage', () => {
     }
   });
 
-  it('ignores non-note messages', () => {
-    expect(parseMidiMessage([0xb0, 7, 100])).toBeNull(); // control change
-    expect(parseMidiMessage([0xe0, 0, 64])).toBeNull(); // pitch bend
-    expect(parseMidiMessage([0xf8, 0, 0])).toBeNull(); // clock
+  it('reports a control change press on any channel', () => {
+    for (let channel = 0; channel < 16; channel += 1) {
+      expect(parseMidiMessage([0xb0 | channel, 104, 127])).toEqual({ type: 'control', controller: 104 });
+    }
+  });
+
+  it('ignores a control change at value 0', () => {
+    expect(parseMidiMessage([0xb0, 104, 0])).toBeNull();
+  });
+
+  it('ignores pitch bend and clock', () => {
+    expect(parseMidiMessage([0xe0, 0, 64])).toBeNull();
+    expect(parseMidiMessage([0xf8, 0, 0])).toBeNull();
   });
 
   it('rejects short, empty or absent data', () => {
@@ -42,5 +51,6 @@ describe('parseMidiMessage', () => {
     expect(parseMidiMessage([0x90, 127, 1])).toEqual({ note: 127, type: 'press' });
     expect(parseMidiMessage([0x90, 128, 1])).toBeNull();
     expect(parseMidiMessage([0x80, 128, 0])).toBeNull();
+    expect(parseMidiMessage([0xb0, 128, 1])).toBeNull();
   });
 });

@@ -3,7 +3,7 @@ import type { BridgeStub } from '../../lib/bridgeStub';
 import { describe, it, expect, vi, afterEach, beforeAll, beforeEach } from 'vitest';
 import { render, cleanup, act, fireEvent } from '@testing-library/react';
 import { writeKeyHookBlocked } from '../../lib/keyHook';
-import { readMidiLearn, resetMidiLearn, setMidiStatus } from '../../lib/midiLearn';
+import { readMidiLearn, resetMidiLearn, setMidiLastPress, setMidiStatus } from '../../lib/midiLearn';
 import { writeSettings } from '../../lib/settings';
 import { KeybindingsTab } from './KeybindingsTab';
 import { JumpContext } from './settingsJump';
@@ -21,7 +21,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   resetMidiLearn();
-  setMidiStatus(true, 1);
+  setMidiStatus(true, ['Launchpad X']);
   writeSettings({
     midiEnabled: true,
     soundboardEnabled: true,
@@ -116,12 +116,15 @@ describe('KeybindingsTab feature gate', () => {
 });
 
 describe('KeybindingsTab MIDI', () => {
-  it('says how many controllers are connected, and arms the one Learn that was clicked', async () => {
+  it('names the connected controllers and the last press, and arms the one Learn that was clicked', async () => {
     const { getByText, getAllByText } = await renderTab();
-    expect(getByText('1 device connected.')).toBeTruthy();
+    expect(getByText('Launchpad X connected.')).toBeTruthy();
 
-    act(() => setMidiStatus(true, 2));
-    expect(getByText('2 devices connected.')).toBeTruthy();
+    act(() => setMidiStatus(true, ['Launchpad X', 'nanoKEY2']));
+    expect(getByText('Launchpad X, nanoKEY2 connected.')).toBeTruthy();
+
+    act(() => setMidiLastPress('control', 104));
+    expect(getByText("Launchpad X, nanoKEY2 connected · last CC 104, can't be bound.")).toBeTruthy();
 
     fireEvent.click(getAllByText('Learn')[0]);
     expect(readMidiLearn().learnTarget).toBe('muteKey');
