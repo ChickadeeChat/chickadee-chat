@@ -88,6 +88,13 @@ const LIBRARY = {
 function stubBridge(settings: Record<string, unknown>): typeof window.chickadee {
   return withFallback({
     settings: settings as BridgeStub['settings'],
+    // Values the renderer computes with (PrivacyTab joins the hosts at load, Setup reads the clipboard's length): a deep stub throws there.
+    iceServers: [],
+    updateHost: 'github.com',
+    voicePackHost: 'github.com',
+    reportHost: '',
+    communityListHost: '',
+    readClipboard: resolved(''),
     soundboard: {
       listLibrary: resolved(LIBRARY),
       onLibraryChanged: unsubscribe,
