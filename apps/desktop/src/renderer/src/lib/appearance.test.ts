@@ -12,10 +12,11 @@ let writeSetting: typeof import('./settings').writeSetting;
 let writeSettings: typeof import('./settings').writeSettings;
 
 const root = document.documentElement;
+const media = { matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() };
 const prop = (name: string): string => root.style.getPropertyValue(name);
 
 beforeAll(async () => {
-  window.matchMedia = vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() });
+  window.matchMedia = vi.fn().mockReturnValue(media);
   window.chickadee = {
     settings: { userId: 'me', spaces: [SPACE], activeSpaceId: SPACE.id },
     saveSettings: vi.fn(),
@@ -30,6 +31,25 @@ describe('appearance', () => {
     expect(root.getAttribute('data-theme')).toBe('dark');
     writeSetting('theme', 'light');
     expect(root.getAttribute('data-theme')).toBe('light');
+  });
+
+  it('resolves System to the OS app mode and follows it live', () => {
+    writeSetting('theme', 'system');
+    expect(root.getAttribute('data-theme')).toBe('light');
+    media.matches = true;
+    const [, onChange] = media.addEventListener.mock.lastCall!;
+    onChange();
+    expect(root.getAttribute('data-theme')).toBe('dark');
+
+    writeSetting('theme', 'light');
+    expect(media.removeEventListener).toHaveBeenLastCalledWith('change', onChange);
+    media.matches = false;
+  });
+
+  it('applies the corner style', () => {
+    expect(root.getAttribute('data-corners')).toBe('default');
+    writeSetting('cornerStyle', 'round');
+    expect(root.getAttribute('data-corners')).toBe('round');
   });
 
   it('leaves the accent variables unset at the default and sets them otherwise', () => {

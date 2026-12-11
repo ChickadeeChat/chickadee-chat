@@ -110,7 +110,11 @@ export interface SpaceInfo {
   ledger?: SpaceLedger;
 }
 
-export type ThemeName = 'light' | 'dark';
+/** `system` follows the OS light/dark app mode. */
+export type ThemeName = 'light' | 'dark' | 'system';
+
+/** Moves both radii by one step, so `--r-2 = --r-1 + --inset` holds in every style. */
+export type CornerStyle = 'sharp' | 'default' | 'round';
 
 /** `system` follows the OS `prefers-reduced-motion`; the other two override it in either direction. */
 export type MotionPreference = 'system' | 'full' | 'reduced';
@@ -362,6 +366,7 @@ export interface PersistedSettings {
   /** The stage window's last normal rect, clamped onto a live display before use like `windowBounds`. */
   stageWindowBounds: WindowRect | null;
   theme: ThemeName;
+  cornerStyle: CornerStyle;
   motionPreference: MotionPreference;
   /** Every clock the app shows: chat times and the shared folder's Recent downloads. */
   timeFormat: TimeFormat;
@@ -804,7 +809,8 @@ const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
   windowMaximized: { default: false, reset: 'preserve', export: 'skip', report: 'omit' },
   windowLayouts: { default: {}, reset: 'preserve', export: 'skip', report: 'omit' },
   stageWindowBounds: { default: null, reset: 'preserve', export: 'skip', report: 'omit' },
-  theme: { default: 'dark', reset: 'reset', export: 'export', report: 'include', options: { light: true, dark: true } },
+  theme: { default: 'dark', reset: 'reset', export: 'export', report: 'include', options: { light: true, dark: true, system: true } },
+  cornerStyle: { default: 'default', reset: 'reset', export: 'export', report: 'include', options: { sharp: true, default: true, round: true } },
   motionPreference: {
     default: 'system', reset: 'reset', export: 'export', report: 'include',
     options: { system: true, full: true, reduced: true },

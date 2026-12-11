@@ -7,6 +7,7 @@ import {
   globalShortcut,
   Menu,
   nativeImage,
+  nativeTheme,
   net,
   powerMonitor,
   protocol,
@@ -42,7 +43,7 @@ import { certificateAllowed } from './hostTlsLogic';
 import { getMainWindow, revealMainWindow, setMainWindow } from './mainWindow';
 import { applyUiScale, registerWindowControls, resolveInitialWindow } from './windowManager';
 import { registerStageWindowControls } from './stageWindow';
-import { WINDOW_BACKGROUND } from './windowSize';
+import { windowBackground } from './windowSize';
 import { startsWindowless } from './windowLifecycleLogic';
 import { attachMainWindow, markQuitting } from './mainWindowLifecycle';
 
@@ -145,7 +146,7 @@ function createWindow({ minimize = getSettings().startMinimized }: { minimize?: 
     frame: false,
     autoHideMenuBar: true,
     alwaysOnTop: getSettings().alwaysOnTop,
-    backgroundColor: WINDOW_BACKGROUND[getSettings().theme] ?? WINDOW_BACKGROUND.dark,
+    backgroundColor: windowBackground(getSettings().theme, nativeTheme.shouldUseDarkColors),
     title: 'Chickadee Chat',
     webPreferences: {
       // Main and preload are built as CommonJS (the package is not

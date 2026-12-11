@@ -15,10 +15,14 @@ import {
 
 // What the frame paints before the renderer's first frame: theme.css's `--bg` per
 // theme (windowSize.test.ts holds them equal), or the dark default flashes on launch.
-export const WINDOW_BACKGROUND: Record<PersistedSettings['theme'], string> = {
+export const WINDOW_BACKGROUND = {
   light: '#cad4dd',
   dark: '#09141c',
 };
+
+/** `systemDark` is `nativeTheme.shouldUseDarkColors`, the setting `prefers-color-scheme` reads too. */
+export const windowBackground = (theme: PersistedSettings['theme'], systemDark: boolean): string =>
+  WINDOW_BACKGROUND[theme === 'system' ? (systemDark ? 'dark' : 'light') : theme];
 
 export const NORMAL_MIN_HEIGHT = 520;
 export const COMPACT_WIDTH = plainDockWidth(SIDEBAR_BASE_WIDTH);

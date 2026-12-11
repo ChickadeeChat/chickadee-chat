@@ -3,32 +3,48 @@ import { readSpace } from './spaceRecord';
 import { DEFAULT_UI_ACCENT, resolveOnAccent } from './userColors';
 
 /**
- * What the appearance settings do to the document: theme, motion, zoom, the
+ * What the appearance settings do to the document: theme, corner style, motion, zoom, the
  * shell's accent and the self-camera mirror. Applied at import and on every change, so no component has to
  * be mounted (or re-render) for a write to take effect.
  */
 
 const root = document.documentElement;
 
-let stopMotionWatch: (() => void) | null = null;
-
-// Resolved to a settled 'full' | 'reduced' on <html> so theme.css needs ONE
-// reduced-motion rule block. 'system' tracks the OS preference live (Windows:
-// Accessibility → Visual effects → Animation effects), so it flips without a restart.
-function applyMotion(): void {
-  stopMotionWatch?.();
-  stopMotionWatch = null;
-  const preference = readSetting('motionPreference');
-  const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const apply = (): void => {
-    const reduced = preference === 'system' ? mq.matches : preference === 'reduced';
-    root.setAttribute('data-motion', reduced ? 'reduced' : 'full');
+// A preference written to <html> as a settled value, so theme.css needs ONE rule block per
+// value. 'system' tracks `query` live (Windows: Personalization → Colors for the theme,
+// Accessibility → Visual effects → Animation effects for motion), so it flips without a restart.
+function followSystem(query: string, read: () => boolean | 'system', apply: (on: boolean) => void): () => void {
+  let stop: (() => void) | null = null;
+  return () => {
+    stop?.();
+    stop = null;
+    const preference = read();
+    const mq = window.matchMedia(query);
+    const run = (): void => apply(preference === 'system' ? mq.matches : preference);
+    run();
+    if (preference !== 'system') return;
+    mq.addEventListener('change', run);
+    stop = () => mq.removeEventListener('change', run);
   };
-  apply();
-  if (preference !== 'system') return;
-  mq.addEventListener('change', apply);
-  stopMotionWatch = () => mq.removeEventListener('change', apply);
 }
+
+const applyMotion = followSystem(
+  '(prefers-reduced-motion: reduce)',
+  () => {
+    const preference = readSetting('motionPreference');
+    return preference === 'system' ? preference : preference === 'reduced';
+  },
+  (reduced) => root.setAttribute('data-motion', reduced ? 'reduced' : 'full'),
+);
+
+const applyTheme = followSystem(
+  '(prefers-color-scheme: dark)',
+  () => {
+    const theme = readSetting('theme');
+    return theme === 'system' ? theme : theme === 'dark';
+  },
+  (dark) => root.setAttribute('data-theme', dark ? 'dark' : 'light'),
+);
 
 // The SHELL's accent only. Settings scopes `uiAccentColor` to itself (see
 // SettingsModal), so following the Space and owning a personal color are
@@ -45,19 +61,21 @@ function applyAccent(): void {
   }
 }
 
-const applyTheme = (): void => root.setAttribute('data-theme', readSetting('theme'));
+const applyCorners = (): void => root.setAttribute('data-corners', readSetting('cornerStyle'));
 const applyZoom = (): void => window.chickadee?.setZoomFactor?.(readSetting('uiScale'));
 const applyMirror = (): void => {
   root.toggleAttribute('data-mirror-camera', readSetting('mirrorCamera'));
 };
 
 applyTheme();
+applyCorners();
 applyMotion();
 applyZoom();
 applyAccent();
 applyMirror();
 
 onSettingChange('theme', applyTheme);
+onSettingChange('cornerStyle', applyCorners);
 onSettingChange('motionPreference', applyMotion);
 onSettingChange('uiScale', applyZoom);
 onSettingChange('mirrorCamera', applyMirror);

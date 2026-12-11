@@ -246,8 +246,8 @@
 .avatar {
   width: 48px;
   height: 48px;
-  /* The control bar's 6px on 48 at every size; a percentage because the tiles' container queries resize --lg. */
-  border-radius: 12.5%;
+  /* A percentage because the tiles' container queries resize --lg. */
+  border-radius: var(--r-avatar);
   overflow: hidden;
   flex-shrink: 0;
   display: grid;
