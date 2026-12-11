@@ -16,7 +16,7 @@ import {
 // What the frame paints before the renderer's first frame: theme.css's `--bg` per
 // theme (windowSize.test.ts holds them equal), or the dark default flashes on launch.
 export const WINDOW_BACKGROUND = {
-  light: '#cad4dd',
+  light: '#c5d1dc',
   dark: '#09141c',
 };
 

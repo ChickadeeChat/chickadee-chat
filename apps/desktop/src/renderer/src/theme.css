@@ -9,25 +9,25 @@
 }
 
 :root {
-  /* Surfaces, Day: cream tiles on a blue-grey canvas (Night's midnight hue brought into daylight);
-     canvas < panel (recessed controls) < card (tiles, cards, dialogs) < float (overlays), separated by shade only. */
-  --bg: #cad4dd;
-  --panel: #e7e2d7;
-  --card: #f3f0e8;
+  /* Surfaces, Day: Night's ladder in daylight, one hue (OKLCH ~245) whose tint fades toward the white float, at Night's
+     step ratios; canvas < panel (recessed controls) < card (tiles, cards, dialogs) < float (overlays), shade only. */
+  --bg: #c5d1dc;
+  --panel: #d5dce3;
+  --card: #e5eaef;
   --float: #ffffff;
   /* The fill of a control resting inside a surface, one step below it; .menu-surface re-declares it as --card. */
   --recess: var(--panel);
-  --border: #c4baa6;
+  --border: #a9b7c4;
 
   /* Text: the poster black IS the ink (#070D0D family; AAA on every level) */
   --dim: #41484f;
   --text: #070d0d;
-  --text-sub: #262f2e;
+  --text-sub: #232930;
   --fade: #6a7075;
 
   /* Semantic accent colors: Deep Amber is THE accent, both themes */
   /* Day's marks (green, away, offline, crown gold) sit at 3:1 on --card, where the dots and the crown rest. */
-  --green: #479c00;
+  --green: #459800;
   --orange: #e04f1a;
   --red: #b91f12;
 
@@ -35,20 +35,20 @@
   /* Text-field focus edge, deliberately faint (design choice): a field holds focus for long stretches. */
   --field-focus: var(--border);
   /* Text-clamp bounds are WCAG luminance (xyz-d65 y), not OKLCH lightness, which disagrees by hue (teal and lime
-     passed a 0.55 cap at under 4:1). 0.1306 holds 4.5:1 on Day's darkest text ground (--panel, the current-room row). */
+     passed a 0.55 cap at under 4:1). 0.1186 holds 4.5:1 on Day's darkest text ground (--panel; the current-room row is 4.55). */
   --ink-l-min: 0;
   --ink-y-min: 0;
-  --ink-y-max: 0.1306;
+  --ink-y-max: 0.1186;
 
   /* Status */
   --online: var(--green);
   /* Away: yellow at Night (#ffa400 read as a 2nd accent), amber by Day for 3:1 on --card */
-  --away: #b67f00;
-  --offline: #8e8981;
+  --away: #b27c00;
+  --offline: #7f868b;
 
   /* Authority badges: Space Owner gold / Room Moderator silver */
-  /* Matching --away (#b67f00) is a coincidence: different meanings and shapes (crown vs diamond), so they stay separate. */
-  --crown-gold: #b87f00;
+  /* Matching --away (#b27c00) is a coincidence: different meanings and shapes (crown vs diamond), so they stay separate. */
+  --crown-gold: #b37b00;
   --crown-silver: #727c84;
 
   /* Actions / active: solid blaze labels with near-black ink (poster style),
@@ -269,10 +269,6 @@
   --logo-fill: #f2ede8;
 
   --tint: #ffffff;
-  /* Veils step up from the light theme's 6/12%: white washes that thin are
-     barely perceptible on a near-black canvas. */
-  --veil-1: color-mix(in srgb, var(--tint) 6%, transparent);
-  --veil-2: color-mix(in srgb, var(--tint) 12%, transparent);
   --scrim: rgba(0, 0, 0, 0.78);
   --shadow-color: rgba(0, 0, 0, 0.7);
 }
