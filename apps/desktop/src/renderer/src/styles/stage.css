@@ -240,7 +240,8 @@
   font-size: var(--fs-2);
   font-weight: var(--fw-2);
   /* --accent is already injected on the .tile root for the ring/glow; reused, not a second var. */
-  color: var(--accent, var(--text-sub));
+  --who: var(--accent);
+  color: var(--person-ink);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -264,7 +265,10 @@
 
 .tile--video .tile__badge-name {
   font-size: var(--fs-1);
-  color: var(--accent, var(--badge-fg));
+  /* Night's clamp bounds in both themes: the ground is the dark media scrim, not the theme. */
+  --ink-l-min: 0.70;
+  --ink-y-min: 0.3317;
+  --ink-y-max: 1;
 }
 
 /* The full status line, one --fs-2/--lh-1 line below .tile__badge, in tokens so it tracks the type scale;

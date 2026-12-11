@@ -541,7 +541,7 @@
   font-size: var(--fs-2);
   font-weight: var(--fw-2);
   /* The user's own accent, per row (--off overrides it back to --dim so an offline row reads offline). */
-  color: var(--user-accent, var(--text));
+  color: var(--person-ink);
   line-height: var(--lh-1);
 }
 
@@ -780,7 +780,7 @@
   min-width: 0;
   font-size: var(--fs-2);
   font-weight: var(--fw-2);
-  color: var(--user-accent, var(--text));
+  color: var(--person-ink);
   line-height: var(--lh-1);
 }
 

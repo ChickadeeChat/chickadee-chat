@@ -881,7 +881,7 @@ button.space-banner-preview:has(img) {
 }
 
 .mod-row__who {
-  color: var(--user-accent);
+  color: var(--person-ink);
 }
 
 .mod-row__select {

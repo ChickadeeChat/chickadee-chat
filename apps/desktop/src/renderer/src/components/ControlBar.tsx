@@ -126,7 +126,7 @@ function BarProfile({ online }: { online: boolean }): React.JSX.Element {
           color={color}
           status={online ? status : 'offline'}
         />
-        <span className="control-bar__meta" style={{ '--user-accent': color } as React.CSSProperties}>
+        <span className="control-bar__meta" style={{ '--who': color } as React.CSSProperties}>
           <span className="control-bar__name">
             <span className="control-bar__name-text">{name || 'You'}</span>
             {role && <RoleStar role={role} />}
