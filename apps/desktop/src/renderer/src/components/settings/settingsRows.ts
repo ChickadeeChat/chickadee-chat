@@ -335,6 +335,7 @@ export const ROWS = declareRows({
 
   theme: { tab: 'ui', section: 'section-ui-appearance', label: 'Theme', hint: 'Application color theme. System follows Windows.', keywords: ['theme', 'color', 'light', 'dark', 'day', 'night', 'dark mode', 'light mode', 'system', 'blaze', 'orange', 'midnight', 'appearance', 'colours'] },
   cornerStyle: { tab: 'ui', section: 'section-ui-appearance', label: 'Corner Style', hint: 'How rounded tiles, buttons and avatars are.', keywords: ['corner', 'corners', 'radius', 'round', 'rounded', 'square', 'sharp', 'shape'] },
+  uiFont: { tab: 'ui', section: 'section-ui-appearance', label: 'Font', hint: 'System uses Segoe UI, the Windows font.', keywords: ['font', 'typeface', 'text', 'segoe', 'outfit', 'readability', 'letters'] },
   useSpaceUiAccentColor: { tab: 'ui', section: 'section-ui-appearance', label: 'Use Space’s UI Accent Color', hint: "Use the active Space's accent in the main window. Settings keeps your personal color.", keywords: ["use space's ui accent color", 'space accent', 'accent', 'color', 'colour', 'space color', 'ui accent', 'theme'] },
   uiAccentColor: { tab: 'ui', section: 'section-ui-appearance', label: 'UI Accent Color', hint: 'Your personal accent color, always applied in Settings.', keywords: ['ui accent', 'accent', 'color', 'colour', 'orange', 'custom color', 'interface color', 'theme'] },
   uiScale: { tab: 'ui', section: 'section-ui-display', label: 'UI Scale', hint: 'Adjust overall application size.', keywords: ['scale', 'zoom', 'size', 'ui', 'interface', 'accessibility', 'dpi'] },

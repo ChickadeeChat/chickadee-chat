@@ -367,6 +367,8 @@ export interface PersistedSettings {
   stageWindowBounds: WindowRect | null;
   theme: ThemeName;
   cornerStyle: CornerStyle;
+  /** 'system' is Windows' Segoe UI in place of the bundled Outfit. */
+  uiFont: 'outfit' | 'system';
   motionPreference: MotionPreference;
   /** Every clock the app shows: chat times and the shared folder's Recent downloads. */
   timeFormat: TimeFormat;
@@ -813,6 +815,7 @@ const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
   stageWindowBounds: { default: null, reset: 'preserve', export: 'skip', report: 'omit' },
   theme: { default: 'dark', reset: 'reset', export: 'export', report: 'include', options: { light: true, dark: true, system: true } },
   cornerStyle: { default: 'default', reset: 'reset', export: 'export', report: 'include', options: { sharp: true, default: true, round: true } },
+  uiFont: { default: 'outfit', reset: 'reset', export: 'export', report: 'include', options: { outfit: true, system: true } },
   motionPreference: {
     default: 'system', reset: 'reset', export: 'export', report: 'include',
     options: { system: true, full: true, reduced: true },

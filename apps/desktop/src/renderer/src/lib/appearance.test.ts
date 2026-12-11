@@ -81,6 +81,12 @@ describe('appearance', () => {
     expect(root.getAttribute('data-motion')).toBe('full');
   });
 
+  it('applies the font', () => {
+    expect(root.getAttribute('data-font')).toBe('outfit');
+    writeSetting('uiFont', 'system');
+    expect(root.getAttribute('data-font')).toBe('system');
+  });
+
   it('applies the chat density', () => {
     expect(root.getAttribute('data-chat-density')).toBe('comfortable');
     writeSetting('chatDensity', 'dense');

@@ -31,6 +31,14 @@ export function UiTab(): React.JSX.Element {
           ]}
         />
 
+        <SegmentedRow
+          row={ROWS.uiFont}
+          options={[
+            { value: 'outfit', label: 'Outfit' },
+            { value: 'system', label: 'System' },
+          ]}
+        />
+
         <ToggleRow
           row={ROWS.useSpaceUiAccentColor}
         />

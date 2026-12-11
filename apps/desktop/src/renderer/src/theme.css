@@ -220,6 +220,11 @@
   --r-avatar: 20.8333%;
 }
 
+/* Font: System (the uiFont setting); Segoe UI Variable tops out at 700, so --fw-3 renders at 700. Emoji stays after the text font. */
+:root[data-font="system"] {
+  --font-base: 'Segoe UI Variable Text', 'Segoe UI', 'Fluent Emoji Flat', system-ui, sans-serif;
+}
+
 /* ── Dark theme: "Blaze" ────────────────────────────────────
    Color tokens only; the Ultra-Lean primitives above (radius/spacing/type/
    weight/motion/z-index) are theme-agnostic and stay shared. The whole
