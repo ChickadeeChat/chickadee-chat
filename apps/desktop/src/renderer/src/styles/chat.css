@@ -11,6 +11,15 @@
   margin-top: var(--s-3);
 }
 
+/* Chat Density: Dense (`data-chat-density`, set by lib/appearance.ts). */
+:root[data-chat-density="dense"] .chat-msg-wrap + .chat-msg-wrap > .chat-msg:not(.chat-msg--follow) {
+  margin-top: var(--s-1);
+}
+
+:root[data-chat-density="dense"] :is(.chat-msg__text, .chat-roll) {
+  line-height: var(--lh-1);
+}
+
 /* A day separator already supplies the gap above the message it introduces. */
 .chat-day-sep + .chat-msg,
 .chat-gap-sep + .chat-msg,

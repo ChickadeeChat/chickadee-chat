@@ -382,6 +382,8 @@ export interface PersistedSettings {
   /** PIXELS, not a scale: the panel is a fixed-width column the room flexes around. Clamped to its panel's floor..PANEL_MAX_WIDTH on read. */
   chatPanelWidth: number;
   chatShowAvatars: boolean;
+  /** Spacing only: 'dense' tightens the gap before a sender's run and the message line height. */
+  chatDensity: 'comfortable' | 'dense';
   /**
    * 'off' hides embedded images entirely; 'manual' shows a click-to-load
    * placeholder. One tri-state rather than an enabled+auto pair, whose four
@@ -826,6 +828,7 @@ const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
   },
   chatPanelWidth: { default: PANEL_DEFAULT_WIDTH, reset: 'reset', export: 'export', report: 'include', range: PANEL_WIDTH_RANGE },
   chatShowAvatars: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  chatDensity: { default: 'comfortable', reset: 'reset', export: 'export', report: 'include', options: { comfortable: true, dense: true } },
   chatImageDownload: {
     default: 'auto', reset: 'reset', export: 'export', report: 'include',
     options: { auto: true, manual: true, off: true },

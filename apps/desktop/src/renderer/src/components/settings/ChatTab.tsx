@@ -59,6 +59,15 @@ export function ChatTab({
           disabled={!chatEnabled}
         />
 
+        <SegmentedRow
+          row={ROWS.chatDensity}
+          disabled={!chatEnabled}
+          options={[
+            { value: 'comfortable', label: 'Comfortable' },
+            { value: 'dense', label: 'Dense' },
+          ]}
+        />
+
         <ToggleRow
           row={ROWS.chatSpellCheck}
           disabled={!chatEnabled}

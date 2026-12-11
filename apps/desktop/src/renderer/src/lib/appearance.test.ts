@@ -81,6 +81,12 @@ describe('appearance', () => {
     expect(root.getAttribute('data-motion')).toBe('full');
   });
 
+  it('applies the chat density', () => {
+    expect(root.getAttribute('data-chat-density')).toBe('comfortable');
+    writeSetting('chatDensity', 'dense');
+    expect(root.getAttribute('data-chat-density')).toBe('dense');
+  });
+
   it('hands the UI scale to the zoom bridge', () => {
     writeSetting('uiScale', 1.2);
     expect(setZoomFactor).toHaveBeenLastCalledWith(1.2);

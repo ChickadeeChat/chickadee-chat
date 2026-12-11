@@ -4,7 +4,7 @@ import { DEFAULT_UI_ACCENT, resolveOnAccent } from './userColors';
 
 /**
  * What the appearance settings do to the document: theme, corner style, motion, zoom, the
- * shell's accent and the self-camera mirror. Applied at import and on every change, so no component has to
+ * shell's accent, chat density and the self-camera mirror. Applied at import and on every change, so no component has to
  * be mounted (or re-render) for a write to take effect.
  */
 
@@ -62,6 +62,7 @@ function applyAccent(): void {
 }
 
 const applyCorners = (): void => root.setAttribute('data-corners', readSetting('cornerStyle'));
+const applyChatDensity = (): void => root.setAttribute('data-chat-density', readSetting('chatDensity'));
 const applyZoom = (): void => window.chickadee?.setZoomFactor?.(readSetting('uiScale'));
 const applyMirror = (): void => {
   root.toggleAttribute('data-mirror-camera', readSetting('mirrorCamera'));
@@ -72,6 +73,7 @@ applyCorners();
 applyMotion();
 applyZoom();
 applyAccent();
+applyChatDensity();
 applyMirror();
 
 onSettingChange('theme', applyTheme);
@@ -79,6 +81,7 @@ onSettingChange('cornerStyle', applyCorners);
 onSettingChange('motionPreference', applyMotion);
 onSettingChange('uiScale', applyZoom);
 onSettingChange('mirrorCamera', applyMirror);
+onSettingChange('chatDensity', applyChatDensity);
 for (const key of ['uiAccentColor', 'useSpaceUiAccentColor', 'spaces', 'activeSpaceId'] as const) {
   onSettingChange(key, applyAccent);
 }
