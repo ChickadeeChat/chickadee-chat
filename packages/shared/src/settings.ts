@@ -535,6 +535,8 @@ export interface PersistedSettings {
   panelLayout: PanelColumn[];
   /** The sidebar's edge; the stage sits on its inner side and the panel region beyond. Read as `=== 'right'`, since import only checks it is a string. */
   sidebarSide: 'left' | 'right';
+  /** Spacing only: 'dense' shortens the room and user rows. */
+  sidebarDensity: 'comfortable' | 'dense';
   /** The control bar's edge of the window; fill screen's pill stays at the bottom. Read as `=== 'top'`. */
   controlBarSide: 'bottom' | 'top';
   /** Off hides our own room tile while another tile is shown. */
@@ -930,6 +932,7 @@ const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
   soundboardPanelWidth: { default: PANEL_DEFAULT_WIDTH, reset: 'reset', export: 'export', report: 'include', range: PANEL_WIDTH_RANGE },
   panelLayout: { default: DEFAULT_PANEL_LAYOUT, reset: 'reset', export: 'export', report: 'include', entries: 'sanitized' },
   sidebarSide: { default: 'left', reset: 'reset', export: 'export', report: 'include', options: { left: true, right: true } },
+  sidebarDensity: { default: 'comfortable', reset: 'reset', export: 'export', report: 'include', options: { comfortable: true, dense: true } },
   controlBarSide: { default: 'bottom', reset: 'reset', export: 'export', report: 'include', options: { bottom: true, top: true } },
   showOwnTile: { default: true, reset: 'reset', export: 'export', report: 'include' },
   showNonVideoTiles: { default: true, reset: 'reset', export: 'export', report: 'include' },

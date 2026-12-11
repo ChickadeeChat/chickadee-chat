@@ -93,6 +93,12 @@ describe('appearance', () => {
     expect(root.getAttribute('data-chat-density')).toBe('dense');
   });
 
+  it('applies the sidebar density', () => {
+    expect(root.getAttribute('data-sidebar-density')).toBe('comfortable');
+    writeSetting('sidebarDensity', 'dense');
+    expect(root.getAttribute('data-sidebar-density')).toBe('dense');
+  });
+
   it('hands the UI scale to the zoom bridge', () => {
     writeSetting('uiScale', 1.2);
     expect(setZoomFactor).toHaveBeenLastCalledWith(1.2);

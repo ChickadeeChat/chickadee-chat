@@ -114,6 +114,14 @@ export function UiTab(): React.JSX.Element {
         />
 
         <SegmentedRow
+          row={ROWS.sidebarDensity}
+          options={[
+            { value: 'comfortable', label: 'Comfortable' },
+            { value: 'dense', label: 'Dense' },
+          ]}
+        />
+
+        <SegmentedRow
           row={ROWS.controlBarSide}
           options={[
             { value: 'bottom', label: 'Bottom' },
