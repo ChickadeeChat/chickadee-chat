@@ -1248,7 +1248,7 @@
   top: var(--inset);
   right: var(--inset);
   padding: var(--s-1) var(--s-3);
-  background: var(--float);
+  color: var(--text);
   font-size: var(--fs-1);
   font-weight: var(--fw-2);
 }
