@@ -33,6 +33,7 @@ describe('AboutModal', () => {
     updateVersion: null,
     updateError: null,
     onCheckForUpdates: vi.fn(),
+    onDownload: vi.fn(),
     onInstall: vi.fn(),
     releaseNotes: null,
   };
@@ -159,11 +160,14 @@ describe('AboutModal', () => {
     expect(screen.queryByText('Pending change')).toBeNull();
   });
 
-  it('shows an available update without an install button', () => {
-    render(<AboutModal {...baseProps} updateStatus="available" updateVersion="1.2.3" />);
+  it('offers Download now, not an install, for an update still waiting to download', () => {
+    const onDownload = vi.fn();
+    render(<AboutModal {...baseProps} updateStatus="available" updateVersion="1.2.3" onDownload={onDownload} />);
 
     expect(screen.getByText('Update available · v1.2.3')).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Restart & Update' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Download now' }));
+    expect(onDownload).toHaveBeenCalledTimes(1);
   });
 
   it('shows no Restart & Update button when up to date', () => {

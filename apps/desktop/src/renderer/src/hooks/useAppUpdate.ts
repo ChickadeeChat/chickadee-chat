@@ -9,6 +9,8 @@ export type AppUpdateState = Omit<UpdateSnapshot, 'status'> & {
   status: UpdateStatus;
 };
 
+const download = (): void => void window.chickadee?.update?.download();
+
 const IDLE_STATE: AppUpdateState = {
   status: 'idle',
   version: null,
@@ -18,6 +20,8 @@ const IDLE_STATE: AppUpdateState = {
 
 export interface AppUpdateActions {
   check: () => void;
+  /** Starts the download now, in a call too. */
+  download: () => void;
   install: () => void;
   /** Hides the downloaded update's card, keeping the update. */
   dismiss: () => void;
@@ -58,7 +62,7 @@ export function useAppUpdate(): AppUpdateState & AppUpdateActions & { ready: boo
   // Never in a room: an Electron bump is ~110 MB against the call's downlink. Main refuses a second ask while one runs.
   useEffect(() => {
     if (state.status !== 'available' || state.error || inRoom) return;
-    void window.chickadee?.update?.download();
+    download();
   }, [state.status, state.error, inRoom]);
 
   useEffect(() => {
@@ -76,6 +80,7 @@ export function useAppUpdate(): AppUpdateState & AppUpdateActions & { ready: boo
     cardShown,
     arrowShown: ready && !cardShown,
     check,
+    download,
     install,
     update: () => {
       if (ready) {
