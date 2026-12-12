@@ -448,7 +448,7 @@ describe('style snapshot surfaces', () => {
     await shot('room-modal', 1280, 800, <RoomModal onClose={noop} />);
     const { AboutModal } = await import('./components/AboutModal');
     for (const tab of ['about', 'help', 'privacy', 'legal']) {
-      await shot(`about-modal-${tab}`, 1280, 800, <AboutModal onClose={noop} updateStatus="not-available" updateVersion={null} updateError={null} onCheckForUpdates={noop} onInstall={noop} releaseNotes={null} initialTab={tab as never} />);
+      await shot(`about-modal-${tab}`, 1280, 800, <AboutModal onClose={noop} updateStatus="not-available" updateVersion={null} updateError={null} onCheckForUpdates={noop} onDownload={noop} onInstall={noop} releaseNotes={null} initialTab={tab as never} />);
     }
     const { SpaceSetupModal } = await import('./components/SpaceSetupModal');
     await shot('space-setup-create', 1280, 800, <SpaceSetupModal initialAction="create" onClose={noop} />);

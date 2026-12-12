@@ -44,6 +44,7 @@ export interface AboutModalProps {
   updateVersion: string | null;
   updateError: string | null;
   onCheckForUpdates: () => void;
+  onDownload: () => void;
   onInstall: () => void;
   releaseNotes: string | null;
   initialTab?: AboutTabId;
@@ -76,6 +77,7 @@ export function AboutModal({
   updateVersion,
   updateError,
   onCheckForUpdates,
+  onDownload,
   onInstall,
   releaseNotes,
   initialTab = 'about',
@@ -138,6 +140,11 @@ export function AboutModal({
                 Report a problem
               </button>
               {statusLabel && <p className="about-modal__update-status">{statusLabel}</p>}
+              {updateStatus === 'available' && (
+                <button className="btn btn--primary btn--compact" onClick={onDownload}>
+                  Download now
+                </button>
+              )}
               {updateStatus === 'downloaded' && (
                 <button className="btn btn--primary btn--compact" onClick={onInstall}>
                   Restart &amp; Update

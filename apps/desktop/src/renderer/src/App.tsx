@@ -706,6 +706,7 @@ export function App(): React.JSX.Element {
             updateVersion={appUpdate.version}
             updateError={appUpdate.error}
             onCheckForUpdates={appUpdate.check}
+            onDownload={appUpdate.download}
             onInstall={appUpdate.install}
           />
         )}
