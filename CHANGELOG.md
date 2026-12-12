@@ -8,6 +8,18 @@ The section for the current version is extracted at build time by
 prompt shows. Draft a new section with `/patch-notes`,
 then edit it before releasing.
 
+## 0.15.0 - 2026-12-12
+
+- The theme can follow Windows, and new Corner style, Font, Chat density and Sidebar density settings tune the look.
+- The Day theme is now one cool blue-grey like Night, and names in people's colours stay readable on it.
+- Red is now crimson, so a muted mic no longer looks like the orange accent.
+- The update card's See changes opens the release notes in About instead of listing them on the card.
+- Kicking or banning someone takes them out of the room at once, not up to 30 seconds later.
+- The MIDI status names each connected port and shows the last button pressed, including ones that can't be bound.
+- Fixed soundboard clips sometimes losing their sound file.
+- Fixed a Community Space briefly showing as Custom, and a backup host naming itself instead of This PC.
+- Exported soundboard clips now carry Windows' downloaded-file mark, like every other received file.
+
 ## 0.14.0 - 2026-12-08
 
 - The stage can pop out into its own window, shaped to the video, which follows whoever holds the stage.
