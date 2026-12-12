@@ -116,7 +116,14 @@ async function checkRoot(
   } catch {
     return { error: 'missing' };
   }
-  const real = evaluateShareRoot(root, ctx);
+  // the folders resolved too: realpath expands an 8.3 short name the context may still hold
+  const real = evaluateShareRoot(root, {
+    ...ctx,
+    home: realPathOf(ctx.home),
+    appData: ctx.appData.map(realPathOf),
+    userData: realPathOf(ctx.userData),
+    systemRoots: ctx.systemRoots.map(realPathOf),
+  });
   if (!real.ok) return { error: real.reason };
   return { root, warning: written.warning };
 }
