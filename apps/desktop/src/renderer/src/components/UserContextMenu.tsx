@@ -1,4 +1,4 @@
-import { AudioLines, AudioLinesOff, Ban, DoorOpen, Eye, EyeOff, FileCheck, FileUp, FolderKey, FolderOpen, Gamepad2, MessageCircle, SquareArrowOutUpRight, UserX, Volume2, VolumeX } from 'lucide-react';
+import { AudioLines, AudioLinesOff, Ban, DoorOpen, Eye, EyeOff, FileCheck, FileUp, FolderKey, FolderOpen, MessageCircle, SquareArrowOutUpRight, UserX, Volume2, VolumeX } from 'lucide-react';
 import { ConfirmButton } from './ConfirmButton';
 import { usePersonActions } from '../hooks/usePersonActions';
 import { usePresence } from '../hooks/usePresence';
@@ -15,7 +15,6 @@ import { readsChatAloud } from '../lib/ttsTriggers';
 import { closeUserMenu, useUserMenu, type UserMenuTarget } from '../lib/userMenu';
 import { popOutStage, useStageWindow } from '../lib/stageWindow';
 import { isWatchable, joinVideo, toggleWatch } from '../lib/videoSubscriptions';
-import { formatStatusLine } from '../lib/customStatus';
 import { useLinkQuality } from '../lib/linkQuality';
 import { useLinkNote } from '../lib/linkNote';
 import { formatLinkQuality } from '../webrtc/linkQualityPolicy';
@@ -49,11 +48,6 @@ export function UserContextMenu({
   const theyAreHere = usePresence((s) => s.peers.some((p) => p.userId === menu.userId));
   // In your room, where a volume level applies right now.
   const inRoom = inMyRoom && theyAreHere;
-  const customLine = usePresence((s) => {
-    const c = s.spacePresence.find((p) => p.peer.userId === menu.userId)?.peer.customStatus;
-    return formatStatusLine(c?.emoji ?? '', c?.text ?? '');
-  });
-  const game = usePresence((s) => s.spacePresence.find((p) => p.peer.userId === menu.userId)?.peer.playing?.name ?? '');
   const peerId = usePresence((s) => s.peers.find((p) => p.userId === menu.userId)?.id);
   const link = formatLinkQuality(useLinkQuality(peerId));
   const weak = useLinkNote(peerId) === 'weak';
@@ -85,17 +79,6 @@ export function UserContextMenu({
   return (
     <ContextMenu x={menu.x} y={menu.y} flipY={menu.flipY} onClose={onClose}>
       <>
-        {(customLine || game) && (
-          <div className="ctx-menu__status">
-            {customLine && <div>{customLine}</div>}
-            {game && (
-              <div>
-                <Gamepad2 size={12} className="status-game" />
-                Playing {game}
-              </div>
-            )}
-          </div>
-        )}
         {inRoom && (
           <div className="ctx-menu__volume">
             <TileVolumeControl
@@ -112,7 +95,7 @@ export function UserContextMenu({
           </div>
         )}
         {inRoom && weak && link && <div className="ctx-menu__link">{link}</div>}
-        {(inRoom || customLine || game) && (hasMain || hasKick) && <hr className="menu-divider" />}
+        {inRoom && (hasMain || hasKick) && <hr className="menu-divider" />}
         {watchable && (
           <button
             className={`menu-item${watching ? ' menu-item--danger' : ''}`}

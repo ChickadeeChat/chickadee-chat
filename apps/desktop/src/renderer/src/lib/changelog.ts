@@ -1,13 +1,14 @@
 /**
  * Parses CHANGELOG.md's format, which has exactly two readers: About renders the
- * whole bundled file, and UpdateCard renders the ONE section that arrived over
- * the wire in `UpdateInfo.releaseNotes`. scripts/release-notes.mjs extracts that
- * section with its `## …` heading still attached, which is the whole reason one
- * parser covers both and no markdown dependency is needed.
+ * whole bundled file and, on top of it, the ONE section that arrived over the
+ * wire in `UpdateInfo.releaseNotes` while an update is downloaded.
+ * scripts/release-notes.mjs extracts that section with its `## …` heading still
+ * attached, which is the whole reason one parser covers both and no markdown
+ * dependency is needed.
  *
  * Anything unrecognised is skipped rather than throwing: a release published
- * before this existed has an empty body, and the update card has to degrade to
- * its old no-notes rendering rather than break.
+ * before this existed has an empty body, and the update card then hides its
+ * See changes link.
  */
 
 export interface ReleaseNote {

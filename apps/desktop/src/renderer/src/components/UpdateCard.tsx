@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { ArrowBigDown, X } from 'lucide-react';
 import { parseChangelog } from '../lib/changelog';
+import { openModal } from '../lib/modals';
+import { WHATS_NEW } from './AboutModal';
 import type { AppUpdateState } from '../hooks/useAppUpdate';
 
 interface UpdateCardProps extends Pick<AppUpdateState, 'version' | 'releaseNotes'> {
@@ -14,9 +16,7 @@ interface UpdateCardProps extends Pick<AppUpdateState, 'version' | 'releaseNotes
  * only once it is ready, and its one click restarts into it.
  */
 export function UpdateCard({ version, releaseNotes, onInstall, onDismiss }: UpdateCardProps): React.JSX.Element {
-  // One section, so the first entry is the whole of it. Empty for any release
-  // published before the pipeline started writing a body.
-  const bullets = useMemo(() => parseChangelog(releaseNotes ?? '')[0]?.bullets ?? [], [releaseNotes]);
+  const hasNotes = useMemo(() => (parseChangelog(releaseNotes ?? '')[0]?.bullets.length ?? 0) > 0, [releaseNotes]);
 
   return (
     <div className="update-card-tray">
@@ -31,16 +31,19 @@ export function UpdateCard({ version, releaseNotes, onInstall, onDismiss }: Upda
             <X size={14} />
           </button>
         </div>
-        {bullets.length > 0 && (
-          <div className="update-card__frame scroll-host">
-            <ul className="update-card__notes">
-              {bullets.map((bullet) => (
-                <li key={bullet}>{bullet}</li>
-              ))}
-            </ul>
-          </div>
-        )}
         <div className="transfer-card__foot">
+          {hasNotes && (
+            <button
+              className="btn btn--ghost"
+              onClick={() => {
+                // The card sits above the modal layer, so it would float over About.
+                onDismiss();
+                openModal({ kind: 'about', tab: 'about', section: WHATS_NEW.id });
+              }}
+            >
+              See changes
+            </button>
+          )}
           <button className="btn btn--primary update-card__action" onClick={onInstall}>
             Restart &amp; Update
           </button>

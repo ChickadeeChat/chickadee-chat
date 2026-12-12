@@ -151,7 +151,7 @@ export function FilesTab(): React.JSX.Element {
   );
   // The USERS list's rule, so someone this Space has not seen gets the color it would give them.
   const nameStyle = (userId: string): React.CSSProperties =>
-    ({ '--user-accent': resolveAccentColor(accents.get(userId), userId) }) as React.CSSProperties;
+    ({ '--who': resolveAccentColor(accents.get(userId), userId) }) as React.CSSProperties;
   // Green only while someone in this Space can browse, not merely while the folder is ready.
   const sharing = useShareHost((h) => h.audience !== undefined);
   // main saves to Downloads while the chosen folder is gone, so ask where files really land.

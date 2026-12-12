@@ -699,6 +699,8 @@ export function App(): React.JSX.Element {
         {modal?.kind === 'about' && (
           <AboutModal
             initialTab={modal.tab}
+            initialSection={modal.section}
+            releaseNotes={appUpdate.releaseNotes}
             onClose={closeModal}
             updateStatus={appUpdate.status}
             updateVersion={appUpdate.version}

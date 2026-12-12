@@ -34,6 +34,7 @@ describe('AboutModal', () => {
     updateError: null,
     onCheckForUpdates: vi.fn(),
     onInstall: vi.fn(),
+    releaseNotes: null,
   };
 
   it('renders About tab by default with app information', () => {
@@ -142,6 +143,20 @@ describe('AboutModal', () => {
     expect(screen.getByText('Update ready · v1.2.3')).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Restart & Update' }));
     expect(onInstall).toHaveBeenCalledTimes(1);
+  });
+
+  it('puts the downloaded release on top of What\'s new, marked Ready to install', () => {
+    render(<AboutModal {...baseProps} updateStatus="downloaded" updateVersion="9.9.9" releaseNotes={'## 9.9.9\n\n- Pending change'} />);
+
+    expect(screen.getByText('9.9.9')).toBeDefined();
+    expect(screen.getByText('Ready to install')).toBeDefined();
+    expect(screen.getByText('Pending change')).toBeDefined();
+  });
+
+  it('leaves the feed notes out of What\'s new unless the update has downloaded', () => {
+    render(<AboutModal {...baseProps} updateStatus="not-available" releaseNotes={'## 9.9.9\n\n- Pending change'} />);
+
+    expect(screen.queryByText('Pending change')).toBeNull();
   });
 
   it('shows an available update without an install button', () => {

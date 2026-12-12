@@ -12,6 +12,7 @@ const env = vi.hoisted(() => ({
 
 vi.mock('electron', () => ({
   BrowserWindow: class {},
+  nativeTheme: { shouldUseDarkColors: true },
   screen: {
     getAllDisplays: () => [{ workArea: { x: 0, y: 0, width: 1920, height: 1040 } }],
     getDisplayMatching: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1040 } }),

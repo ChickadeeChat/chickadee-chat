@@ -3,16 +3,18 @@ import type { BridgeStub } from '../lib/bridgeStub';
 import { renderHook, act, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import type { SoundboardLibrary } from '@chickadee/shared';
-import { armMidiLearn, readMidiLearn, resetMidiLearn } from '../lib/midiLearn';
+import { armMidiLearn, readMidiLearn, resetMidiLearn, subscribeMidiLearn } from '../lib/midiLearn';
 import { readSetting, writeSettings } from '../lib/settings';
 import { useMidiTriggers } from './useMidiTriggers';
 
 interface MockMidiInput {
+  name?: string;
   onmidimessage: ((event: { data: number[] }) => void) | null;
 }
 
 const NOTE_ON = 0x90;
 const NOTE_OFF = 0x80;
+const CC = 0xb0;
 
 /** The library main pushes; the hook reads its groups. */
 let pushLibrary: (library: SoundboardLibrary) => void = () => {};
@@ -34,7 +36,7 @@ describe('useMidiTriggers', () => {
   let mockAccess: { inputs: Map<string, MockMidiInput>; onstatechange: (() => void) | null };
 
   beforeEach(() => {
-    mockInput = { onmidimessage: null };
+    mockInput = { name: 'Launchpad X', onmidimessage: null };
     const inputsMap = new Map<string, MockMidiInput>();
     inputsMap.set('in-1', mockInput);
     mockAccess = { inputs: inputsMap, onstatechange: null };
@@ -172,12 +174,12 @@ describe('useMidiTriggers', () => {
     await mount();
 
     expect(navigator.requestMIDIAccess).not.toHaveBeenCalled();
-    expect(readMidiLearn()).toMatchObject({ available: false, deviceCount: 0 });
+    expect(readMidiLearn()).toMatchObject({ available: false, devices: [] });
   });
 
-  it('reports the connected device count once access resolves', async () => {
+  it('reports the connected port names once access resolves', async () => {
     await mount();
-    expect(readMidiLearn()).toMatchObject({ available: true, deviceCount: 1 });
+    expect(readMidiLearn()).toMatchObject({ available: true, devices: ['Launchpad X'] });
   });
 
   it('disarms a learn whose group was deleted', async () => {
@@ -243,14 +245,44 @@ describe('useMidiTriggers', () => {
     expect(readMidiLearn().learnTarget).toBe('muteKey');
   });
 
-  it('records the last pad note, bound or not, including note 0', async () => {
+  it('records the last pad press, bound or not, including note 0', async () => {
     const { send } = await mount();
-    expect(readMidiLearn().lastNote).toBeNull();
+    expect(readMidiLearn().lastPress).toBeNull();
 
     send([NOTE_ON, 77, 100]);
-    expect(readMidiLearn().lastNote).toBe(77);
+    expect(readMidiLearn().lastPress).toEqual({ kind: 'note', number: 77 });
     send([NOTE_ON, 0, 100]);
-    expect(readMidiLearn().lastNote).toBe(0);
+    expect(readMidiLearn().lastPress).toEqual({ kind: 'note', number: 0 });
+  });
+
+  it('records a CC press without dispatching it', async () => {
+    writeSettings({ keybindMidiNotes: { muteKey: 104 } });
+    const { send, onPress } = await mount();
+
+    send([CC, 104, 127]);
+    expect(readMidiLearn().lastPress).toEqual({ kind: 'control', number: 104 });
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it('does not let a CC press bind or disarm Learn', async () => {
+    const { send } = await mount();
+    act(() => armMidiLearn('muteKey'));
+
+    send([CC, 104, 127]);
+    expect(readSetting('keybindMidiNotes')).toEqual({});
+    expect(readMidiLearn().learnTarget).toBe('muteKey');
+  });
+
+  it('notifies once for a knob sweep on one controller', async () => {
+    const { send } = await mount();
+    const listener = vi.fn();
+    const unsubscribe = subscribeMidiLearn(listener);
+
+    send([CC, 7, 10]);
+    send([CC, 7, 20]);
+    send([CC, 7, 30]);
+    unsubscribe();
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 
   it('logs the input set once per change', async () => {

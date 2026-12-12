@@ -6,7 +6,7 @@ import { readCurrentRoom, subscribeCurrentRoom } from './currentRoom';
 
 export type OpenModal =
   | { kind: 'settings'; tab: TabId; section?: string; row?: string }
-  | { kind: 'about'; tab: AboutTabId }
+  | { kind: 'about'; tab: AboutTabId; section?: string }
   | { kind: 'spaceSettings'; spaceId: string; tab?: SpaceTabId }
   | { kind: 'roomSettings'; roomId: string }
   | { kind: 'createRoom' }

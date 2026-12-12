@@ -12,10 +12,11 @@ let writeSetting: typeof import('./settings').writeSetting;
 let writeSettings: typeof import('./settings').writeSettings;
 
 const root = document.documentElement;
+const media = { matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() };
 const prop = (name: string): string => root.style.getPropertyValue(name);
 
 beforeAll(async () => {
-  window.matchMedia = vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() });
+  window.matchMedia = vi.fn().mockReturnValue(media);
   window.chickadee = {
     settings: { userId: 'me', spaces: [SPACE], activeSpaceId: SPACE.id },
     saveSettings: vi.fn(),
@@ -30,6 +31,25 @@ describe('appearance', () => {
     expect(root.getAttribute('data-theme')).toBe('dark');
     writeSetting('theme', 'light');
     expect(root.getAttribute('data-theme')).toBe('light');
+  });
+
+  it('resolves System to the OS app mode and follows it live', () => {
+    writeSetting('theme', 'system');
+    expect(root.getAttribute('data-theme')).toBe('light');
+    media.matches = true;
+    const [, onChange] = media.addEventListener.mock.lastCall!;
+    onChange();
+    expect(root.getAttribute('data-theme')).toBe('dark');
+
+    writeSetting('theme', 'light');
+    expect(media.removeEventListener).toHaveBeenLastCalledWith('change', onChange);
+    media.matches = false;
+  });
+
+  it('applies the corner style', () => {
+    expect(root.getAttribute('data-corners')).toBe('default');
+    writeSetting('cornerStyle', 'round');
+    expect(root.getAttribute('data-corners')).toBe('round');
   });
 
   it('leaves the accent variables unset at the default and sets them otherwise', () => {
@@ -59,6 +79,24 @@ describe('appearance', () => {
     expect(root.getAttribute('data-motion')).toBe('reduced');
     writeSetting('motionPreference', 'full');
     expect(root.getAttribute('data-motion')).toBe('full');
+  });
+
+  it('applies the font', () => {
+    expect(root.getAttribute('data-font')).toBe('outfit');
+    writeSetting('uiFont', 'system');
+    expect(root.getAttribute('data-font')).toBe('system');
+  });
+
+  it('applies the chat density', () => {
+    expect(root.getAttribute('data-chat-density')).toBe('comfortable');
+    writeSetting('chatDensity', 'dense');
+    expect(root.getAttribute('data-chat-density')).toBe('dense');
+  });
+
+  it('applies the sidebar density', () => {
+    expect(root.getAttribute('data-sidebar-density')).toBe('comfortable');
+    writeSetting('sidebarDensity', 'dense');
+    expect(root.getAttribute('data-sidebar-density')).toBe('dense');
   });
 
   it('hands the UI scale to the zoom bridge', () => {

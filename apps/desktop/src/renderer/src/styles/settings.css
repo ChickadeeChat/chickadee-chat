@@ -446,7 +446,7 @@
 
 .profile-card__avatar {
   position: relative;
-  border-radius: 12.5%;
+  border-radius: var(--r-avatar);
 }
 
 .profile-card__avatar-overlay {
@@ -881,7 +881,7 @@ button.space-banner-preview:has(img) {
 }
 
 .mod-row__who {
-  color: var(--user-accent);
+  color: var(--person-ink);
 }
 
 .mod-row__select {

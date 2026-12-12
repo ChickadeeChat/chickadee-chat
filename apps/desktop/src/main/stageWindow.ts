@@ -1,10 +1,10 @@
 import { STAGE_WINDOW_NAME } from '@chickadee/shared';
-import { BrowserWindow, screen, type BrowserWindowConstructorOptions, type HandlerDetails, type Rectangle } from 'electron';
+import { BrowserWindow, nativeTheme, screen, type BrowserWindowConstructorOptions, type HandlerDetails, type Rectangle } from 'electron';
 import { handleBeforeInput } from './hotkeys';
 import { handleSend } from './ipcHandle';
 import { pushToRenderer } from './mainWindow';
 import { getSettings, saveSettings } from './settings';
-import { WINDOW_BACKGROUND, resolveStartupBounds } from './windowSize';
+import { resolveStartupBounds, windowBackground } from './windowSize';
 
 /** Window px: the stage window holds no layout, so UI Scale does not grow it. */
 const STAGE_MIN = [320, 224] as const;
@@ -28,7 +28,7 @@ export function stageWindowOptions({ url, frameName }: Pick<HandlerDetails, 'url
     show: false,
     frame: false,
     autoHideMenuBar: true,
-    backgroundColor: WINDOW_BACKGROUND[theme] ?? WINDOW_BACKGROUND.dark,
+    backgroundColor: windowBackground(theme, nativeTheme.shouldUseDarkColors),
     title: 'Stage · Chickadee Chat',
   };
 }

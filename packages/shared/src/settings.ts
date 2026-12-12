@@ -110,7 +110,11 @@ export interface SpaceInfo {
   ledger?: SpaceLedger;
 }
 
-export type ThemeName = 'light' | 'dark';
+/** `system` follows the OS light/dark app mode. */
+export type ThemeName = 'light' | 'dark' | 'system';
+
+/** Moves both radii by one step, so `--r-2 = --r-1 + --inset` holds in every style. */
+export type CornerStyle = 'sharp' | 'default' | 'round';
 
 /** `system` follows the OS `prefers-reduced-motion`; the other two override it in either direction. */
 export type MotionPreference = 'system' | 'full' | 'reduced';
@@ -362,6 +366,9 @@ export interface PersistedSettings {
   /** The stage window's last normal rect, clamped onto a live display before use like `windowBounds`. */
   stageWindowBounds: WindowRect | null;
   theme: ThemeName;
+  cornerStyle: CornerStyle;
+  /** 'system' is Windows' Segoe UI in place of the bundled Outfit. */
+  uiFont: 'outfit' | 'system';
   motionPreference: MotionPreference;
   /** Every clock the app shows: chat times and the shared folder's Recent downloads. */
   timeFormat: TimeFormat;
@@ -377,6 +384,8 @@ export interface PersistedSettings {
   /** PIXELS, not a scale: the panel is a fixed-width column the room flexes around. Clamped to its panel's floor..PANEL_MAX_WIDTH on read. */
   chatPanelWidth: number;
   chatShowAvatars: boolean;
+  /** Spacing only: 'dense' tightens the gap before a sender's run and the message line height. */
+  chatDensity: 'comfortable' | 'dense';
   /**
    * 'off' hides embedded images entirely; 'manual' shows a click-to-load
    * placeholder. One tri-state rather than an enabled+auto pair, whose four
@@ -526,6 +535,8 @@ export interface PersistedSettings {
   panelLayout: PanelColumn[];
   /** The sidebar's edge; the stage sits on its inner side and the panel region beyond. Read as `=== 'right'`, since import only checks it is a string. */
   sidebarSide: 'left' | 'right';
+  /** Spacing only: 'dense' shortens the room and user rows. */
+  sidebarDensity: 'comfortable' | 'dense';
   /** The control bar's edge of the window; fill screen's pill stays at the bottom. Read as `=== 'top'`. */
   controlBarSide: 'bottom' | 'top';
   /** Off hides our own room tile while another tile is shown. */
@@ -804,7 +815,9 @@ const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
   windowMaximized: { default: false, reset: 'preserve', export: 'skip', report: 'omit' },
   windowLayouts: { default: {}, reset: 'preserve', export: 'skip', report: 'omit' },
   stageWindowBounds: { default: null, reset: 'preserve', export: 'skip', report: 'omit' },
-  theme: { default: 'dark', reset: 'reset', export: 'export', report: 'include', options: { light: true, dark: true } },
+  theme: { default: 'dark', reset: 'reset', export: 'export', report: 'include', options: { light: true, dark: true, system: true } },
+  cornerStyle: { default: 'default', reset: 'reset', export: 'export', report: 'include', options: { sharp: true, default: true, round: true } },
+  uiFont: { default: 'outfit', reset: 'reset', export: 'export', report: 'include', options: { outfit: true, system: true } },
   motionPreference: {
     default: 'system', reset: 'reset', export: 'export', report: 'include',
     options: { system: true, full: true, reduced: true },
@@ -820,6 +833,7 @@ const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
   },
   chatPanelWidth: { default: PANEL_DEFAULT_WIDTH, reset: 'reset', export: 'export', report: 'include', range: PANEL_WIDTH_RANGE },
   chatShowAvatars: { default: true, reset: 'reset', export: 'export', report: 'include' },
+  chatDensity: { default: 'comfortable', reset: 'reset', export: 'export', report: 'include', options: { comfortable: true, dense: true } },
   chatImageDownload: {
     default: 'auto', reset: 'reset', export: 'export', report: 'include',
     options: { auto: true, manual: true, off: true },
@@ -918,6 +932,7 @@ const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
   soundboardPanelWidth: { default: PANEL_DEFAULT_WIDTH, reset: 'reset', export: 'export', report: 'include', range: PANEL_WIDTH_RANGE },
   panelLayout: { default: DEFAULT_PANEL_LAYOUT, reset: 'reset', export: 'export', report: 'include', entries: 'sanitized' },
   sidebarSide: { default: 'left', reset: 'reset', export: 'export', report: 'include', options: { left: true, right: true } },
+  sidebarDensity: { default: 'comfortable', reset: 'reset', export: 'export', report: 'include', options: { comfortable: true, dense: true } },
   controlBarSide: { default: 'bottom', reset: 'reset', export: 'export', report: 'include', options: { bottom: true, top: true } },
   showOwnTile: { default: true, reset: 'reset', export: 'export', report: 'include' },
   showNonVideoTiles: { default: true, reset: 'reset', export: 'export', report: 'include' },

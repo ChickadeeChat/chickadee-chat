@@ -325,32 +325,13 @@
   color: var(--green);
 }
 
-.update-card__action {
+.update-card .btn {
   height: var(--h-2);
   padding: 0 var(--s-3);
-  width: 100%;
 }
 
-/* Capped in CSS rather than by slicing the bullet list, so a long release can't
-   grow this fixed-position card off the bottom of the screen. */
-.update-card__frame {
-  margin: var(--s-2) 0 0;
-  max-height: 148px;
-}
-
-.update-card__notes {
-  color: var(--text-sub);
-  font-size: var(--fs-1);
-  line-height: var(--lh-2);
-  margin: 0;
-  max-height: inherit;
-  overflow-y: auto;
-  overflow-wrap: break-word;
-  padding-left: var(--s-4);
-}
-
-.update-card__notes li + li {
-  margin-top: var(--s-1);
+.update-card__action {
+  flex: 1;
 }
 
 .incoming-files__frame {

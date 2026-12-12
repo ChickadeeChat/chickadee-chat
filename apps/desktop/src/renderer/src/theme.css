@@ -9,46 +9,46 @@
 }
 
 :root {
-  /* Surfaces, Day: cream tiles on a blue-grey canvas (Night's midnight hue brought into daylight);
-     canvas < panel (recessed controls) < card (tiles, cards, dialogs) < float (overlays), separated by shade only. */
-  --bg: #cad4dd;
-  --panel: #e7e2d7;
-  --card: #f3f0e8;
+  /* Surfaces, Day: Night's ladder in daylight, one hue (OKLCH ~245) whose tint fades toward the white float, at Night's
+     step ratios; canvas < panel (recessed controls) < card (tiles, cards, dialogs) < float (overlays), shade only. */
+  --bg: #c5d1dc;
+  --panel: #d5dce3;
+  --card: #e5eaef;
   --float: #ffffff;
   /* The fill of a control resting inside a surface, one step below it; .menu-surface re-declares it as --card. */
   --recess: var(--panel);
-  --border: #c4baa6;
+  --border: #a9b7c4;
 
   /* Text: the poster black IS the ink (#070D0D family; AAA on every level) */
   --dim: #41484f;
   --text: #070d0d;
-  --text-sub: #262f2e;
+  --text-sub: #232930;
   --fade: #6a7075;
 
   /* Semantic accent colors: Deep Amber is THE accent, both themes */
   /* Day's marks (green, away, offline, crown gold) sit at 3:1 on --card, where the dots and the crown rest. */
-  --green: #479c00;
+  --green: #459800;
   --orange: #e04f1a;
-  --red: #b91f12;
+  --red: #bf042a;
 
   --accent-ink: color(from color(from oklch(from var(--orange) max(l, var(--ink-l-min)) c h) xyz-d65 calc(x * min(1, var(--ink-y-max) / y)) calc(y * min(1, var(--ink-y-max) / y)) calc(z * min(1, var(--ink-y-max) / y))) xyz-d65 calc(x + (0.9505 - x) * max(0, (var(--ink-y-min) - y) / (1 - y))) calc(y + (1 - y) * max(0, (var(--ink-y-min) - y) / (1 - y))) calc(z + (1.0891 - z) * max(0, (var(--ink-y-min) - y) / (1 - y))));
   /* Text-field focus edge, deliberately faint (design choice): a field holds focus for long stretches. */
   --field-focus: var(--border);
   /* Text-clamp bounds are WCAG luminance (xyz-d65 y), not OKLCH lightness, which disagrees by hue (teal and lime
-     passed a 0.55 cap at under 4:1). 0.1306 holds 4.5:1 on Day's darkest text ground (--panel, the current-room row). */
+     passed a 0.55 cap at under 4:1). 0.1186 holds 4.5:1 on Day's darkest text ground (--panel; the current-room row is 4.55). */
   --ink-l-min: 0;
   --ink-y-min: 0;
-  --ink-y-max: 0.1306;
+  --ink-y-max: 0.1186;
 
   /* Status */
   --online: var(--green);
   /* Away: yellow at Night (#ffa400 read as a 2nd accent), amber by Day for 3:1 on --card */
-  --away: #b67f00;
-  --offline: #8e8981;
+  --away: #b27c00;
+  --offline: #7f868b;
 
   /* Authority badges: Space Owner gold / Room Moderator silver */
-  /* Matching --away (#b67f00) is a coincidence: different meanings and shapes (crown vs diamond), so they stay separate. */
-  --crown-gold: #b87f00;
+  /* Matching --away (#b27c00) is a coincidence: different meanings and shapes (crown vs diamond), so they stay separate. */
+  --crown-gold: #b37b00;
   --crown-silver: #727c84;
 
   /* Actions / active: solid blaze labels with near-black ink (poster style),
@@ -86,11 +86,13 @@
 
   /* ── Ultra-Lean primitives ────────────────────────────────── */
 
-  /* Radius: concentric formula where --inset is the parallel corner gap */
+  /* Radius: concentric, --r-2 = --r-1 + --inset; a corner style (below) moves both radii by one step and never --inset */
   --r-1: 6px;
   --r-2: 14px;
-  --inset: calc(var(--r-2) - var(--r-1));
+  --inset: 8px;
   --r-pill: 9999px;
+  /* --r-1 on the 48px base avatar, as a percentage so every avatar size keeps that shape */
+  --r-avatar: 12.5%;
 
   /* Control Heights ladder */
   --h-1: 24px;
@@ -163,10 +165,10 @@
   --danger-bg: color-mix(in srgb, var(--red) 16%, transparent);
   /* Muted/deafened everywhere; the danger veil made opaque so it holds over avatars and video. */
   --mute-bg: color-mix(in srgb, var(--red) 16%, var(--card));
-  /* Every destructive hover and a muted control's hover; 22% is the most that holds a dark red glyph at 3:1. */
+  /* Every destructive hover and a muted control's hover; at 22% the red glyph on it holds 3:1 (3.29 Night, 3.57 Day). */
   --danger-bg-hover: color-mix(in srgb, var(--red) 22%, var(--card));
   /* Solid red under --badge-fg in both themes: the dark --red is a glyph colour and carries light ink at only 3.57:1. */
-  --red-fill: #b91f12;
+  --red-fill: #bf042a;
 
   /* Motion */
   --dur-1: 0.12s;
@@ -205,6 +207,24 @@
   --accent-ink: color(from color(from oklch(from var(--orange) max(l, var(--ink-l-min)) c h) xyz-d65 calc(x * min(1, var(--ink-y-max) / y)) calc(y * min(1, var(--ink-y-max) / y)) calc(z * min(1, var(--ink-y-max) / y))) xyz-d65 calc(x + (0.9505 - x) * max(0, (var(--ink-y-min) - y) / (1 - y))) calc(y + (1 - y) * max(0, (var(--ink-y-min) - y) / (1 - y))) calc(z + (1.0891 - z) * max(0, (var(--ink-y-min) - y) / (1 - y))));
 }
 
+/* Corner styles (the cornerStyle setting): one step on both radii keeps them concentric; the avatar is --r-1 on 48px. */
+:root[data-corners="sharp"] {
+  --r-1: 2px;
+  --r-2: 10px;
+  --r-avatar: 4.1667%;
+}
+
+:root[data-corners="round"] {
+  --r-1: 10px;
+  --r-2: 18px;
+  --r-avatar: 20.8333%;
+}
+
+/* Font: System (the uiFont setting); Segoe UI Variable tops out at 700, so --fw-3 renders at 700. Emoji stays after the text font. */
+:root[data-font="system"] {
+  --font-base: 'Segoe UI Variable Text', 'Segoe UI', 'Fluent Emoji Flat', system-ui, sans-serif;
+}
+
 /* ── Dark theme: "Blaze" ────────────────────────────────────
    Color tokens only; the Ultra-Lean primitives above (radius/spacing/type/
    weight/motion/z-index) are theme-agnostic and stay shared. The whole
@@ -229,10 +249,10 @@
   --away: #ffc400;
   --offline: #b5b0a8;
 
-  /* Danger lifts vs light: #b91f12 sits at 2.3:1 on --card, and this is the darkest that keeps a glyph at 3:1 on
-     --float and --danger-bg-hover. Ember (hue ~4°, no blue) so it reads as kin to the orange (hue ~16°) instead of a pink
-     crimson beside it; red is a mark (glyph, tint, border), never text ink. */
-  --red: #e93c2c;
+  /* Danger lifts vs light: Day's red sits at 2.3:1 on --card, and this is the darkest that keeps a glyph at 3:1 on
+     --float and --danger-bg-hover. Crimson (OKLCH hue 22, the orange's 38) because at the orange's own lightness only
+     hue can tell them apart; red is a mark (glyph, tint, border), never text ink. */
+  --red: #fa043a;
 
   /* 0.3317 holds 4.5:1 on Night's lightest text ground (--float); lifting OKLCH lightness to 0.70 first keeps a
      saturated accent from washing out as it lightens toward white. 0.70 is the most Deep Amber takes in sRGB:
@@ -249,10 +269,6 @@
   --logo-fill: #f2ede8;
 
   --tint: #ffffff;
-  /* Veils step up from the light theme's 6/12%: white washes that thin are
-     barely perceptible on a near-black canvas. */
-  --veil-1: color-mix(in srgb, var(--tint) 6%, transparent);
-  --veil-2: color-mix(in srgb, var(--tint) 12%, transparent);
   --scrim: rgba(0, 0, 0, 0.78);
   --shadow-color: rgba(0, 0, 0, 0.7);
 }
