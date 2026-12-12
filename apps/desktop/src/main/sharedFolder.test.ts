@@ -97,6 +97,14 @@ describe('shared folder index', () => {
     expect(await catalog()).toBeNull();
   });
 
+  it('refuses a share root that reaches app data through a junction', async () => {
+    mkdirSync(join(env.root, 'os-appData'));
+    folder(join('os-appData', 'Share'), 'a.txt');
+    symlinkSync(join(env.root, 'os-appData'), join(env.root, 'Application Data'), 'junction');
+    env.settings.sharedFolderPath = join(env.root, 'Application Data', 'Share');
+    expect(await catalog()).toBeNull();
+  });
+
   it('opens no file for a request still in flight when sharing is switched off', async () => {
     env.settings.sharedFolderPath = folder('A', 'from-a.txt');
     await catalog();
