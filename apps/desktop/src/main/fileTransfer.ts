@@ -85,7 +85,8 @@ export function realPathOf(path: string): string {
 function isProtected(dir: string): boolean {
   const { appData, userData, systemRoots, install } = machineFolders();
   const real = realPathOf(dir);
-  return [...appData, userData, ...systemRoots, install].some((folder) => isSameOrInside(dir, folder) || isSameOrInside(real, folder));
+  // both sides resolved: realpath expands an 8.3 short name the folder list may still hold
+  return [...appData, userData, ...systemRoots, install].some((folder) => isSameOrInside(dir, folder) || isSameOrInside(real, realPathOf(folder)));
 }
 
 /**
