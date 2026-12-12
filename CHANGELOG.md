@@ -8,6 +8,10 @@ The section for the current version is extracted at build time by
 prompt shows. Draft a new section with `/patch-notes`,
 then edit it before releasing.
 
+## 0.15.2 - 2026-12-12
+
+- During a call, About offers Download now for a waiting update instead of holding it until you leave the room.
+
 ## 0.15.1 - 2026-12-12
 
 - Fixed the shared folder accepting an app data folder reached through a shortcut-like folder link, on PCs whose folder paths use short names.
