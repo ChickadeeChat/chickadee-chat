@@ -232,11 +232,6 @@ export function FilesTab(): React.JSX.Element {
         <SegmentedRow
           row={ROWS.incomingFiles}
           hint={INCOMING_HINTS[incomingFiles] ?? INCOMING_HINTS.everyone}
-          options={[
-            { value: 'everyone', label: 'Everyone' },
-            { value: 'trusted', label: 'Trusted File Senders' },
-            { value: 'nobody', label: 'Nobody' },
-          ]}
         />
 
         <ToggleRow
@@ -316,10 +311,6 @@ export function FilesTab(): React.JSX.Element {
 
         <SegmentedRow
           row={ROWS.transferLimitScope}
-          options={[
-            { value: 'room', label: 'While in a room' },
-            { value: 'always', label: 'Always' },
-          ]}
           disabled={uploadLimit === 0 && downloadLimit === 0}
         />
 

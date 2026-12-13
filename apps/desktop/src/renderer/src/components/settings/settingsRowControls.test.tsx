@@ -14,11 +14,6 @@ beforeEach(() => {
   writeSettings({ muteMode: 'toggle', audioQuality: 'high', autoAwayMinutes: 10, micVolume: 1, echoCancellation: true });
 });
 
-const MODES = [
-  { value: 'hold' as const, label: 'Hold' },
-  { value: 'toggle' as const, label: 'Toggle' },
-];
-
 describe('settings rows read and write their own setting', () => {
   it('ToggleRow shows the stored value under its row label and writes the opposite', () => {
     render(<ToggleRow row={ROWS.echoCancellation} />);
@@ -30,7 +25,7 @@ describe('settings rows read and write their own setting', () => {
   });
 
   it('SegmentedRow shows the stored value and writes the picked option', () => {
-    render(<SegmentedRow row={ROWS.muteMode} options={MODES} />);
+    render(<SegmentedRow row={ROWS.muteMode} />);
     expect(screen.getByText('Toggle').className).toContain('seg-btn--active');
     fireEvent.click(screen.getByText('Hold'));
     expect(readSetting('muteMode')).toBe('hold');

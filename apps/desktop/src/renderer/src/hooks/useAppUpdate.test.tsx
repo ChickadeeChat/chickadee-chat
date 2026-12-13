@@ -1,12 +1,8 @@
 // @vitest-environment jsdom
 import type { BridgeStub } from '../lib/bridgeStub';
 import { act, cleanup, renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { UpdateSnapshot } from '../../../ipc/channels';
-import { joinRoom, leaveRoom, resetCurrentRoom } from '../lib/currentRoom';
-import { closeModal, readOpenModal } from '../lib/modals';
-import { writeSettings } from '../lib/settings';
-import { useAppUpdate } from './useAppUpdate';
 
 const snap = (patch: Partial<UpdateSnapshot> = {}): UpdateSnapshot => ({
   status: 'available',
@@ -16,8 +12,15 @@ const snap = (patch: Partial<UpdateSnapshot> = {}): UpdateSnapshot => ({
   ...patch,
 });
 
+// The store subscribes at import, so each test stubs the bridge and then loads fresh modules.
+let useAppUpdate: typeof import('./useAppUpdate').useAppUpdate;
+let joinRoom: typeof import('../lib/currentRoom').joinRoom;
+let leaveRoom: typeof import('../lib/currentRoom').leaveRoom;
+let closeModal: typeof import('../lib/modals').closeModal;
+let readOpenModal: typeof import('../lib/modals').readOpenModal;
+
 /** A bridge whose pushes the test fires, and whose `state()` answers with `found`. */
-function stubBridge(found: Promise<UpdateSnapshot | null> = Promise.resolve(null)): { push: (s: UpdateSnapshot) => void } {
+async function stubBridge(found: Promise<UpdateSnapshot | null> = Promise.resolve(null)): Promise<{ push: (s: UpdateSnapshot) => void }> {
   let listener: ((s: UpdateSnapshot) => void) | undefined;
   window.chickadee = {
     update: {
@@ -31,18 +34,18 @@ function stubBridge(found: Promise<UpdateSnapshot | null> = Promise.resolve(null
       },
     },
   } satisfies BridgeStub as unknown as typeof window.chickadee;
+  vi.resetModules();
+  ({ joinRoom, leaveRoom } = await import('../lib/currentRoom'));
+  ({ closeModal, readOpenModal } = await import('../lib/modals'));
+  const { writeSettings } = await import('../lib/settings');
+  writeSettings({ spaces: [{ id: 's', name: 'S', rooms: ['a', 'b'].map((id) => ({ id, label: id, icon: 'i' })) }], activeSpaceId: 's' });
+  ({ useAppUpdate } = await import('./useAppUpdate'));
   return { push: (s) => act(() => listener!(s)) };
 }
 
 const download = (): ReturnType<typeof vi.fn> => window.chickadee!.update.download as unknown as ReturnType<typeof vi.fn>;
 
-beforeEach(() => {
-  writeSettings({ spaces: [{ id: 's', name: 'S', rooms: ['a', 'b'].map((id) => ({ id, label: id, icon: 'i' })) }], activeSpaceId: 's' });
-});
-afterEach(() => {
-  cleanup();
-  resetCurrentRoom();
-});
+afterEach(cleanup);
 
 const enter = (id = 'a'): void => void act(() => void joinRoom(id));
 const leave = (): void => act(() => leaveRoom());
@@ -56,7 +59,7 @@ async function mount(inRoom = false) {
 
 describe('useAppUpdate', () => {
   it('shows what main pushes', async () => {
-    const { push } = stubBridge();
+    const { push } = await stubBridge();
     const { result } = await mount(true);
 
     push(snap({ status: 'downloaded', releaseNotes: '## 1.0.0' }));
@@ -65,7 +68,7 @@ describe('useAppUpdate', () => {
   });
 
   it('asks for the download once an update is available, out of a room', async () => {
-    const { push } = stubBridge();
+    const { push } = await stubBridge();
     await mount();
 
     push(snap());
@@ -74,7 +77,7 @@ describe('useAppUpdate', () => {
   });
 
   it('waits while in a room and downloads on leaving', async () => {
-    const { push } = stubBridge();
+    const { push } = await stubBridge();
     const { result } = await mount(true);
 
     push(snap());
@@ -86,7 +89,7 @@ describe('useAppUpdate', () => {
   });
 
   it('does not retry a failed download until a push without the error', async () => {
-    const { push } = stubBridge();
+    const { push } = await stubBridge();
     await mount();
     push(snap());
     push(snap({ error: 'net::ERR_CONNECTION_RESET' }));
@@ -97,7 +100,7 @@ describe('useAppUpdate', () => {
   });
 
   it('picks up an update main found before this renderer loaded', async () => {
-    stubBridge(Promise.resolve(snap({ status: 'downloaded', releaseNotes: '## 1.0.0\n- New' })));
+    await stubBridge(Promise.resolve(snap({ status: 'downloaded', releaseNotes: '## 1.0.0\n- New' })));
 
     const { result } = await mount();
 
@@ -106,7 +109,7 @@ describe('useAppUpdate', () => {
 
   it('keeps what a push said over an answer that arrives after it', async () => {
     let answer!: (found: UpdateSnapshot | null) => void;
-    const { push } = stubBridge(new Promise((resolve) => (answer = resolve)));
+    const { push } = await stubBridge(new Promise((resolve) => (answer = resolve)));
     joinRoom('a');
     const { result } = renderHook(() => useAppUpdate());
 
@@ -117,7 +120,7 @@ describe('useAppUpdate', () => {
   });
 
   it('keeps a dismissed update, so the title bar can bring its card back', async () => {
-    const { push } = stubBridge();
+    const { push } = await stubBridge();
     const { result } = await mount();
     push(snap({ status: 'downloaded' }));
 
@@ -129,7 +132,7 @@ describe('useAppUpdate', () => {
   });
 
   it('shows the card again when a check finds the update again', async () => {
-    const { push } = stubBridge();
+    const { push } = await stubBridge();
     const { result } = await mount();
     push(snap({ status: 'downloaded' }));
     act(() => result.current.dismiss());
@@ -141,7 +144,7 @@ describe('useAppUpdate', () => {
   });
 
   it('holds the card during a call and shows it on leaving', async () => {
-    const { push } = stubBridge();
+    const { push } = await stubBridge();
     const { result } = await mount(true);
     push(snap({ status: 'downloaded' }));
     expect(result.current.cardShown).toBe(false);
@@ -151,7 +154,7 @@ describe('useAppUpdate', () => {
   });
 
   it('shows a held card when asked, in a room', async () => {
-    const { push } = stubBridge();
+    const { push } = await stubBridge();
     const { result } = await mount(true);
     push(snap({ status: 'downloaded' }));
 
@@ -161,7 +164,7 @@ describe('useAppUpdate', () => {
   });
 
   it('holds the card again in the next call after one where it was asked for', async () => {
-    const { push } = stubBridge();
+    const { push } = await stubBridge();
     const { result } = await mount(true);
     push(snap({ status: 'downloaded' }));
     act(() => result.current.show());
@@ -174,7 +177,7 @@ describe('useAppUpdate', () => {
   });
 
   it('holds the card again in the next room, switched to with no leave between', async () => {
-    const { push } = stubBridge();
+    const { push } = await stubBridge();
     const { result } = await mount(true);
     push(snap({ status: 'downloaded' }));
     act(() => result.current.show());
@@ -185,7 +188,7 @@ describe('useAppUpdate', () => {
   });
 
   it.each(['available', 'downloading'] as const)('shows no card while %s', async (status) => {
-    const { push } = stubBridge();
+    const { push } = await stubBridge();
     const { result } = await mount();
 
     push(snap({ status }));
@@ -194,7 +197,7 @@ describe('useAppUpdate', () => {
   });
 
   it('shows the arrow exactly when a ready update has no card', async () => {
-    const { push } = stubBridge();
+    const { push } = await stubBridge();
     const { result } = await mount(true);
     push(snap({ status: 'downloaded' }));
     expect(result.current).toMatchObject({ arrowShown: true, cardShown: false });
@@ -210,7 +213,7 @@ describe('useAppUpdate', () => {
   });
 
   it('installs a downloaded update, else opens About and checks', async () => {
-    const { push } = stubBridge();
+    const { push } = await stubBridge();
     const { result } = await mount();
     const { check, install } = window.chickadee!.update;
 
@@ -227,7 +230,7 @@ describe('useAppUpdate', () => {
   });
 
   it('keeps a dismissed card hidden after leaving', async () => {
-    const { push } = stubBridge();
+    const { push } = await stubBridge();
     const { result } = await mount(true);
     push(snap({ status: 'downloaded' }));
     act(() => result.current.show());

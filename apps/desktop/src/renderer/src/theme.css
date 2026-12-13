@@ -18,6 +18,8 @@
   /* The fill of a control resting inside a surface, one step below it; .menu-surface re-declares it as --card. */
   --recess: var(--panel);
   --border: #a9b7c4;
+  /* The hairline a surface draws where shade cannot part it from its ground: only Void, whose tiles are the canvas. */
+  --edge: transparent;
 
   /* Text: the poster black IS the ink (#070D0D family; AAA on every level) */
   --dim: #41484f;
@@ -86,7 +88,7 @@
 
   /* ── Ultra-Lean primitives ────────────────────────────────── */
 
-  /* Radius: concentric, --r-2 = --r-1 + --inset; a corner style (below) moves both radii by one step and never --inset */
+  /* Radius: concentric, --r-2 = --r-1 + --inset; a corner style (below) moves both radii and never --inset */
   --r-1: 6px;
   --r-2: 14px;
   --inset: 8px;
@@ -207,7 +209,16 @@
   --accent-ink: color(from color(from oklch(from var(--orange) max(l, var(--ink-l-min)) c h) xyz-d65 calc(x * min(1, var(--ink-y-max) / y)) calc(y * min(1, var(--ink-y-max) / y)) calc(z * min(1, var(--ink-y-max) / y))) xyz-d65 calc(x + (0.9505 - x) * max(0, (var(--ink-y-min) - y) / (1 - y))) calc(y + (1 - y) * max(0, (var(--ink-y-min) - y) / (1 - y))) calc(z + (1.0891 - z) * max(0, (var(--ink-y-min) - y) / (1 - y))));
 }
 
-/* Corner styles (the cornerStyle setting): one step on both radii keeps them concentric; the avatar is --r-1 on 48px. */
+/* Corner styles (the cornerStyle setting): each keeps --r-2 = --r-1 + --inset; the avatar is --r-1 on 48px.
+   Square zeroes the pill too, with units: a bare 0 is a number in calc() and voids every rule doing math on it.
+   Round's --r-1 is half the tallest control (48px): the browser scales an oversized radius to fit, so every control is a capsule. */
+:root[data-corners="square"] {
+  --r-1: 0px;
+  --r-2: 0px;
+  --r-avatar: 0%;
+  --r-pill: 0px;
+}
+
 :root[data-corners="sharp"] {
   --r-1: 2px;
   --r-2: 10px;
@@ -215,9 +226,9 @@
 }
 
 :root[data-corners="round"] {
-  --r-1: 10px;
-  --r-2: 18px;
-  --r-avatar: 20.8333%;
+  --r-1: 24px;
+  --r-2: 32px;
+  --r-avatar: 50%;
 }
 
 /* Font: System (the uiFont setting); Segoe UI Variable tops out at 700, so --fw-3 renders at 700. Emoji stays after the text font. */
@@ -233,7 +244,7 @@
    themes (--accent-ink lifts it for 4.5:1 text on these
    surfaces). Accent/active/on-accent are shared (:root): poster
    black-on-orange works on both themes by design. */
-:root[data-theme="dark"] {
+:root[data-theme="dark"], :root[data-theme="void"] {
   --bg: #09141c;
   --panel: #111d27;
   --card: #1b2833;
@@ -271,6 +282,21 @@
   --tint: #ffffff;
   --scrim: rgba(0, 0, 0, 0.78);
   --shadow-color: rgba(0, 0, 0, 0.7);
+}
+
+/* Void: Night on true black, for OLED (black pixels are off). Tiles equal the canvas, so --edge draws them;
+   recessed controls and menus lift off black instead of sinking below it. Everything else is Night's. */
+:root[data-theme="void"] {
+  --bg: #000000;
+  --panel: #10151b;
+  --card: #000000;
+  --float: #181e24;
+  --edge: #232b33;
+
+  --dim: #949fa9;
+  --text: #e9e5e0;
+  --text-sub: #b8c3cd;
+  --fade: #5f6973;
 }
 
 /* ════════════ ② GENERIC: reset & normalize ════════════ */
@@ -366,8 +392,8 @@ input:is([type='checkbox'], [type='range'], [type='file']):focus-visible,
 
 /* Every animation that MOVES something reads these instead of hardcoding its
    travel, so the reduced variant is one rule here rather than an override per
-   call site. `data-motion` is set on <html> by App from the persisted
-   `motionPreference` setting; App resolves 'system' against the OS media query
+   call site. `data-motion` is set on <html> by lib/appearance.ts from the persisted
+   `motionPreference` setting; it resolves 'system' against the OS media query
    itself (and keeps tracking it live), so this stylesheet only ever sees the
    settled answer; no rule needs to be written twice, once for the media query
    and once for the manual override. */

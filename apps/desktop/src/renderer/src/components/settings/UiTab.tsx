@@ -15,28 +15,14 @@ export function UiTab(): React.JSX.Element {
       <SettingsCard id="section-ui-appearance">
         <SegmentedRow
           row={ROWS.theme}
-          options={[
-            { value: 'system', label: 'System' },
-            { value: 'light', label: 'Day' },
-            { value: 'dark', label: 'Night' },
-          ]}
         />
 
         <SegmentedRow
           row={ROWS.cornerStyle}
-          options={[
-            { value: 'sharp', label: 'Sharp' },
-            { value: 'default', label: 'Default' },
-            { value: 'round', label: 'Round' },
-          ]}
         />
 
         <SegmentedRow
           row={ROWS.uiFont}
-          options={[
-            { value: 'outfit', label: 'Outfit' },
-            { value: 'system', label: 'System' },
-          ]}
         />
 
         <ToggleRow
@@ -79,20 +65,10 @@ export function UiTab(): React.JSX.Element {
 
         <SegmentedRow
           row={ROWS.motionPreference}
-          options={[
-            { value: 'system', label: 'System' },
-            { value: 'full', label: 'Full' },
-            { value: 'reduced', label: 'Reduced' },
-          ]}
         />
 
         <SegmentedRow
           row={ROWS.timeFormat}
-          options={[
-            { value: 'system', label: 'System' },
-            { value: '12h', label: '12-hour' },
-            { value: '24h', label: '24-hour' },
-          ]}
         />
 
         <ToggleRow
@@ -107,26 +83,14 @@ export function UiTab(): React.JSX.Element {
       <SettingsCard id="section-ui-layout" wide>
         <SegmentedRow
           row={ROWS.sidebarSide}
-          options={[
-            { value: 'left', label: 'Left' },
-            { value: 'right', label: 'Right' },
-          ]}
         />
 
         <SegmentedRow
           row={ROWS.sidebarDensity}
-          options={[
-            { value: 'comfortable', label: 'Comfortable' },
-            { value: 'dense', label: 'Dense' },
-          ]}
         />
 
         <SegmentedRow
           row={ROWS.controlBarSide}
-          options={[
-            { value: 'bottom', label: 'Bottom' },
-            { value: 'top', label: 'Top' },
-          ]}
         />
 
         <ToggleRow row={ROWS.showOwnTile} />

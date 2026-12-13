@@ -11,6 +11,7 @@ import { Logo } from './Logo';
 import { UnreadBadge } from './UnreadBadge';
 import { WindowControls } from './WindowControls';
 import { ROWS } from './settings/settingsRows';
+import { useAppUpdate } from '../hooks/useAppUpdate';
 import { usePanelLayout } from '../hooks/usePanelLayout';
 import { useSetting } from '../hooks/useSetting';
 import { useLiveChat } from '../lib/liveChat';
@@ -18,19 +19,10 @@ import { useLiveChat } from '../lib/liveChat';
 interface TitleBarProps {
   compact: boolean;
   onToggleCompact: () => void;
-  onCheckForUpdates: () => void;
-  /** A downloaded update whose card was dismissed. */
-  pendingUpdate: boolean;
-  onShowUpdate: () => void;
 }
 
-export function TitleBar({
-  compact,
-  onToggleCompact,
-  onCheckForUpdates,
-  pendingUpdate,
-  onShowUpdate,
-}: TitleBarProps): React.JSX.Element {
+export function TitleBar({ compact, onToggleCompact }: TitleBarProps): React.JSX.Element {
+  const { check: onCheckForUpdates, arrowShown: pendingUpdate, show: onShowUpdate } = useAppUpdate();
   const [sidebarSide] = useSetting('sidebarSide');
   const [panelLayout] = useSetting('panelLayout');
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);

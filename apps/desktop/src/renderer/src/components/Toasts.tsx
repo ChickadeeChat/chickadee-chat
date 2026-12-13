@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { ArrowBigDown, Info, RefreshCw, TriangleAlert, WifiOff, WifiSync, type LucideIcon } from 'lucide-react';
+import { useAppUpdate } from '../hooks/useAppUpdate';
 import { useCantConnect, usePresence } from '../hooks/usePresence';
 import { readToasts, subscribeToasts } from '../lib/toasts';
 
@@ -12,8 +13,8 @@ function ToastBody({ text, Icon }: { text: string; Icon: LucideIcon }) {
   );
 }
 
-export function Toasts({ onReconnect, onUpdate, updateReady, hideConnection = false }: { onReconnect: () => void; onUpdate: () => void; updateReady: boolean; hideConnection?: boolean }) {
-  const updateLabel = updateReady ? 'Restart & Update' : 'Update';
+export function Toasts({ onReconnect, hideConnection = false }: { onReconnect: () => void; hideConnection?: boolean }) {
+  const { update: onUpdate, ready: updateReady, updateLabel } = useAppUpdate();
   const toasts = useSyncExternalStore(subscribeToasts, readToasts);
   const status = usePresence((s) => s.status);
   const cant = useCantConnect();

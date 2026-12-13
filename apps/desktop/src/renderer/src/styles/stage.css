@@ -190,11 +190,12 @@
   left: 50%;
   transform: translateX(-50%);
   /* The 3px card cutout is a border, not an outline: an outline and the fill antialias separately along
-     the curve and leak the avatar; a border sits over the fill. Sizes and radius include it. */
+     the curve and leak the avatar; a border sits over the fill. Sizes and radius include it, the radius
+     only when there is a curve (sign()), so the Square corner style stays square. */
   min-width: 28px;
   height: 28px;
   border: 3px solid var(--card);
-  border-radius: calc(var(--r-1) + 3px);
+  border-radius: calc(var(--r-1) + 3px * sign(var(--r-1)));
 }
 
 /* The border is the cutout, as on the mute chip: an outline or shadow antialiases separately and leaks
@@ -212,6 +213,12 @@
   border: 3px solid var(--cutout);
   pointer-events: none;
   animation: presencePop var(--dur-4) ease-in-out forwards;
+}
+
+/* A circular avatar's edge passes ~15% in from the box corner; this centres the dot on it. */
+:root[data-corners="round"] .tile__presence-flash {
+  right: calc(6% - 3px);
+  bottom: calc(6% - 3px);
 }
 
 .tile--video .tile__presence-flash {

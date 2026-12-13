@@ -1,7 +1,7 @@
 // Computed-style snapshot harness: renders the real renderer components (via the
 // styleSnapshot.surfaces.tsx fixture under vitest + jsdom), loads their HTML into
 // headless Edge with the real theme.css/styles.css (and its styles/*.css imports), and records every element's
-// computed style in both themes, at rest and with hover / focus / active forced.
+// computed style in every theme, at rest and with hover / focus / active forced.
 //
 //   npm run snapshot:styles -- <label>                    snapshot
 //   npm run snapshot:styles -- <label> --diff <base>      snapshot, then diff against <base>
@@ -17,7 +17,7 @@ const root = execSync('git rev-parse --show-toplevel', { encoding: 'utf8' }).tri
 const outDir = path.join(root, '.style-snapshot');
 const rendererDir = path.join(root, 'apps/desktop/src/renderer/src');
 const EDGE = process.env.EDGE_PATH ?? 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
-const THEMES = ['dark', 'light'];
+const THEMES = ['dark', 'light', 'void'];
 
 // The page script. Runs inside headless Edge; no backticks or ${} so it can live in a String.raw.
 const PAGE_SCRIPT = String.raw`
@@ -250,7 +250,7 @@ function snapshot(label) {
   fs.writeFileSync(path.join(outDir, `${label}.uncovered.txt`), uncovered.join('\n') + '\n');
   const mb = (fs.statSync(file).size / 1048576).toFixed(1);
   console.log(
-    `snapshot ${label}: ${stats.surfaces} surfaces, ${stats.elements} elements (both themes), ${stats.states} states, ` +
+    `snapshot ${label}: ${stats.surfaces} surfaces, ${stats.elements} elements (all themes), ${stats.states} states, ` +
       `coverage ${(coverage * 100).toFixed(1)}% (${stats.coveredClasses}/${stats.classSelectors} class selectors), ` +
       `${mb} MB, ${((Date.now() - t0) / 1000).toFixed(0)}s`,
   );

@@ -15,11 +15,6 @@ export function EmojiListRows({ own, disabled }: { own: EmojiListKey; disabled?:
       <SegmentedRow
         row={ROWS.sharedEmojis}
         disabled={disabled}
-        options={[
-          { value: 'off', label: 'Off' },
-          { value: 'customEmojis', label: 'Favorites' },
-          { value: 'quickReactions', label: 'Reactions' },
-        ]}
       />
       <SettingsRow
         row={row}

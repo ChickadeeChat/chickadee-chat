@@ -13,12 +13,11 @@ import { SettingsRow } from './SettingsRow';
 import { SelectRow } from './SelectRow';
 import { SliderRow } from './SliderRow';
 import { SegmentedRow } from './SegmentedRow';
-import { HOLD_TOGGLE, VoiceKeybindsCard } from './KeybindCards';
+import { VoiceKeybindsCard } from './KeybindCards';
 import { ToggleRow } from './ToggleRow';
 import { LevelGauge, setMeterLevel, useMicLevelBar } from './MicMeter';
 import { UnifiedSensitivitySlider } from './UnifiedSensitivitySlider';
 import { HoldTimeSlider, MicVolumeSlider, OutputVolumeSlider } from './audioSliders';
-import { INPUT_MODE_LABELS } from '../../lib/inputModes';
 import { BindingRow } from './BindingRow';
 import { ROWS } from './settingsRows';
 
@@ -171,7 +170,6 @@ export function AudioTab(): React.JSX.Element {
         <SettingsCard id="section-input-mode">
           <SegmentedRow
             row={ROWS.inputMode}
-            options={(['voice', 'ptt'] as const).map((value) => ({ value, label: INPUT_MODE_LABELS[value] }))}
           />
 
           {inputMode === 'voice' && (
@@ -199,7 +197,6 @@ export function AudioTab(): React.JSX.Element {
             <>
               <SegmentedRow
                 row={ROWS.pttMode}
-                options={HOLD_TOGGLE}
               />
 
               <BindingRow row={ROWS.pushToTalkKey} />
@@ -248,11 +245,6 @@ export function AudioTab(): React.JSX.Element {
         <SettingsCard id="section-processing">
           <SegmentedRow
             row={ROWS.noiseSuppression}
-            options={[
-              { value: 'off', label: 'Off' },
-              { value: 'standard', label: 'Standard' },
-              { value: 'strong', label: 'Strong' },
-            ]}
           />
           <ToggleRow
             row={ROWS.echoCancellation}

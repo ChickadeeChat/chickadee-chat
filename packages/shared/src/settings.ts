@@ -110,11 +110,14 @@ export interface SpaceInfo {
   ledger?: SpaceLedger;
 }
 
-/** `system` follows the OS light/dark app mode. */
-export type ThemeName = 'light' | 'dark' | 'system';
+/** `system` follows the OS light/dark app mode, so it never resolves to `void` (true black for OLED). */
+export type ThemeName = 'light' | 'dark' | 'void' | 'system';
+export type PaintedTheme = Exclude<ThemeName, 'system'>;
+export const paintedTheme = (theme: ThemeName, systemDark: boolean): PaintedTheme =>
+  theme === 'system' ? (systemDark ? 'dark' : 'light') : theme;
 
-/** Moves both radii by one step, so `--r-2 = --r-1 + --inset` holds in every style. */
-export type CornerStyle = 'sharp' | 'default' | 'round';
+/** Moves both radii together, so `--r-2 = --r-1 + --inset` holds in every style. */
+export type CornerStyle = 'square' | 'sharp' | 'default' | 'round';
 
 /** `system` follows the OS `prefers-reduced-motion`; the other two override it in either direction. */
 export type MotionPreference = 'system' | 'full' | 'reduced';
@@ -815,8 +818,8 @@ const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
   windowMaximized: { default: false, reset: 'preserve', export: 'skip', report: 'omit' },
   windowLayouts: { default: {}, reset: 'preserve', export: 'skip', report: 'omit' },
   stageWindowBounds: { default: null, reset: 'preserve', export: 'skip', report: 'omit' },
-  theme: { default: 'dark', reset: 'reset', export: 'export', report: 'include', options: { light: true, dark: true, system: true } },
-  cornerStyle: { default: 'default', reset: 'reset', export: 'export', report: 'include', options: { sharp: true, default: true, round: true } },
+  theme: { default: 'dark', reset: 'reset', export: 'export', report: 'include', options: { light: true, dark: true, void: true, system: true } },
+  cornerStyle: { default: 'default', reset: 'reset', export: 'export', report: 'include', options: { square: true, sharp: true, default: true, round: true } },
   uiFont: { default: 'outfit', reset: 'reset', export: 'export', report: 'include', options: { outfit: true, system: true } },
   motionPreference: {
     default: 'system', reset: 'reset', export: 'export', report: 'include',

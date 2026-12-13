@@ -54,11 +54,6 @@ export function TtsTab(): React.JSX.Element {
         <SegmentedRow
           row={ROWS.chatTts}
           disabled={!chatEnabled}
-          options={[
-            { value: 'off', label: 'Off' },
-            { value: 'mentions', label: 'Mentions only' },
-            { value: 'all', label: 'Every message' },
-          ]}
         />
 
         <ToggleRow row={ROWS.chatTtsSpeakOwnMessages} disabled={ttsOff} />

@@ -10,7 +10,8 @@ import { getAppVersion } from '../lib/appInfo';
 import { openModal } from '../lib/modals';
 import { parseChangelog } from '../lib/changelog';
 import { LEGAL_NOTICES } from '../lib/legalNotices';
-import type { UpdateStatus } from '../hooks/useAppUpdate';
+import { useAppUpdate } from '../hooks/useAppUpdate';
+import type { UpdateStatus } from '../lib/appUpdate';
 // Six levels up to the repo root. Inlined into the renderer chunk at build time,
 // so it ships under electron-builder's `files: [out/**]` with no runtime read.
 import CHANGELOG from '../../../../../../CHANGELOG.md?raw';
@@ -40,13 +41,6 @@ const TABS: NavTab<AboutTabId>[] = [
 
 export interface AboutModalProps {
   onClose: () => void;
-  updateStatus: UpdateStatus;
-  updateVersion: string | null;
-  updateError: string | null;
-  onCheckForUpdates: () => void;
-  onDownload: () => void;
-  onInstall: () => void;
-  releaseNotes: string | null;
   initialTab?: AboutTabId;
   initialSection?: string;
 }
@@ -71,18 +65,16 @@ function updateStatusLabel(status: UpdateStatus, version: string | null, error: 
   }
 }
 
-export function AboutModal({
-  onClose,
-  updateStatus,
-  updateVersion,
-  updateError,
-  onCheckForUpdates,
-  onDownload,
-  onInstall,
-  releaseNotes,
-  initialTab = 'about',
-  initialSection,
-}: AboutModalProps): React.JSX.Element {
+export function AboutModal({ onClose, initialTab = 'about', initialSection }: AboutModalProps): React.JSX.Element {
+  const {
+    status: updateStatus,
+    version: updateVersion,
+    error: updateError,
+    releaseNotes,
+    check: onCheckForUpdates,
+    download: onDownload,
+    install: onInstall,
+  } = useAppUpdate();
   const [activeTab, setActiveTab] = useState<AboutTabId>(initialTab);
   const pending = useMemo(
     () => (updateStatus === 'downloaded' ? parseChangelog(releaseNotes ?? '')[0] : undefined),

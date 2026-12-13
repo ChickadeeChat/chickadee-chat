@@ -6,8 +6,10 @@ import {
   SIDEBAR_BASE_WIDTH,
   SIDEBAR_MAX_WIDTH,
   TITLE_BAR_HEIGHT,
+  paintedTheme,
   plainDockWidth,
   sidebarWidthFor,
+  type PaintedTheme,
   type PersistedSettings,
   type WindowLayout,
   type WindowRect,
@@ -15,14 +17,15 @@ import {
 
 // What the frame paints before the renderer's first frame: theme.css's `--bg` per
 // theme (windowSize.test.ts holds them equal), or the dark default flashes on launch.
-export const WINDOW_BACKGROUND = {
+export const WINDOW_BACKGROUND: Record<PaintedTheme, string> = {
   light: '#c5d1dc',
   dark: '#09141c',
+  void: '#000000',
 };
 
 /** `systemDark` is `nativeTheme.shouldUseDarkColors`, the setting `prefers-color-scheme` reads too. */
 export const windowBackground = (theme: PersistedSettings['theme'], systemDark: boolean): string =>
-  WINDOW_BACKGROUND[theme === 'system' ? (systemDark ? 'dark' : 'light') : theme];
+  WINDOW_BACKGROUND[paintedTheme(theme, systemDark)];
 
 export const NORMAL_MIN_HEIGHT = 520;
 export const COMPACT_WIDTH = plainDockWidth(SIDEBAR_BASE_WIDTH);

@@ -19,7 +19,10 @@ import type { WhisperCandidate } from './hooks/useWhisperCandidates';
 import type { WhisperThread } from './hooks/useWhispers';
 import type { ChatImageState } from './hooks/useChatImageFetch';
 import type { Chat } from './hooks/useChat';
+// Imported before stubBridge replaces the bridge, so the store subscribes to updates' stub.
+import { show as showUpdateCard } from './lib/appUpdate';
 import type { BridgeStub } from './lib/bridgeStub';
+import type { UpdateSnapshot } from '../../ipc/channels';
 
 // jsdom has no AnimationEvent; React DOM must see one before it loads (see RoomRow.test.tsx).
 vi.mock('./lib/localCapture', async () => (await import('./lib/localCaptureFake')).localCaptureFake);
@@ -34,6 +37,24 @@ vi.mock('./lib/personReach', async (importOriginal) => ({
 
 vi.hoisted(() => {
   if (!('AnimationEvent' in globalThis)) Object.assign(globalThis, { AnimationEvent: class extends Event {} });
+});
+
+// The update store subscribes at import, before any stubBridge: this answers its one state() ask, so About shows its up-to-date line.
+const updates = vi.hoisted(() => {
+  const held: { push?: (s: UpdateSnapshot) => void } = {};
+  const upToDate: UpdateSnapshot = { status: 'not-available', version: null, releaseNotes: null, error: null };
+  Object.assign(window, {
+    chickadee: {
+      update: {
+        onChanged: (l: (s: UpdateSnapshot) => void) => {
+          held.push = l;
+          return () => {};
+        },
+        state: () => Promise.resolve(upToDate),
+      },
+    },
+  });
+  return { held, upToDate };
 });
 
 interface Surface {
@@ -260,7 +281,7 @@ describe('style snapshot surfaces', () => {
     const { TitleBar } = await import('./components/TitleBar');
     const { publishLiveChat } = await import('./lib/liveChat');
     publishLiveChat({ unread: 3 } as Chat);
-    await shot('title-bar', 1280, 40, <TitleBar compact={false} onToggleCompact={noop} onCheckForUpdates={noop} pendingUpdate={false} onShowUpdate={noop} />);
+    await shot('title-bar', 1280, 40, <TitleBar compact={false} onToggleCompact={noop} />);
     publishLiveChat(null);
 
     const { Sidebar } = await import('./components/Sidebar');
@@ -434,12 +455,16 @@ describe('style snapshot surfaces', () => {
     ];
     await shot('transfer-tray', 420, 700, <TransferTray cards={{ subscribe: () => () => {}, read: () => trayCards }} onCancel={noop} onDismiss={noop} onShowInFolder={noop} onRetry={noop} />);
     const { UpdateCard } = await import('./components/UpdateCard');
-    await shot('update-card-downloaded', 420, 300, <UpdateCard version="0.8.0" releaseNotes={'## [0.8.0]\n\n- New soundboard bar\n- Faster joins'} onInstall={noop} onDismiss={noop} />);
+    await act(async () => updates.held.push!({ status: 'downloaded', version: '0.8.0', releaseNotes: '## [0.8.0]\n\n- New soundboard bar\n- Faster joins', error: null }));
+    // A call earlier in this run holds the card back; summoning shows it regardless.
+    act(showUpdateCard);
+    await shot('update-card-downloaded', 420, 300, <UpdateCard />);
+    await act(async () => updates.held.push!(updates.upToDate));
     const { Toasts } = await import('./components/Toasts');
     const { showToast } = await import('./lib/toasts');
     showToast('Copied invite code');
     showToast('Ada joined General');
-    await shot('toasts', 420, 300, <Toasts onReconnect={noop} onUpdate={noop} updateReady={false} />);
+    await shot('toasts', 420, 300, <Toasts onReconnect={noop} />);
 
     // Modals
     const { Modal } = await import('./components/Modal');
@@ -448,7 +473,7 @@ describe('style snapshot surfaces', () => {
     await shot('room-modal', 1280, 800, <RoomModal onClose={noop} />);
     const { AboutModal } = await import('./components/AboutModal');
     for (const tab of ['about', 'help', 'privacy', 'legal']) {
-      await shot(`about-modal-${tab}`, 1280, 800, <AboutModal onClose={noop} updateStatus="not-available" updateVersion={null} updateError={null} onCheckForUpdates={noop} onDownload={noop} onInstall={noop} releaseNotes={null} initialTab={tab as never} />);
+      await shot(`about-modal-${tab}`, 1280, 800, <AboutModal onClose={noop} initialTab={tab as never} />);
     }
     const { SpaceSetupModal } = await import('./components/SpaceSetupModal');
     await shot('space-setup-create', 1280, 800, <SpaceSetupModal initialAction="create" onClose={noop} />);
@@ -544,9 +569,9 @@ describe('style snapshot surfaces', () => {
 
     // Toasts
     writePresence((st) => ({ ...st, status: 'error', error: 'Could not reach the signaling server' }));
-    await shot('toasts-connection-error', 420, 300, <Toasts onReconnect={noop} onUpdate={noop} updateReady={false} />);
+    await shot('toasts-connection-error', 420, 300, <Toasts onReconnect={noop} />);
     writePresence((st) => ({ ...st, status: 'reconnecting', error: '' }));
-    await shot('toasts-reconnecting', 420, 300, <Toasts onReconnect={noop} onUpdate={noop} updateReady={false} />);
+    await shot('toasts-reconnecting', 420, 300, <Toasts onReconnect={noop} />);
     writePresence((st) => ({ ...st, status: 'connected', error: '' }));
 
     // Live capture: control bar, sidebar strip, tiles
@@ -632,7 +657,7 @@ describe('style snapshot surfaces', () => {
     await shot('soundboard-trim-editor', 1280, 800, <SoundboardTrimEditor clip={LIBRARY.clips[0]!} onClose={noop} />);
     const { togglePanel } = await import('./lib/panelLayout');
     togglePanel('chat');
-    await shot('title-bar-chat-open', 1280, 40, <TitleBar compact={false} onToggleCompact={noop} onCheckForUpdates={noop} pendingUpdate={false} onShowUpdate={noop} />);
+    await shot('title-bar-chat-open', 1280, 40, <TitleBar compact={false} onToggleCompact={noop} />);
     togglePanel('chat');
 
     const out = path.resolve(__dirname, '../../../../../.style-snapshot');

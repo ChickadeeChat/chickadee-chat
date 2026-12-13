@@ -32,10 +32,6 @@ export function ChatTab({
         <SegmentedRow
           row={ROWS.spaceChatInCall}
           disabled={!chatEnabled}
-          options={[
-            { value: 'mentions', label: 'Mentions only' },
-            { value: 'all', label: 'Every message' },
-          ]}
         />
 
         <SliderRow
@@ -62,10 +58,6 @@ export function ChatTab({
         <SegmentedRow
           row={ROWS.chatDensity}
           disabled={!chatEnabled}
-          options={[
-            { value: 'comfortable', label: 'Comfortable' },
-            { value: 'dense', label: 'Dense' },
-          ]}
         />
 
         <ToggleRow
@@ -91,11 +83,6 @@ export function ChatTab({
           <SegmentedRow
             row={ROWS.chatImageDownload}
             disabled={!chatEnabled}
-            options={[
-              { value: 'auto', label: 'Automatically' },
-              { value: 'manual', label: 'On click' },
-              { value: 'off', label: 'Never' },
-            ]}
           />
 
           <ChatImageStorageRow disabled={!chatEnabled} />

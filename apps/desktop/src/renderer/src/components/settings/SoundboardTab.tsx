@@ -112,20 +112,11 @@ export function SoundboardTab(): React.JSX.Element {
 
         <SegmentedRow
           row={ROWS.soundboardColorSource}
-          options={[
-            { value: 'clip', label: 'Per clip' },
-            { value: 'position', label: 'Per position' },
-          ]}
           disabled={!soundboardEnabled}
         />
 
         <SegmentedRow
           row={ROWS.soundboardKeybindDisplay}
-          options={[
-            { value: 'off', label: 'Off' },
-            { value: 'icon', label: 'Icon' },
-            { value: 'label', label: 'Label' },
-          ]}
           disabled={!soundboardEnabled}
         />
 

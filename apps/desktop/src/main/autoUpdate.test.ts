@@ -113,20 +113,31 @@ describe('the update card', () => {
     expect(autoUpdater.downloadUpdate).toHaveBeenCalledTimes(1);
   });
 
-  it("reads a failure while a download runs as the download's, though a manual check marked the card checking", async () => {
+  it('checks nothing on a manual check while a download runs', async () => {
     const updater = await setup();
     const { autoUpdater } = await import('electron-updater');
     updater.emit('update-available', FOUND);
     await invoke('chickadee:download-update');
-    await invoke('chickadee:check-for-updates');
-    updater.emit('checking-for-update');
-
-    updater.emit('error', new Error('net::ERR_CONNECTION_RESET'));
     vi.mocked(autoUpdater.checkForUpdates).mockClear();
-    await vi.advanceTimersByTimeAsync(4 * 60 * 60 * 1000);
 
-    expect(pushedSnapshots().at(-1)).toEqual({ ...AVAILABLE, error: 'net::ERR_CONNECTION_RESET' });
-    expect(autoUpdater.checkForUpdates).toHaveBeenCalled();
+    await invoke('chickadee:check-for-updates');
+
+    expect(autoUpdater.checkForUpdates).not.toHaveBeenCalled();
+    expect(pushedSnapshots().at(-1)).toMatchObject({ status: 'downloading' });
+  });
+
+  it('checks nothing on a manual check after the download', async () => {
+    const updater = await setup();
+    const { autoUpdater } = await import('electron-updater');
+    updater.emit('update-available', FOUND);
+    await invoke('chickadee:download-update');
+    updater.emit('update-downloaded', { version: FOUND.version });
+    vi.mocked(autoUpdater.checkForUpdates).mockClear();
+
+    await invoke('chickadee:check-for-updates');
+
+    expect(autoUpdater.checkForUpdates).not.toHaveBeenCalled();
+    expect(pushedSnapshots().at(-1)).toMatchObject({ status: 'downloaded' });
   });
 
   it('refuses a download when no update is waiting', async () => {

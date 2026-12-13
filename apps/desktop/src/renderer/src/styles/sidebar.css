@@ -151,11 +151,9 @@
 }
 
 
-/* Inset rail rows on the same 8px inset as the section headers; the nub (::before) shows on hover and the
-   active row. */
+/* Inset rail rows on the same 8px inset as the section headers. */
 .room-row {
   position: relative;
-  overflow: visible;
   margin: 0 var(--s-2) var(--s-1);
   color: var(--text);
   display: flex;
@@ -184,11 +182,7 @@
   background: none;
 }
 
-.room-row__main[aria-disabled='true']:hover::before {
-  opacity: 0;
-}
-
-/* In the 4px gap between rows, not on the pill, where it would read as the active row's nub. */
+/* In the 4px gap between rows, clear of both pills. */
 .room-row--drop-before::after,
 .room-row--drop-after::after {
   content: '';
@@ -226,29 +220,6 @@
   font-weight: var(--fw-2);
 }
 
-
-/* Transform/opacity only; `height` is never transitioned, the nub scales in at a fixed size. */
-.room-row__main::before {
-  content: '';
-  position: absolute;
-  z-index: 1;
-  left: 0;
-  top: 50%;
-  width: 3px;
-  height: 20px;
-  border-radius: 2px;
-  background: var(--orange);
-  opacity: 0;
-  transform: translateY(-50%) scaleY(0.3);
-  transition: transform var(--dur-2) var(--ease), opacity var(--dur-2) var(--ease);
-}
-
-.room-row__main:hover::before,
-.room-row--active .room-row__main::before,
-.room-row:not(.room-row--active):has(.room-row__settings:hover) .room-row__main::before {
-  opacity: 1;
-  transform: translateY(-50%) scaleY(1);
-}
 
 /* A 32px box, the avatars' size, holding a 28px glyph: the silhouettes run to the
    viewBox edge, so at full size they outweigh an avatar beside them. */

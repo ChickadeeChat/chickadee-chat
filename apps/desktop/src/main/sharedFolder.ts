@@ -12,7 +12,8 @@ import {
   type PersistedSettings,
 } from '@chickadee/shared';
 import type { ShareRootRefusal, SharedFolderStatus } from '../ipc/channels';
-import { autoSaveDir, machineFolders, realPathOf } from './fileTransfer';
+import { autoSaveDir } from './fileTransfer';
+import { judgeWhereItLeads, machineFolders } from './folderJudge';
 import { handleInvoke } from './ipcHandle';
 import { getMainWindow, oneDialogAtATime, pushToRenderer } from './mainWindow';
 import { getSettings, onSettingChange } from './settings';
@@ -98,7 +99,7 @@ function shareContext(): ShareRootContext {
       env.OneDriveConsumer ?? '',
       env.OneDriveCommercial ?? '',
     ],
-    downloadDir: realPathOf(autoSaveDir()),
+    downloadDir: autoSaveDir(),
   };
 }
 
@@ -106,26 +107,15 @@ function shareContext(): ShareRootContext {
 async function checkRoot(
   path: string,
 ): Promise<{ root: string; warning?: 'broad' } | { error: ShareRootRefusal | 'missing' }> {
-  const ctx = shareContext();
-  const written = evaluateShareRoot(path, ctx);
-  if (!written.ok) return { error: written.reason };
-  let root: string;
+  const verdict = judgeWhereItLeads(path, shareContext(), (p, ctx) => evaluateShareRoot(p, ctx));
+  if (!verdict.ok) return { error: verdict.reason };
   try {
-    root = await realpath(path);
+    const root = await realpath(path);
     if (!(await stat(root)).isDirectory()) return { error: 'missing' };
+    return { root, warning: verdict.warning };
   } catch {
     return { error: 'missing' };
   }
-  // the folders resolved too: realpath expands an 8.3 short name the context may still hold
-  const real = evaluateShareRoot(root, {
-    ...ctx,
-    home: realPathOf(ctx.home),
-    appData: ctx.appData.map(realPathOf),
-    userData: realPathOf(ctx.userData),
-    systemRoots: ctx.systemRoots.map(realPathOf),
-  });
-  if (!real.ok) return { error: real.reason };
-  return { root, warning: written.warning };
 }
 
 function stopWatching(): void {
