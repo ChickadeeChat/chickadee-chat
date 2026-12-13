@@ -441,7 +441,7 @@ export function App(): React.JSX.Element {
 
   // The lounge card says why we are not connected, so the connection toast steps aside for it.
   const loungeExplains = !!cantConnect && !!currentSpaceId && !inRoom && !compactMode && columns.length === 0;
-  const toasts = <Toasts onReconnect={signaling.reconnect} onUpdate={appUpdate.update} updateReady={appUpdate.ready} hideConnection={loungeExplains} />;
+  const toasts = <Toasts onReconnect={signaling.reconnect} hideConnection={loungeExplains} />;
   const transferTray = (
     <TransferTray
       cards={fileTransfers.cards}
@@ -452,14 +452,6 @@ export function App(): React.JSX.Element {
     />
   );
   const cardDocked = compactMode && !rail;
-  const updateCard = appUpdate.cardShown && (
-    <UpdateCard
-      version={appUpdate.version}
-      releaseNotes={appUpdate.releaseNotes}
-      onInstall={appUpdate.install}
-      onDismiss={appUpdate.dismiss}
-    />
-  );
 
   const stage =
     stageView && stageHolder.holder ? (
@@ -481,13 +473,7 @@ export function App(): React.JSX.Element {
       className={`app${windowFocused ? '' : ' app--unfocused'}${compactMode ? ' app--compact' : ''}${rail ? ' app--rail' : ''}${showCompactPanels ? ' app--compact-panels' : ''}${fillScreenState.fillScreen ? ' app--fillscreen' : ''}${sidebarSide === 'right' ? ' app--sidebar-right' : ''}${controlBarSide === 'top' ? ' app--bar-top' : ''}${inRoom ? '' : ' app--lobby'}`}
       data-bento-drag={bentoDrag?.dragged}
     >
-      <TitleBar
-        compact={compactMode}
-        onToggleCompact={toggleCompactMode}
-        onCheckForUpdates={appUpdate.check}
-        pendingUpdate={appUpdate.arrowShown}
-        onShowUpdate={appUpdate.show}
-      />
+      <TitleBar compact={compactMode} onToggleCompact={toggleCompactMode} />
 
       <div className={`app-body${columns.length > 0 ? ' app-body--panels' : ''}${stageChat ? ' app-body--stage-chat' : ''}`}>
         <FloatLayer />
@@ -502,7 +488,7 @@ export function App(): React.JSX.Element {
           footer={
             compactMode ? (
               <>
-                {cardDocked && updateCard}
+                {cardDocked && <UpdateCard />}
                 {toasts}
                 {transferTray}
                 <SidebarLive />
@@ -544,7 +530,7 @@ export function App(): React.JSX.Element {
                       {cantConnect.remedy && (
                         <div className="empty-lounge__actions">
                           <button className="btn btn--primary" onClick={cantConnect.remedy === 'update' ? appUpdate.update : signaling.reconnect}>
-                            {cantConnect.remedy === 'update' ? (appUpdate.ready ? 'Restart & Update' : 'Update') : 'Reconnect'}
+                            {cantConnect.remedy === 'update' ? appUpdate.updateLabel : 'Reconnect'}
                           </button>
                         </div>
                       )}
@@ -657,7 +643,7 @@ export function App(): React.JSX.Element {
 
       {!compactMode && transferTray}
 
-      {!cardDocked && updateCard}
+      {!cardDocked && <UpdateCard />}
 
       {(onboardingNeeded || modal?.kind === 'spaceSetup') && (
         <Suspense
@@ -700,14 +686,7 @@ export function App(): React.JSX.Element {
           <AboutModal
             initialTab={modal.tab}
             initialSection={modal.section}
-            releaseNotes={appUpdate.releaseNotes}
             onClose={closeModal}
-            updateStatus={appUpdate.status}
-            updateVersion={appUpdate.version}
-            updateError={appUpdate.error}
-            onCheckForUpdates={appUpdate.check}
-            onDownload={appUpdate.download}
-            onInstall={appUpdate.install}
           />
         )}
         {modal?.kind === 'settings' && (

@@ -3,20 +3,17 @@ import { ArrowBigDown, X } from 'lucide-react';
 import { parseChangelog } from '../lib/changelog';
 import { openModal } from '../lib/modals';
 import { WHATS_NEW } from './AboutModal';
-import type { AppUpdateState } from '../hooks/useAppUpdate';
-
-interface UpdateCardProps extends Pick<AppUpdateState, 'version' | 'releaseNotes'> {
-  onInstall: () => void;
-  onDismiss: () => void;
-}
+import { useAppUpdate } from '../hooks/useAppUpdate';
 
 /**
  * Card (floating top-right, or docked in the compact sidebar footer) mirroring TransferTray's visual language, but a single card:
  * the update downloads in the background out of a room, so this card appears
  * only once it is ready, and its one click restarts into it.
  */
-export function UpdateCard({ version, releaseNotes, onInstall, onDismiss }: UpdateCardProps): React.JSX.Element {
+export function UpdateCard(): React.JSX.Element | null {
+  const { cardShown, version, releaseNotes, install: onInstall, dismiss: onDismiss } = useAppUpdate();
   const hasNotes = useMemo(() => (parseChangelog(releaseNotes ?? '')[0]?.bullets.length ?? 0) > 0, [releaseNotes]);
+  if (!cardShown) return null;
 
   return (
     <div className="update-card-tray">
