@@ -31,6 +31,9 @@ describe('appearance', () => {
     expect(root.getAttribute('data-theme')).toBe('dark');
     writeSetting('theme', 'light');
     expect(root.getAttribute('data-theme')).toBe('light');
+    writeSetting('theme', 'void');
+    expect(root.getAttribute('data-theme')).toBe('void');
+    writeSetting('theme', 'light');
   });
 
   it('resolves System to the OS app mode and follows it live', () => {

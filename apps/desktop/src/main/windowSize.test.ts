@@ -376,12 +376,14 @@ describe('WINDOW_BACKGROUND', () => {
 
   it("paints each theme's --bg before the renderer's first frame", () => {
     expect(WINDOW_BACKGROUND.light).toBe(bg(/\n:root \{[^}]*?--bg:\s*([^;]+);/));
-    expect(WINDOW_BACKGROUND.dark).toBe(bg(/\n:root\[data-theme="dark"\] \{[^}]*?--bg:\s*([^;]+);/));
+    expect(WINDOW_BACKGROUND.dark).toBe(bg(/\n:root\[data-theme="dark"\][^{]*\{[^}]*?--bg:\s*([^;]+);/));
+    expect(WINDOW_BACKGROUND.void).toBe(bg(/\n:root\[data-theme="void"\] \{[^}]*?--bg:\s*([^;]+);/));
   });
 
   it('paints System as the OS app mode', () => {
     expect(windowBackground('system', true)).toBe(WINDOW_BACKGROUND.dark);
     expect(windowBackground('system', false)).toBe(WINDOW_BACKGROUND.light);
     expect(windowBackground('light', true)).toBe(WINDOW_BACKGROUND.light);
+    expect(windowBackground('void', false)).toBe(WINDOW_BACKGROUND.void);
   });
 });

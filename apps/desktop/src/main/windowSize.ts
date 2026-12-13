@@ -18,6 +18,7 @@ import {
 export const WINDOW_BACKGROUND = {
   light: '#c5d1dc',
   dark: '#09141c',
+  void: '#000000',
 };
 
 /** `systemDark` is `nativeTheme.shouldUseDarkColors`, the setting `prefers-color-scheme` reads too. */

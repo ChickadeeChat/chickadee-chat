@@ -19,6 +19,7 @@ export function UiTab(): React.JSX.Element {
             { value: 'system', label: 'System' },
             { value: 'light', label: 'Day' },
             { value: 'dark', label: 'Night' },
+            { value: 'void', label: 'Void' },
           ]}
         />
 

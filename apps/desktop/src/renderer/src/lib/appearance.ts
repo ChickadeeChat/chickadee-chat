@@ -41,9 +41,9 @@ const applyTheme = followSystem(
   '(prefers-color-scheme: dark)',
   () => {
     const theme = readSetting('theme');
-    return theme === 'system' ? theme : theme === 'dark';
+    return theme === 'system' ? theme : theme !== 'light';
   },
-  (dark) => root.setAttribute('data-theme', dark ? 'dark' : 'light'),
+  (dark) => root.setAttribute('data-theme', !dark ? 'light' : readSetting('theme') === 'void' ? 'void' : 'dark'),
 );
 
 // The SHELL's accent only. Settings scopes `uiAccentColor` to itself (see

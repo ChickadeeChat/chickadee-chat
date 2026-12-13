@@ -18,6 +18,8 @@
   /* The fill of a control resting inside a surface, one step below it; .menu-surface re-declares it as --card. */
   --recess: var(--panel);
   --border: #a9b7c4;
+  /* The hairline a surface draws where shade cannot part it from its ground: only Void, whose tiles are the canvas. */
+  --edge: transparent;
 
   /* Text: the poster black IS the ink (#070D0D family; AAA on every level) */
   --dim: #41484f;
@@ -242,7 +244,7 @@
    themes (--accent-ink lifts it for 4.5:1 text on these
    surfaces). Accent/active/on-accent are shared (:root): poster
    black-on-orange works on both themes by design. */
-:root[data-theme="dark"] {
+:root[data-theme="dark"], :root[data-theme="void"] {
   --bg: #09141c;
   --panel: #111d27;
   --card: #1b2833;
@@ -280,6 +282,21 @@
   --tint: #ffffff;
   --scrim: rgba(0, 0, 0, 0.78);
   --shadow-color: rgba(0, 0, 0, 0.7);
+}
+
+/* Void: Night on true black, for OLED (black pixels are off). Tiles equal the canvas, so --edge draws them;
+   recessed controls and menus lift off black instead of sinking below it. Everything else is Night's. */
+:root[data-theme="void"] {
+  --bg: #000000;
+  --panel: #10151b;
+  --card: #000000;
+  --float: #181e24;
+  --edge: #232b33;
+
+  --dim: #949fa9;
+  --text: #e9e5e0;
+  --text-sub: #b8c3cd;
+  --fade: #5f6973;
 }
 
 /* ════════════ ② GENERIC: reset & normalize ════════════ */
