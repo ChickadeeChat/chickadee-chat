@@ -29,7 +29,7 @@ function shortForm(dir: string): string {
 }
 
 describe('judgeWhereItLeads', () => {
-  it('refuses a path inside a folder the list holds as an 8.3 short name', (ctx) => {
+  it.runIf(process.platform === 'win32')('refuses a path inside a folder the list holds as an 8.3 short name', (ctx) => {
     const long = join(root, 'protected-long-name');
     mkdirSync(join(long, 'child'), { recursive: true });
     const short = shortForm(long);
