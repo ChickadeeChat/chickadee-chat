@@ -392,8 +392,8 @@ input:is([type='checkbox'], [type='range'], [type='file']):focus-visible,
 
 /* Every animation that MOVES something reads these instead of hardcoding its
    travel, so the reduced variant is one rule here rather than an override per
-   call site. `data-motion` is set on <html> by App from the persisted
-   `motionPreference` setting; App resolves 'system' against the OS media query
+   call site. `data-motion` is set on <html> by lib/appearance.ts from the persisted
+   `motionPreference` setting; it resolves 'system' against the OS media query
    itself (and keeps tracking it live), so this stylesheet only ever sees the
    settled answer; no rule needs to be written twice, once for the media query
    and once for the manual override. */

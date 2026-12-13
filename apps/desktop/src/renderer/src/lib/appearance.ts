@@ -1,3 +1,4 @@
+import { paintedTheme } from '@chickadee/shared';
 import { onSettingChange, readSetting } from './settings';
 import { readSpace } from './spaceRecord';
 import { DEFAULT_UI_ACCENT, resolveOnAccent } from './userColors';
@@ -11,18 +12,18 @@ import { DEFAULT_UI_ACCENT, resolveOnAccent } from './userColors';
 const root = document.documentElement;
 
 // A preference written to <html> as a settled value, so theme.css needs ONE rule block per
-// value. 'system' tracks `query` live (Windows: Personalization → Colors for the theme,
-// Accessibility → Visual effects → Animation effects for motion), so it flips without a restart.
-function followSystem(query: string, read: () => boolean | 'system', apply: (on: boolean) => void): () => void {
+// value. `apply` gets the OS answer and resolves its own preference against it; the listener
+// runs only while on 'system' (Windows: Personalization → Colors for the theme, Accessibility →
+// Visual effects → Animation effects for motion), so it flips without a restart.
+function followSystem(query: string, isSystem: () => boolean, apply: (systemOn: boolean) => void): () => void {
   let stop: (() => void) | null = null;
   return () => {
     stop?.();
     stop = null;
-    const preference = read();
     const mq = window.matchMedia(query);
-    const run = (): void => apply(preference === 'system' ? mq.matches : preference);
+    const run = (): void => apply(mq.matches);
     run();
-    if (preference !== 'system') return;
+    if (!isSystem()) return;
     mq.addEventListener('change', run);
     stop = () => mq.removeEventListener('change', run);
   };
@@ -30,20 +31,17 @@ function followSystem(query: string, read: () => boolean | 'system', apply: (on:
 
 const applyMotion = followSystem(
   '(prefers-reduced-motion: reduce)',
-  () => {
+  () => readSetting('motionPreference') === 'system',
+  (reduce) => {
     const preference = readSetting('motionPreference');
-    return preference === 'system' ? preference : preference === 'reduced';
+    root.setAttribute('data-motion', preference === 'system' ? (reduce ? 'reduced' : 'full') : preference);
   },
-  (reduced) => root.setAttribute('data-motion', reduced ? 'reduced' : 'full'),
 );
 
 const applyTheme = followSystem(
   '(prefers-color-scheme: dark)',
-  () => {
-    const theme = readSetting('theme');
-    return theme === 'system' ? theme : theme !== 'light';
-  },
-  (dark) => root.setAttribute('data-theme', !dark ? 'light' : readSetting('theme') === 'void' ? 'void' : 'dark'),
+  () => readSetting('theme') === 'system',
+  (dark) => root.setAttribute('data-theme', paintedTheme(readSetting('theme'), dark)),
 );
 
 // The SHELL's accent only. Settings scopes `uiAccentColor` to itself (see

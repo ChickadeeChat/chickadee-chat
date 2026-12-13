@@ -112,6 +112,9 @@ export interface SpaceInfo {
 
 /** `system` follows the OS light/dark app mode, so it never resolves to `void` (true black for OLED). */
 export type ThemeName = 'light' | 'dark' | 'void' | 'system';
+export type PaintedTheme = Exclude<ThemeName, 'system'>;
+export const paintedTheme = (theme: ThemeName, systemDark: boolean): PaintedTheme =>
+  theme === 'system' ? (systemDark ? 'dark' : 'light') : theme;
 
 /** Moves both radii together, so `--r-2 = --r-1 + --inset` holds in every style. */
 export type CornerStyle = 'square' | 'sharp' | 'default' | 'round';
