@@ -113,7 +113,7 @@ export interface SpaceInfo {
 /** `system` follows the OS light/dark app mode. */
 export type ThemeName = 'light' | 'dark' | 'system';
 
-/** Moves both radii by one step, so `--r-2 = --r-1 + --inset` holds in every style. */
+/** Moves both radii together, so `--r-2 = --r-1 + --inset` holds in every style. */
 export type CornerStyle = 'square' | 'sharp' | 'default' | 'round';
 
 /** `system` follows the OS `prefers-reduced-motion`; the other two override it in either direction. */
