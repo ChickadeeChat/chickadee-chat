@@ -208,12 +208,12 @@
 }
 
 /* Corner styles (the cornerStyle setting): one step on both radii keeps them concentric; the avatar is --r-1 on 48px.
-   Square zeroes the pill too. */
+   Square zeroes the pill too, with units: a bare 0 is a number in calc() and voids every rule doing math on it. */
 :root[data-corners="square"] {
-  --r-1: 0;
-  --r-2: 0;
-  --r-avatar: 0;
-  --r-pill: 0;
+  --r-1: 0px;
+  --r-2: 0px;
+  --r-avatar: 0%;
+  --r-pill: 0px;
 }
 
 :root[data-corners="sharp"] {
