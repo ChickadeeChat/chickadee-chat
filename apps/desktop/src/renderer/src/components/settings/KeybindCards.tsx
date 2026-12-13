@@ -5,11 +5,6 @@ import { SettingsCard } from './SettingsCard';
 import { SettingsRow } from './SettingsRow';
 import { ROWS } from './settingsRows';
 
-export const HOLD_TOGGLE = [
-  { value: 'hold' as const, label: 'Hold' },
-  { value: 'toggle' as const, label: 'Toggle' },
-];
-
 interface CardProps {
   id: string;
   wide?: boolean;
@@ -20,9 +15,9 @@ export function VoiceKeybindsCard({ id, wide }: CardProps): React.JSX.Element {
   return (
     <SettingsCard id={id} wide={wide}>
       {hookBlocked && <SettingsRow label="Keybinds work only while Chickadee is focused" hint="Its keyboard hook couldn't start." />}
-      <SegmentedRow row={ROWS.muteMode} options={HOLD_TOGGLE} />
-      <SegmentedRow row={ROWS.deafenMode} options={HOLD_TOGGLE} />
-      <SegmentedRow row={ROWS.pttMode} options={HOLD_TOGGLE} />
+      <SegmentedRow row={ROWS.muteMode} />
+      <SegmentedRow row={ROWS.deafenMode} />
+      <SegmentedRow row={ROWS.pttMode} />
 
       <BindingRow row={ROWS.muteKey} />
       <BindingRow row={ROWS.deafenKey} />

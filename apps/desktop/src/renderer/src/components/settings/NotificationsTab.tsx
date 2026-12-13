@@ -35,11 +35,6 @@ export function NotificationsTab(): React.JSX.Element {
         />
         <SegmentedRow
           row={ROWS.taskbarBadge}
-          options={[
-            { value: 'all', label: 'All messages' },
-            { value: 'pings', label: 'Mentions & whispers' },
-            { value: 'off', label: 'Off' },
-          ]}
         />
       </SettingsCard>
 

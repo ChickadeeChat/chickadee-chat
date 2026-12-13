@@ -83,10 +83,6 @@ export function AppTab(): React.JSX.Element {
 
         <SegmentedRow
           row={ROWS.closeBehavior}
-          options={[
-            { value: 'quit', label: 'Quit app' },
-            { value: 'tray', label: 'Minimize to tray' },
-          ]}
         />
 
         <ToggleRow

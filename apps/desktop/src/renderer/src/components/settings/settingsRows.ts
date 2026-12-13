@@ -1,4 +1,5 @@
 import type { PersistedSettings } from '@chickadee/shared';
+import { INPUT_MODE_LABELS } from '../../lib/inputModes';
 import type { TabId } from './types';
 
 // Every Settings section and row, declared once: the tabs render this text, the
@@ -143,9 +144,13 @@ export interface SettingsRowDef {
   keywords?: readonly string[];
   /** The fixed key a built-in shortcut row shows read-only. */
   shortcut?: string;
+  /** A segmented setting's option labels by value, in display order. */
+  options?: Readonly<Record<string, string>>;
   /** Settings the row changes besides the one its id names. */
   keys?: readonly SettingKey[];
 }
+
+export const HOLD_TOGGLE_LABELS: Record<'hold' | 'toggle', string> = { hold: 'Hold', toggle: 'Toggle' };
 
 /** Gives each declaration its key as `id`, typed as that key, so a row can read its own setting. */
 function declareRows<T extends Record<string, Omit<SettingsRowDef, 'id'>>>(rows: T): { [K in keyof T]: T[K] & { id: K } } {
@@ -174,12 +179,12 @@ export const ROWS = declareRows({
   micVolume: { tab: 'audio', section: 'section-devices', label: 'Mic volume', hint: 'Input level for your microphone. Values above 100% boost gain.', keywords: ['gain', 'volume', 'boost', 'mic level'] },
   outputDeviceId: { tab: 'audio', section: 'section-devices', label: 'Output device (speakers)', hint: 'Select your speakers or headphones.', keywords: ['speaker', 'headphones', 'output', 'device', 'playback', 'test speakers', 'test', 'check', 'hear', 'sound', 'preview', 'audio test'] },
   outputVolume: { tab: 'audio', section: 'section-devices', label: 'Output volume', hint: 'Master volume for everything the app plays. Values above 100% may distort.', keywords: ['output', 'volume', 'speaker', 'playback', 'loudness', 'master'] },
-  inputMode: { tab: 'audio', section: 'section-input-mode', label: 'How your mic transmits', hint: 'Voice: opens when speaking. Push-to-Talk: key press required.', keywords: ['input mode', 'ptt', 'push to talk', 'voice activation', 'vad', 'transmit'] },
+  inputMode: { tab: 'audio', section: 'section-input-mode', label: 'How your mic transmits', hint: 'Voice: opens when speaking. Push-to-Talk: key press required.', options: INPUT_MODE_LABELS, keywords: ['input mode', 'ptt', 'push to talk', 'voice activation', 'vad', 'transmit'] },
   vadThreshold: { tab: 'audio', section: 'section-input-mode', label: 'Voice threshold', hint: 'Minimum microphone volume required to transmit.', keywords: ['sensitivity', 'vad', 'voice activation', 'gate'] },
   vadReleaseMs: { tab: 'audio', section: 'section-input-mode', label: 'Voice hold time', hint: 'Duration mic stays open after speaking ends.', keywords: ['vad', 'release', 'tail', 'linger'] },
   mutedTalkWarning: { tab: 'audio', section: 'section-input-mode', label: 'Warn when I talk while muted', hint: 'A cue and a toast when you speak into a muted mic.', keywords: ['muted', 'talking while muted', 'reminder', 'nudge', 'warning'] },
   pttReleaseMs: { tab: 'audio', section: 'section-input-mode', label: 'Release delay', hint: 'Keeps the mic open briefly after releasing the key.', keywords: ['push-to-talk release delay', 'ptt', 'push to talk', 'tail', 'cut off', 'clipped', 'hold', 'linger'] },
-  noiseSuppression: { tab: 'audio', section: 'section-processing', label: 'Noise suppression', hint: 'Standard removes steady background noise. Strong also removes keyboard and mouse clicks, for a little CPU and delay.', keywords: ['noise', 'background', 'suppress', 'filter', 'processing', 'keyboard', 'typing', 'clicks', 'rnnoise', 'strong', 'standard'] },
+  noiseSuppression: { tab: 'audio', section: 'section-processing', label: 'Noise suppression', hint: 'Standard removes steady background noise. Strong also removes keyboard and mouse clicks, for a little CPU and delay.', options: { off: 'Off', standard: 'Standard', strong: 'Strong' }, keywords: ['noise', 'background', 'suppress', 'filter', 'processing', 'keyboard', 'typing', 'clicks', 'rnnoise'] },
   echoCancellation: { tab: 'audio', section: 'section-processing', label: 'Echo cancellation', hint: 'Keeps speaker sound out of your mic, games included. Disable if using headphones.', keywords: ['echo', 'feedback', 'cancellation', 'processing', 'game'] },
   autoGainControl: { tab: 'audio', section: 'section-processing', label: 'Automatic gain control', hint: 'Automatically adjusts mic volume to a consistent level.', keywords: ['auto gain control', 'agc', 'auto gain', 'automatic', 'level', 'processing'] },
   normalizeVoices: { tab: 'audio', section: 'section-processing', label: 'Normalize voices', hint: 'Auto-levels incoming audio. Boosts quiet users, tames loud ones.', keywords: ['normalize', 'normalise', 'level', 'loudness', 'compressor', 'auto level', 'quiet', 'loud', 'processing'] },
@@ -240,8 +245,8 @@ export const ROWS = declareRows({
   soundboardShowPeerSounds: { tab: 'soundboard', section: 'section-soundboard-general', label: "Other users' sounds", hint: 'Show clips shared by other users in the panel. Sounds remain audible.', keywords: ['peer', 'others', 'hide', 'show', 'soundboard', 'clips', 'panel', 'other users'] },
   soundboardIconsEnabled: { tab: 'soundboard', section: 'section-soundboard-appearance', label: 'Tile icons', hint: 'Show an icon on every soundboard tile.', keywords: ['icon', 'icons', 'symbol', 'glyph', 'picture', 'tile', 'grid', 'launchpad', 'label'] },
   soundboardLabelsEnabled: { tab: 'soundboard', section: 'section-soundboard-appearance', label: 'Tile labels', hint: 'Show the sound name on every soundboard tile.', keywords: ['label', 'labels', 'name', 'text', 'soundboard', 'tile', 'hide', 'show'] },
-  soundboardColorSource: { tab: 'soundboard', section: 'section-soundboard-appearance', label: 'Tile colors', hint: 'Set tile color per clip, or per position.', keywords: ['color', 'colour', 'tile', 'position', 'slot', 'pad', 'launchpad', 'board', 'per clip', 'per sound', 'per position', 'soundboard'], keys: ['soundboardPositionColors'] },
-  soundboardKeybindDisplay: { tab: 'soundboard', section: 'section-soundboard-appearance', label: 'Show trigger keys', hint: 'Show keybinds on tiles in place of the icon or name.', keywords: ['keybind', 'key', 'keys', 'hotkey', 'shortcut', 'trigger', 'binding', 'soundboard', 'tile', 'show', 'icon', 'label'] },
+  soundboardColorSource: { tab: 'soundboard', section: 'section-soundboard-appearance', label: 'Tile colors', hint: 'Set tile color per clip, or per position.', options: { clip: 'Per clip', position: 'Per position' }, keywords: ['color', 'colour', 'tile', 'position', 'slot', 'pad', 'launchpad', 'board', 'per sound', 'soundboard'], keys: ['soundboardPositionColors'] },
+  soundboardKeybindDisplay: { tab: 'soundboard', section: 'section-soundboard-appearance', label: 'Show trigger keys', hint: 'Show keybinds on tiles in place of the icon or name.', options: { off: 'Off', icon: 'Icon', label: 'Label' }, keywords: ['keybind', 'key', 'keys', 'hotkey', 'shortcut', 'trigger', 'binding', 'soundboard', 'tile', 'show'] },
   soundboardShowPeerIcons: { tab: 'soundboard', section: 'section-soundboard-appearance', label: "Other users' tile icons", hint: 'Show icons on clips shared by other users.', keywords: ['peer', 'others', 'icon', 'icons', 'glyph', 'symbol', 'tile', 'button', 'soundboard', 'hide', 'show', 'other users'] },
   soundboardShowPeerLabels: { tab: 'soundboard', section: 'section-soundboard-appearance', label: "Other users' tile labels", hint: 'Show sound names on clips shared by other users.', keywords: ['peer', 'others', 'label', 'labels', 'name', 'text', 'tile', 'button', 'soundboard', 'hide', 'show', 'other users'] },
   soundboardShowPeerColors: { tab: 'soundboard', section: 'section-soundboard-appearance', label: "Other users' tile colors", hint: 'Show colors chosen by other users on their clips.', keywords: ['peer', 'others', 'color', 'colour', 'tile', 'button', 'soundboard', 'hide', 'show', 'other users'] },
@@ -249,21 +254,21 @@ export const ROWS = declareRows({
   soundExport: { tab: 'soundboard', section: 'section-soundboard-storage', label: 'Export sounds', hint: 'Save clips as MP3s, one folder per group. Synced sounds come from people online in this Space.', keywords: ['export', 'backup', 'save', 'download', 'mp3', 'folder', 'copy', 'synced', 'sounds', 'clips'] },
 
   chatEnabled: { tab: 'chat', section: 'section-chat-settings', label: 'Enable Chat', hint: 'Space chat, room chat and Whispers. Off hides the chat panel, ignores incoming messages, and nobody can whisper you.', keywords: ['chat', 'enable', 'disable', 'off', 'text', 'messages', 'panel', 'hide', 'opt out', 'whispers'] },
-  spaceChatInCall: { tab: 'chat', section: 'section-chat-settings', label: 'Space chat sounds in a call', hint: "While you're in a room: mentions only, or every Space message. Space chat is never read aloud during a call.", keywords: ['space chat', 'sound', 'cue', 'call', 'room', 'quiet', 'silent', 'mentions only', 'every message'] },
+  spaceChatInCall: { tab: 'chat', section: 'section-chat-settings', label: 'Space chat sounds in a call', hint: "While you're in a room: mentions only, or every Space message. Space chat is never read aloud during a call.", options: { mentions: 'Mentions only', all: 'Every message' }, keywords: ['space chat', 'sound', 'cue', 'call', 'room', 'quiet', 'silent'] },
   whispersEnabled: { tab: 'chat', section: 'section-chat-whispers', label: 'Allow whispers', hint: 'Let Space members whisper you. Off hides the Whispers tab, and others see your whispers are off.', keywords: ['whisper', 'whispers', 'dm', 'direct message', 'private', 'pm', 'block', 'disable', 'enable'] },
   whisperPreviews: { tab: 'chat', section: 'section-chat-whispers', label: 'Show whisper previews', hint: 'Also show whispers in the Space or room chat you have open. Off keeps them in the Whispers tab only.', keywords: ['whisper', 'whispers', 'preview', 'inline', 'dm', 'direct message', 'private', 'streaming', 'privacy'] },
   chatFontSize: { tab: 'chat', section: 'section-chat-settings', label: 'Chat Font Size', hint: 'Text size for chat messages and the input field.', keywords: ['font', 'size', 'scale', 'text', 'chat', 'zoom'] },
-  chatDensity: { tab: 'chat', section: 'section-chat-settings', label: 'Chat Density', hint: 'Dense puts messages closer together.', keywords: ['density', 'dense', 'compact', 'spacing', 'tight', 'line height', 'chat'] },
+  chatDensity: { tab: 'chat', section: 'section-chat-settings', label: 'Chat Density', hint: 'Dense puts messages closer together.', options: { comfortable: 'Comfortable', dense: 'Dense' }, keywords: ['density', 'compact', 'spacing', 'tight', 'line height', 'chat'] },
   chatShowAvatars: { tab: 'chat', section: 'section-chat-settings', label: 'Show avatars', hint: 'Show avatars beside message groups.', keywords: ['avatar', 'picture', 'compact', 'density', 'chat', 'grouping'] },
   chatSpellCheck: { tab: 'chat', section: 'section-chat-settings', label: 'Spell check', hint: 'Highlight misspelled words in the chat input using your system language dictionary.', keywords: ['spell', 'spelling', 'check', 'dictionary', 'language', 'typo', 'grammar', 'squiggles'] },
-  chatImageDownload: { tab: 'chat', section: 'section-chat-images', label: 'Download images', hint: 'Images come straight from whoever posted them, so they have to still be online.', keywords: ['chat images', 'image', 'images', 'photo', 'picture', 'screenshot', 'download', 'auto', 'manual', 'bandwidth', 'data', 'attachment', 'paste', 'gif'] },
+  chatImageDownload: { tab: 'chat', section: 'section-chat-images', label: 'Download images', hint: 'Images come straight from whoever posted them, so they have to still be online.', options: { auto: 'Automatically', manual: 'On click', off: 'Never' }, keywords: ['chat images', 'image', 'images', 'photo', 'picture', 'screenshot', 'download', 'auto', 'manual', 'bandwidth', 'data', 'attachment', 'paste', 'gif'] },
   imageStorage: { tab: 'chat', section: 'section-chat-images', label: 'Image storage', keywords: ['image', 'images', 'clear', 'delete', 'cache', 'storage', 'disk', 'space', 'purge', 'privacy'] },
   pronunciations: { tab: 'tts', section: 'section-pronunciations', label: 'Pronunciations', hint: 'Say a word your way, in plain letters. Used by Read aloud and Speak for me.', keywords: ['tts', 'text to speech', 'say as', 'respell', 'name', 'gamer tag', 'mispronounced', 'word', 'phonetic', 'speak'] },
   customEmojis: { tab: 'chat', section: 'section-chat-emojis', label: 'Favorite Emojis', hint: 'Up to 24 emojis pinned to the top of your emoji picker.', keywords: ['custom emojis', 'emoji', 'emojis', 'custom', 'add', 'remove', 'reactions', 'sticker'] },
   chatHistoryPersist: { tab: 'chat', section: 'section-chat-history', label: 'Keep chat history', hint: 'Save Space chat, room chat and whispers across room switches and restarts.', keywords: ['history', 'persist', 'save', 'scrollback', 'log', 'restart', 'remember', 'privacy'] },
   whisperHistoryPersist: { tab: 'chat', section: 'section-chat-history', label: 'Keep whispers', hint: 'Save whisper conversations with your chat history. Off erases the saved ones.', keywords: ['whisper history', 'whisper', 'whispers', 'dm', 'private', 'save', 'history', 'disk', 'privacy', 'persist'] },
   savedMessages: { tab: 'chat', section: 'section-chat-history', label: 'Saved messages', keywords: ['clear chat history', 'clear', 'delete', 'history', 'wipe', 'purge', 'privacy', 'log', 'storage', 'disk'] },
-  chatTts: { tab: 'tts', section: 'section-tts-read', label: 'Read messages aloud', hint: 'Reads Room chat to you, and Space chat outside a call. Whispers are not read aloud.', keywords: ['tts', 'text to speech', 'read aloud', 'voice', 'speak', 'speech'] },
+  chatTts: { tab: 'tts', section: 'section-tts-read', label: 'Read messages aloud', hint: 'Reads Room chat to you, and Space chat outside a call. Whispers are not read aloud.', options: { off: 'Off', mentions: 'Mentions only', all: 'Every message' }, keywords: ['tts', 'text to speech', 'read aloud', 'voice', 'speak', 'speech'] },
   chatTtsSpeakOwnMessages: { tab: 'tts', section: 'section-tts-read', label: 'Read my own messages', hint: 'Also reads messages you send.', keywords: ['tts', 'own', 'self', 'sent', 'my messages'] },
   chatTtsSpeakWhenFocused: { tab: 'tts', section: 'section-tts-read', label: 'Read while focused', hint: 'Otherwise only reads while unfocused.', keywords: ['tts', 'focus', 'focused', 'unfocused', 'background'] },
   chatTtsSpeakName: { tab: 'tts', section: 'section-tts-read', label: "Read sender's name", hint: 'Reads "[name] says" before messages.', keywords: ['speak sender name', 'tts', 'name', 'sender', 'speak', 'announce'] },
@@ -274,10 +279,10 @@ export const ROWS = declareRows({
 
   reactionsEnabled: { tab: 'reactions', label: 'Enable reactions', hint: 'See floating emoji reactions from others and send your own.', keywords: ['reactions', 'react', 'emoji', 'floating', 'disable', 'hide'] },
   reactionsButtonEnabled: { tab: 'reactions', label: 'Show React button', hint: 'Show the React button in the control bar.', keywords: ['reactions', 'react', 'button', 'show', 'hide', 'control bar'] },
-  sharedEmojis: { tab: 'reactions', label: 'Shared emoji list', hint: 'Use one list for chat favorites and quick reactions.', keywords: ['favorites', 'favourites', 'sync', 'share', 'link', 'quick reactions', 'emoji'] },
+  sharedEmojis: { tab: 'reactions', label: 'Shared emoji list', hint: 'Use one list for chat favorites and quick reactions.', options: { off: 'Off', customEmojis: 'Favorites', quickReactions: 'Reactions' }, keywords: ['favourites', 'sync', 'share', 'link', 'quick reactions', 'emoji'] },
   quickReactions: { tab: 'reactions', label: 'Quick Reactions', hint: 'Up to 24 emojis shown in the quick reaction popover.', keywords: ['quick', 'reactions', 'favourites', 'favorites', 'emoji', 'popover', 'picker'] },
 
-  incomingFiles: { tab: 'files', section: 'section-files-receiving', label: 'Who can send you files', keywords: ['who can send me files', 'file', 'files', 'transfer', 'receive', 'incoming', 'offer', 'block', 'decline', 'nobody', 'trusted', 'spam', 'privacy'] },
+  incomingFiles: { tab: 'files', section: 'section-files-receiving', label: 'Who can send you files', options: { everyone: 'Everyone', trusted: 'Trusted File Senders', nobody: 'Nobody' }, keywords: ['who can send me files', 'file', 'files', 'transfer', 'receive', 'incoming', 'offer', 'block', 'decline', 'trusted', 'spam', 'privacy'] },
   autoAcceptEnabled: { tab: 'files', section: 'section-files-receiving', label: 'Auto-accept files from Trusted File Senders', hint: 'Their files skip the prompt and save straight to the folder below.', keywords: ['file', 'files', 'transfer', 'auto', 'accept', 'trust', 'download', 'sharing', 'send'] },
   downloadDirectory: { tab: 'files', section: 'section-files-receiving', label: 'Save received files to', hint: 'Location for received files and default folder for save dialogs.', keywords: ['download folder', 'download', 'downloads', 'folder', 'directory', 'save', 'location', 'path', 'where', 'files', 'transfer', 'auto accept'] },
   askWhereToSave: { tab: 'files', section: 'section-files-receiving', label: 'Always ask where to save', hint: "Downloads from someone's shared folder ask for a folder each time instead of saving to the one above.", keywords: ['ask', 'save', 'where', 'folder', 'location', 'download', 'dialog', 'shared folder', 'choose'] },
@@ -290,7 +295,7 @@ export const ROWS = declareRows({
   recentDownloads: { tab: 'files', section: 'section-files-shared', label: 'Recent downloads', keywords: ['activity', 'log', 'who downloaded', 'shared folder'] },
   uploadLimitMbps: { tab: 'files', section: 'section-files-limits', label: 'Upload speed limit', hint: 'One budget shared by everything you upload, downloads from your shared folder included.', keywords: ['upload', 'speed', 'limit', 'bandwidth', 'throttle', 'cap', 'mbps', 'file', 'transfer', 'send', 'call'] },
   downloadLimitMbps: { tab: 'files', section: 'section-files-limits', label: 'Download speed limit', hint: 'Files sent to you and downloads from shared folders arrive no faster than this. The sender does the slowing down.', keywords: ['download', 'speed', 'limit', 'bandwidth', 'throttle', 'cap', 'mbps', 'file', 'transfer', 'receive', 'shared folder', 'call', 'lag'] },
-  transferLimitScope: { tab: 'files', section: 'section-files-limits', label: 'Apply the limits', hint: 'While in a room keeps transfers from crowding your call, and lets them run at full speed otherwise.', keywords: ['speed limit', 'limit', 'in a room', 'always', 'call'] },
+  transferLimitScope: { tab: 'files', section: 'section-files-limits', label: 'Apply the limits', hint: 'While in a room keeps transfers from crowding your call, and lets them run at full speed otherwise.', options: { room: 'While in a room', always: 'Always' }, keywords: ['speed limit', 'limit', 'in a room', 'call'] },
 
   doNotDisturb: { tab: 'notifications', label: 'Do Not Disturb', hint: 'Managed from your avatar menu or the Do Not Disturb key. Silences desktop notifications and incoming sounds while active. Mic cues and system alerts still play.', keywords: ['dnd', 'do not disturb', 'busy', 'silence', 'quiet', 'status'] },
   notifyMentions: { tab: 'notifications', section: 'section-notify-desktop', label: 'Mentions', hint: 'When someone names you in chat.', keywords: ['mention notifications', 'mention', 'mentions', 'ping', 'notification', 'desktop', 'toast', 'named', 'at', 'chat', 'alert'] },
@@ -299,14 +304,14 @@ export const ROWS = declareRows({
   notifySharedFolder: { tab: 'notifications', section: 'section-notify-desktop', label: 'Shared folder downloads', hint: 'Someone starting a download from your shared folder.', keywords: ['shared folder notifications', 'shared folder', 'download', 'notification', 'desktop', 'toast', 'alert', 'files'] },
   presenceNotifyEnabled: { tab: 'notifications', section: 'section-notify-desktop', label: 'Someone arrives', hint: 'Notify when someone joins your room.', keywords: ['notify when unfocused', 'join', 'arrival', 'notification', 'desktop', 'toast', 'unfocused', 'background', 'game', 'presence', 'alert'] },
   notifyMutedTalk: { tab: 'notifications', section: 'section-notify-desktop', label: 'Talking while muted', hint: 'When you speak into a muted mic, with an Unmute button.', keywords: ['muted', 'mute', 'unmute', 'talking while muted', 'mic', 'notification', 'desktop', 'toast', 'alert'] },
-  taskbarBadge: { tab: 'notifications', section: 'section-notify-desktop', label: 'Taskbar unread badge', hint: 'Unread count on the taskbar icon: every message, or only mentions and whispers.', keywords: ['taskbar badge', 'badge', 'taskbar', 'unread', 'notification', 'count', 'mentions only', 'pings', 'whispers'] },
+  taskbarBadge: { tab: 'notifications', section: 'section-notify-desktop', label: 'Taskbar unread badge', hint: 'Unread count on the taskbar icon: every message, or only mentions and whispers.', options: { all: 'All messages', pings: 'Mentions & whispers', off: 'Off' }, keywords: ['taskbar badge', 'badge', 'taskbar', 'unread', 'notification', 'count', 'mentions only', 'pings', 'whispers'] },
   presencePulseEnabled: { tab: 'notifications', section: 'section-notify-arrivals', label: 'Highlight arrivals', hint: "Briefly highlights the new arrival's row and tile.", keywords: ['join', 'arrival', 'highlight', 'pulse', 'flash', 'presence', 'notice', 'visual'] },
   presenceTtsEnabled: { tab: 'notifications', section: 'section-notify-arrivals', label: 'Read arrivals aloud', hint: 'Announces arrivals in their own voice, at your speech volume.', keywords: ['join', 'arrival', 'tts', 'text to speech', 'read aloud', 'speak', 'announce', 'voice', 'presence'] },
 
   midiEnabled: { tab: 'keybindings', section: 'section-kb-midi', label: 'MIDI input', hint: 'Use a MIDI controller for keybinds across the app.', keywords: ['midi', 'launchpad', 'novation', 'controller', 'pad', 'note', 'trigger', 'enable', 'midi keybinds', 'learn', 'pedal'], keys: ['keybindMidiNotes'] },
-  muteMode: { tab: 'keybindings', section: 'section-kb-voice', label: 'Mute mode', hint: 'Hold: muted while pressed. Toggle: press to mute/unmute.', keywords: ['mute', 'hold', 'toggle'] },
-  deafenMode: { tab: 'keybindings', section: 'section-kb-voice', label: 'Deafen mode', hint: 'Hold: deafened while pressed. Toggle: press to deafen/undeafen.', keywords: ['deafen', 'hold', 'toggle'] },
-  pttMode: { tab: 'keybindings', section: 'section-kb-voice', label: 'Push-to-talk mode', hint: 'Hold: live while pressed. Toggle: press to mute/unmute.', keywords: ['ptt', 'push to talk', 'hold', 'toggle'] },
+  muteMode: { tab: 'keybindings', section: 'section-kb-voice', label: 'Mute mode', hint: 'Hold: muted while pressed. Toggle: press to mute/unmute.', options: HOLD_TOGGLE_LABELS, keywords: ['mute'] },
+  deafenMode: { tab: 'keybindings', section: 'section-kb-voice', label: 'Deafen mode', hint: 'Hold: deafened while pressed. Toggle: press to deafen/undeafen.', options: HOLD_TOGGLE_LABELS, keywords: ['deafen'] },
+  pttMode: { tab: 'keybindings', section: 'section-kb-voice', label: 'Push-to-talk mode', hint: 'Hold: live while pressed. Toggle: press to mute/unmute.', options: HOLD_TOGGLE_LABELS, keywords: ['ptt', 'push to talk'] },
   muteKey: { tab: 'keybindings', section: 'section-kb-voice', label: 'Mute key', keywords: ['mute', 'unmute', 'keybind', 'hotkey', 'key', 'bind'] },
   deafenKey: { tab: 'keybindings', section: 'section-kb-voice', label: 'Deafen key', keywords: ['deafen', 'keybind', 'hotkey', 'bind'] },
   pushToTalkKey: { tab: 'keybindings', section: 'section-kb-voice', label: 'Push-to-talk key', hint: 'System-wide hotkey. Pick an unused key.', keywords: ['ptt', 'push to talk', 'keybind', 'hotkey', 'key', 'bind'] },
@@ -333,20 +338,20 @@ export const ROWS = declareRows({
   shortcutSettings: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Open or close Settings', hint: 'Open or close the settings modal.', shortcut: 'Ctrl+,' },
   shortcutFillScreen: { tab: 'keybindings', section: 'section-kb-builtin', label: 'Toggle fill-screen', hint: 'Toggle fill-screen when watching a stream.', shortcut: 'F / F11', keywords: ['fullscreen', 'full screen'] },
 
-  theme: { tab: 'ui', section: 'section-ui-appearance', label: 'Theme', hint: 'Application color theme. System follows Windows.', keywords: ['theme', 'color', 'light', 'dark', 'day', 'night', 'dark mode', 'light mode', 'system', 'blaze', 'orange', 'midnight', 'appearance', 'colours', 'void', 'oled', 'amoled', 'black', 'pure black'] },
-  cornerStyle: { tab: 'ui', section: 'section-ui-appearance', label: 'Corner Style', hint: 'How rounded tiles, buttons and avatars are.', keywords: ['corner', 'corners', 'radius', 'round', 'rounded', 'square', 'sharp', 'shape'] },
-  uiFont: { tab: 'ui', section: 'section-ui-appearance', label: 'Font', hint: 'System uses Segoe UI, the Windows font.', keywords: ['font', 'typeface', 'text', 'segoe', 'outfit', 'readability', 'letters'] },
+  theme: { tab: 'ui', section: 'section-ui-appearance', label: 'Theme', hint: 'Application color theme. System follows Windows.', options: { system: 'System', light: 'Day', dark: 'Night', void: 'Void' }, keywords: ['theme', 'color', 'light', 'dark', 'dark mode', 'light mode', 'blaze', 'orange', 'midnight', 'appearance', 'colours', 'oled', 'amoled', 'black', 'pure black'] },
+  cornerStyle: { tab: 'ui', section: 'section-ui-appearance', label: 'Corner Style', hint: 'How rounded tiles, buttons and avatars are.', options: { square: 'Square', sharp: 'Sharp', default: 'Default', round: 'Round' }, keywords: ['corner', 'corners', 'radius', 'rounded', 'shape'] },
+  uiFont: { tab: 'ui', section: 'section-ui-appearance', label: 'Font', hint: 'System uses Segoe UI, the Windows font.', options: { outfit: 'Outfit', system: 'System' }, keywords: ['font', 'typeface', 'text', 'segoe', 'readability', 'letters'] },
   useSpaceUiAccentColor: { tab: 'ui', section: 'section-ui-appearance', label: 'Use Space’s UI Accent Color', hint: "Use the active Space's accent in the main window. Settings keeps your personal color.", keywords: ["use space's ui accent color", 'space accent', 'accent', 'color', 'colour', 'space color', 'ui accent', 'theme'] },
   uiAccentColor: { tab: 'ui', section: 'section-ui-appearance', label: 'UI Accent Color', hint: 'Your personal accent color, always applied in Settings.', keywords: ['ui accent', 'accent', 'color', 'colour', 'orange', 'custom color', 'interface color', 'theme'] },
   uiScale: { tab: 'ui', section: 'section-ui-display', label: 'UI Scale', hint: 'Adjust overall application size.', keywords: ['scale', 'zoom', 'size', 'ui', 'interface', 'accessibility', 'dpi'] },
-  motionPreference: { tab: 'ui', section: 'section-ui-display', label: 'Motion', hint: 'Reduced minimizes motion effects. System follows Windows animation settings.', keywords: ['motion', 'reduced motion', 'animation', 'animations', 'accessibility', 'a11y', 'vestibular', 'float', 'reactions', 'effects', 'movement'] },
-  timeFormat: { tab: 'ui', section: 'section-ui-display', label: 'Time format', hint: 'Clock for chat messages and shared folder downloads. System follows your Windows region.', keywords: ['time', 'clock', '12 hour', '24 hour', 'am', 'pm', 'military', 'timestamp', 'chat', 'format'] },
+  motionPreference: { tab: 'ui', section: 'section-ui-display', label: 'Motion', hint: 'Reduced minimizes motion effects. System follows Windows animation settings.', options: { system: 'System', full: 'Full', reduced: 'Reduced' }, keywords: ['motion', 'reduced motion', 'animation', 'animations', 'accessibility', 'a11y', 'vestibular', 'float', 'reactions', 'effects', 'movement'] },
+  timeFormat: { tab: 'ui', section: 'section-ui-display', label: 'Time format', hint: 'Clock for chat messages and shared folder downloads. System follows your Windows region.', options: { system: 'System', '12h': '12-hour', '24h': '24-hour' }, keywords: ['time', 'clock', '12 hour', '24 hour', 'am', 'pm', 'military', 'timestamp', 'chat', 'format'] },
   hideSpaceBanner: { tab: 'ui', section: 'section-ui-display', label: 'Hide space banner image', hint: 'Show a compact, text-only space header, and drop the banner thumbnails from the space switcher.', keywords: ['banner', 'space', 'header', 'image', 'photo', 'minimal', 'compact'] },
-  sidebarSide: { tab: 'ui', section: 'section-ui-layout', label: 'Sidebar position', hint: 'Put the sidebar on the left or right. The stage, control bar and side panels mirror with it.', keywords: ['sidebar', 'side', 'left', 'right', 'dock', 'position', 'layout', 'mirror'] },
-  controlBarSide: { tab: 'ui', section: 'section-ui-layout', label: 'Control bar position', hint: 'Put the control bar along the bottom or the top of the window.', keywords: ['control', 'bar', 'top', 'bottom', 'position', 'layout'] },
+  sidebarSide: { tab: 'ui', section: 'section-ui-layout', label: 'Sidebar position', hint: 'Put the sidebar on the left or right. The stage, control bar and side panels mirror with it.', options: { left: 'Left', right: 'Right' }, keywords: ['sidebar', 'side', 'dock', 'position', 'layout', 'mirror'] },
+  controlBarSide: { tab: 'ui', section: 'section-ui-layout', label: 'Control bar position', hint: 'Put the control bar along the bottom or the top of the window.', options: { bottom: 'Bottom', top: 'Top' }, keywords: ['control', 'bar', 'position', 'layout'] },
   showOwnTile: { tab: 'ui', section: 'section-ui-layout', label: 'Show my own tile', hint: 'Hidden only while someone else is shown.', keywords: ['self view', 'own tile', 'my tile', 'hide self', 'hide me', 'self', 'tile', 'grid', 'room'] },
   showNonVideoTiles: { tab: 'ui', section: 'section-ui-layout', label: 'Show people without video', hint: "When anyone has a camera on, hides everyone who doesn't. Their voice still plays.", keywords: ['non-video', 'no video', 'without camera', 'hide', 'video only', 'cameras only', 'tile', 'grid', 'room', 'participants'] },
-  sidebarDensity: { tab: 'ui', section: 'section-ui-layout', label: 'Sidebar density', hint: 'Dense makes room and user rows shorter.', keywords: ['density', 'dense', 'compact', 'rows', 'spacing', 'room list', 'users', 'sidebar'] },
+  sidebarDensity: { tab: 'ui', section: 'section-ui-layout', label: 'Sidebar density', hint: 'Dense makes room and user rows shorter.', options: { comfortable: 'Comfortable', dense: 'Dense' }, keywords: ['density', 'compact', 'rows', 'spacing', 'room list', 'users', 'sidebar'] },
   alwaysShowSharedFolderButton: { tab: 'ui', section: 'section-ui-display', label: 'Always show shared folder buttons', hint: 'People sharing a folder with you keep a folder button on their row in Users. Off shows it only on hover.', keywords: ['shared folder', 'folder', 'button', 'users', 'sidebar', 'row', 'hover', 'always', 'show', 'browse', 'sharing'] },
 
   signalingServer: { tab: 'connection', section: 'section-connection-status', label: 'Signaling server', hint: 'Used for connection setup. Media and files stream directly between peers.', keywords: ['signaling', 'server', 'connection', 'status', 'connected', 'endpoint', 'host', 'offline', 'down', 'outage'] },
@@ -360,7 +365,7 @@ export const ROWS = declareRows({
 
   launchOnStartup: { tab: 'app', section: 'section-app-window', label: 'Launch on startup', hint: 'Start app when Windows boots.', keywords: ['startup', 'autostart', 'boot', 'launch', 'windows', 'login'] },
   startMinimized: { tab: 'app', section: 'section-app-window', label: 'Start minimized', hint: 'Opens minimized to the taskbar on launch without taking focus.', keywords: ['start', 'startup', 'launch', 'minimized', 'minimised', 'taskbar', 'background', 'hidden', 'boot', 'quiet'] },
-  closeBehavior: { tab: 'app', section: 'section-app-window', label: 'When closing the window', hint: 'Minimize to tray keeps voice connected. While hosting, closing always does.', keywords: ['minimize to tray', 'tray', 'close', 'minimize', 'background', 'quit', 'system tray'] },
+  closeBehavior: { tab: 'app', section: 'section-app-window', label: 'When closing the window', hint: 'Minimize to tray keeps voice connected. While hosting, closing always does.', options: { quit: 'Quit app', tray: 'Minimize to tray' }, keywords: ['tray', 'close', 'minimize', 'background', 'quit', 'system tray'] },
   hostOnly: { tab: 'connection', section: 'section-connection-host', label: 'Host only', hint: 'Closing the window keeps only hosting running. Starts with Windows and keeps the PC awake.', keywords: ['host only', 'server', 'always on', 'headless', 'background', 'hosting', 'tray', 'no window', 'dedicated', 'sleep', 'awake'] },
   alwaysOnTop: { tab: 'app', section: 'section-app-window', label: 'Always on top', hint: 'Pin window above other apps.', keywords: ['always on top', 'pin', 'window', 'focus', 'float'] },
   hardwareAcceleration: { tab: 'app', section: 'section-app-window', label: 'Hardware acceleration', hint: 'Uses your graphics card for drawing and video. Turn off if you see flicker, black screen shares or game stutter; video then costs more CPU.', keywords: ['gpu', 'graphics', 'graphics card', 'acceleration', 'flicker', 'black screen', 'stutter', 'performance', 'restart', 'driver'] },
@@ -376,6 +381,15 @@ export const ROWS = declareRows({
 type RowSettingKey = keyof typeof ROWS & keyof PersistedSettings;
 /** The ROWS keys whose setting holds a V. */
 export type RowKeyOf<V> = { [K in RowSettingKey]: PersistedSettings[K] extends V ? K : never }[RowSettingKey];
+/** The ROWS keys that declare option labels. */
+export type OptionsRowKey = { [K in RowSettingKey]: (typeof ROWS)[K] extends { options: object } ? K : never }[RowSettingKey];
+
+type UnionOf<K> = K extends SettingKey ? PersistedSettings[K] : never;
+type MismatchedOptions = {
+  [K in keyof typeof ROWS]: (typeof ROWS)[K] extends { options: infer O } ? ([keyof O] extends [UnionOf<K>] ? ([UnionOf<K>] extends [keyof O] ? never : K) : K) : never;
+}[keyof typeof ROWS];
+// Fails the build, naming the row, when its labels are not exactly its union's members: a new union member needs its label here.
+export type OptionLabelsExact<T extends never = MismatchedOptions> = T;
 
 /**
  * Settings no row or section changes, so search deliberately cannot find them:
@@ -436,25 +450,26 @@ const ROW_LIST: [string, SettingsRowDef][] = Object.entries(ROWS);
 const TAB_SECTIONS = Object.entries(SECTIONS) as [TabId, readonly SectionDef[]][];
 
 const SEARCHABLE = [
-  ...ROW_LIST.map(([id, row]) => ({ id, label: row.label, tab: row.tab, sectionId: row.section, hint: row.hint, keywords: row.shortcut ? [...(row.keywords ?? []), row.shortcut] : row.keywords })),
+  ...ROW_LIST.map(([id, row]) => ({ id, label: row.label, tab: row.tab, sectionId: row.section, hint: row.hint, options: row.options && Object.values(row.options), keywords: row.shortcut ? [...(row.keywords ?? []), row.shortcut] : row.keywords })),
   ...TAB_SECTIONS.flatMap(([tab, sections]) =>
     sections
       .filter((s) => s.keywords)
-      .map((s) => ({ id: s.id, label: s.title, tab, sectionId: s.id, hint: undefined, keywords: s.keywords })),
+      .map((s) => ({ id: s.id, label: s.title, tab, sectionId: s.id, hint: undefined, options: undefined, keywords: s.keywords })),
   ),
-].map(({ hint, keywords, ...entry }) => ({
+].map(({ hint, keywords, options, ...entry }) => ({
   entry,
   label: entry.label.toLowerCase(),
   keywords: keywords?.map((k) => k.toLowerCase()) ?? [],
   hint: hint?.toLowerCase() ?? '',
+  options: options?.map((o) => o.toLowerCase()) ?? [],
 }));
 
-/** At most six rows and sections, those whose label matches first, then keyword matches, then hint matches. */
+/** At most six rows and sections, those whose label matches first, then keyword matches, then hint or option label matches. */
 export function getSearchResults(query: string): SearchEntry[] {
   const q = query.trim().toLowerCase();
   if (!q) return [];
   const rank = (s: (typeof SEARCHABLE)[number]): number =>
-    s.label.includes(q) ? 0 : s.keywords.some((k) => k.includes(q)) ? 1 : s.hint.includes(q) ? 2 : 3;
+    s.label.includes(q) ? 0 : s.keywords.some((k) => k.includes(q)) ? 1 : s.hint.includes(q) || s.options.some((o) => o.includes(q)) ? 2 : 3;
   return SEARCHABLE.map((s) => ({ s, rank: rank(s) }))
     .filter(({ rank }) => rank < 3)
     .sort((a, b) => a.rank - b.rank)
