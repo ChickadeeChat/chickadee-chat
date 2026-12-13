@@ -6,6 +6,7 @@ paths:
   - "**/*SharedFolder*"
   - "apps/desktop/src/main/partSink.ts"
   - "apps/desktop/src/main/contentCache*.ts"
+  - "apps/desktop/src/main/folderJudge*.ts"
   - "apps/desktop/src/renderer/src/webrtc/pull.ts"
   - "apps/desktop/src/renderer/src/webrtc/transferQueue.ts"
   - "apps/desktop/src/renderer/src/lib/transferLimits.ts"

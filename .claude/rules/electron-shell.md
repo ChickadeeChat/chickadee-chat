@@ -8,6 +8,8 @@ paths:
   - "apps/desktop/package.json"
   - "apps/desktop/src/renderer/src/lib/sidePanels.ts"
   - "apps/desktop/src/renderer/src/components/TitleBar.tsx"
+  - "apps/desktop/src/renderer/src/lib/appUpdate.ts"
+  - "apps/desktop/src/renderer/src/hooks/useAppUpdate.ts"
   - ".github/workflows/release.yml"
   - "scripts/assets-release.mjs"
   - "scripts/free-port.mjs"
