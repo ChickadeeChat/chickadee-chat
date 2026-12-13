@@ -25,6 +25,7 @@ export function UiTab(): React.JSX.Element {
         <SegmentedRow
           row={ROWS.cornerStyle}
           options={[
+            { value: 'square', label: 'Square' },
             { value: 'sharp', label: 'Sharp' },
             { value: 'default', label: 'Default' },
             { value: 'round', label: 'Round' },

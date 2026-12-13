@@ -236,7 +236,7 @@
   top: 50%;
   width: 3px;
   height: 20px;
-  border-radius: 2px;
+  border-radius: min(var(--r-1), 2px);
   background: var(--orange);
   opacity: 0;
   transform: translateY(-50%) scaleY(0.3);

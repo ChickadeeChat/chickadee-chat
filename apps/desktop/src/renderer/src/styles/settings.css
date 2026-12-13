@@ -95,7 +95,7 @@
   width: 2px;
   height: 12px;
   background-color: var(--tint);
-  border-radius: 1px;
+  border-radius: min(var(--r-1), 1px);
   pointer-events: none;
   transform: translateX(-50%);
 }
@@ -1234,7 +1234,7 @@ button.space-banner-preview:has(img) {
   min-width: 14px;
   height: 14px;
   padding: 0 2px;
-  border-radius: 7px;
+  border-radius: var(--r-pill);
   background: var(--active-bg);
   color: var(--active-text);
   box-shadow: 0 0 0 2px var(--card);

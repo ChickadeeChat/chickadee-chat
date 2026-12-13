@@ -522,7 +522,7 @@
   top: 0;
   bottom: 0;
   width: 4px;
-  border-radius: 2px;
+  border-radius: min(var(--r-1), 2px);
   background: var(--fade);
   opacity: 0;
   transform: scaleY(0.85);
