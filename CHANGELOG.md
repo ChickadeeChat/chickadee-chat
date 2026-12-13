@@ -8,6 +8,13 @@ The section for the current version is extracted at build time by
 prompt shows. Draft a new section with `/patch-notes`,
 then edit it before releasing.
 
+## 0.16.0 - 2026-12-13
+
+- A new Void theme paints true black for OLED screens.
+- A new Square corner style squares off everything, and Round now makes buttons and avatars fully round.
+- Sidebar room rows no longer show an orange bar on hover or for the current room.
+- Fixed Check for Updates during or after a download hiding the update, or offering Download now instead of Restart & Update.
+
 ## 0.15.2 - 2026-12-12
 
 - During a call, About offers Download now for a waiting update instead of holding it until you leave the room.
