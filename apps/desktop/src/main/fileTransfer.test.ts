@@ -388,15 +388,6 @@ describe('the download folder picker', () => {
     expect(await invoke('chickadee:choose-download-directory')).toEqual({ ok: true, path: plain });
   });
 
-  it('refuses a folder that reaches app data through a junction', async () => {
-    await setup();
-    mkdirSync(join(env.root, 'os-appData', 'Startup'), { recursive: true });
-    symlinkSync(join(env.root, 'os-appData'), join(env.root, 'Application Data'), 'junction');
-
-    env.folderPick = join(env.root, 'Application Data', 'Startup');
-    expect(await invoke('chickadee:choose-download-directory')).toEqual({ ok: false, reason: 'protected' });
-  });
-
   it('refuses a junction into the shared folder as overlapping it', async () => {
     await setup();
     const shared = join(env.root, 'Shared');

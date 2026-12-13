@@ -1,6 +1,6 @@
 import { dirname, join } from 'node:path';
 import { rename, statfs, writeFile } from 'node:fs/promises';
-import { existsSync, mkdirSync, realpathSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { app, dialog, shell } from 'electron';
 import { handleInvoke } from './ipcHandle';
 import { getMainWindow, oneDialogAtATime } from './mainWindow';
@@ -9,6 +9,7 @@ import type { DownloadFolderChoice } from '../ipc/channels';
 import { availableFileName, resolveRelDir } from './fileTransferLogic';
 import { createPartSink } from './partSink';
 import { getSettings } from './settings';
+import { judgeWhereItLeads, machineFolders, realPathOf } from './folderJudge';
 import { isSameOrInside } from './sharedFolderLogic';
 
 /**
@@ -57,36 +58,15 @@ export async function markOfTheWeb(path: string): Promise<void> {
   await writeFile(`${path}:Zone.Identifier`, '[ZoneTransfer]\r\nZoneId=3\r\n').catch(() => undefined);
 }
 
-/** Folders that belong to Windows or to apps, this app's install folder included. */
-export function machineFolders(): { appData: string[]; userData: string; systemRoots: string[]; install: string } {
-  const env = process.env;
-  return {
-    appData: [app.getPath('appData'), env.LOCALAPPDATA ?? ''],
-    userData: app.getPath('userData'),
-    systemRoots: [env.SystemRoot, env.ProgramFiles, env['ProgramFiles(x86)'], env.ProgramData].map((dir) => dir ?? ''),
-    install: dirname(app.getPath('exe')),
-  };
-}
-
-/** Native, to match the `realpath` the share root check uses; a path that does not resolve stands for itself. */
-export function realPathOf(path: string): string {
-  try {
-    return realpathSync.native(path);
-  } catch {
-    return path;
-  }
-}
-
 /**
  * One direction only: a folder that merely contains one of them (the home folder) stays allowed.
  * Judged where it really leads too, because every Windows profile keeps junctions such as
  * `Application Data` into app data.
  */
 function isProtected(dir: string): boolean {
-  const { appData, userData, systemRoots, install } = machineFolders();
-  const real = realPathOf(dir);
-  // both sides resolved: realpath expands an 8.3 short name the folder list may still hold
-  return [...appData, userData, ...systemRoots, install].some((folder) => isSameOrInside(dir, folder) || isSameOrInside(real, realPathOf(folder)));
+  return !judgeWhereItLeads(dir, machineFolders(), (p, { appData, userData, systemRoots, install }) => ({
+    ok: ![...appData, userData, ...systemRoots, install].some((folder) => isSameOrInside(p, folder)),
+  })).ok;
 }
 
 /**
