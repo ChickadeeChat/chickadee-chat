@@ -21,13 +21,11 @@ const RECHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
 // silent background checks; only the manual path gets "you're up to date" /
 // error feedback; a silent check that finds nothing stays silent.
 let manualCheckPending = false;
-// Once a check has found something, further background polls are pointless
-// (and would otherwise re-fire 'update-available' while the user is mid-flow).
-let updateFound = false;
-// The one update state, pushed whole; kept for a renderer that loads later: the polls above stop, so nothing would tell it again.
+// The one update state, pushed whole; kept for a renderer that loads later: the polls stop once an update is found, so nothing would tell it again.
 let state: UpdateSnapshot | null = null;
-// Apart from the status, which a manual check's 'checking' overwrites while a download runs.
-let downloading = false;
+
+// Once found, a check would fire 'update-available' again and demote a running or finished download; a failed download holds its error, so polls and a manual check retry it.
+const found = (): boolean => (state?.status === 'available' || state?.status === 'downloading' || state?.status === 'downloaded') && !state.error;
 
 function set(patch: Partial<UpdateSnapshot>): void {
   state = { status: 'checking', version: null, releaseNotes: null, error: null, ...state, ...patch };
@@ -38,9 +36,8 @@ function set(patch: Partial<UpdateSnapshot>): void {
 const unattended = (): boolean => getSettings().hostOnly && !getMainWindow();
 
 function startDownload(): void {
-  // A second ask while one runs (the renderer's gate before its push lands, or a find mid-download) starts nothing.
-  if (downloading || state?.status !== 'available') return;
-  downloading = true;
+  // A second ask while one runs (the renderer's gate before its push lands) starts nothing: a running download's status is 'downloading'.
+  if (state?.status !== 'available') return;
   set({ status: 'downloading', error: null });
   // A failure also arrives as 'error' (electron-updater dispatches it before rejecting), which tells the card.
   autoUpdater.downloadUpdate().catch((err: unknown) => {
@@ -61,7 +58,7 @@ export function resumeUnattendedUpdate(): void {
 }
 
 function checkForUpdates(): void {
-  if (updateFound) return;
+  if (found()) return;
   autoUpdater.checkForUpdates().catch((err: unknown) => {
     console.error('autoUpdater: checkForUpdates failed', err);
   });
@@ -81,7 +78,6 @@ export function configureAutoUpdate(): void {
     if (manualCheckPending) set({ status: 'checking', error: null });
   });
   autoUpdater.on('update-available', (info) => {
-    updateFound = true;
     // releaseNotes is the CHANGELOG section electron-builder embedded in
     // latest.yml (releaseInfo.releaseNotesFile). It is typed
     // string | ReleaseNoteInfo[] | null: the array shape only appears under
@@ -106,24 +102,19 @@ export function configureAutoUpdate(): void {
   autoUpdater.on('error', (err) => {
     console.error('autoUpdater error', err);
     // A failed download too, whatever started it: the card would otherwise sit on "downloading" and never retry.
-    const failed = downloading;
-    downloading = false;
-    // A failed download goes back to 'available' holding the error, which holds the renderer's gate until the next find; a failed check is About's 'error'.
+    const failed = state?.status === 'downloading';
+    // A failed download goes back to 'available' holding the error, which holds the renderer's gate and resumes the polls: the next 'update-available' is what retries it; a failed check is About's 'error'.
     if (manualCheckPending || failed) set({ status: failed ? 'available' : 'error', error: err.message });
     manualCheckPending = false;
-    // After a failed download the polls must resume: the next 'update-available' is what retries it.
-    if (failed) updateFound = false;
   });
   autoUpdater.on('update-downloaded', (info) => {
-    downloading = false;
     set({ status: 'downloaded', version: info.version });
     if (unattended()) installUpdate();
   });
 
   handleInvoke('chickadee:check-for-updates', () => {
-    // Bypasses the updateFound guard: a manual click must always re-run, even
-    // if a background check already found (and the user dismissed) this same
-    // update, so "Check for Updates" in About never silently does nothing.
+    // A manual click re-checks whatever the background poll decided, except while an update is found, which a check would demote; the renderer already holds that state.
+    if (found()) return;
     manualCheckPending = true;
     autoUpdater.checkForUpdates().catch((err: unknown) => {
       console.error('autoUpdater: checkForUpdates failed', err);
