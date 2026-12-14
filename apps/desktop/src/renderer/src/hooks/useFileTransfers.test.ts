@@ -446,6 +446,72 @@ describe('useFileTransfers: receiving a push', () => {
     expect(hook.result.current.cards.read()).toEqual([]);
   });
 
+  const trustSender = (): void => {
+    writeSetting('autoAcceptEnabled', true);
+    writeSetting('autoAcceptUsers', [{ userId: PEER.userId, displayName: PEER.displayName }]);
+  };
+
+  it('ignores a second offer with the id of one whose dialog-less save is still claiming', async () => {
+    trustSender();
+    let finish: (path: string | null) => void = () => {};
+    bridge.beginAutoSave.mockImplementation(
+      () =>
+        new Promise<string | null>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const { sent, offer } = mount();
+    await offer({ transferId: 't1', name: 'a.txt', size: 3 });
+    await offer({ transferId: 't1', name: 'a.txt', size: 3 });
+    finish('D:/Downloads/a.txt');
+    await flush();
+
+    expect(bridge.beginAutoSave).toHaveBeenCalledTimes(1);
+    expect(wire.accepted(sent, 't1')).toBe(true);
+    expect(wire.declined(sent, 't1')).toBe(false);
+  });
+
+  it('gives back what a dialog-less claim got when the sender takes the offer back mid-claim, and says nothing if it failed', async () => {
+    trustSender();
+    let finish: (path: string | null) => void = () => {};
+    bridge.beginAutoSave.mockImplementation(
+      () =>
+        new Promise<string | null>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const { hook, sent, deliver, offer } = mount();
+    await offer({ transferId: 't1', name: 'a.txt', size: 3 });
+    deliver(wire.withdraw('t1'));
+    finish('D:/Downloads/a.txt');
+    await flush();
+
+    expect(bridge.abortSave).toHaveBeenCalledWith('t1');
+    expect(wire.accepted(sent, 't1')).toBe(false);
+    expect(hook.result.current.cards.read()).toEqual([]);
+    expect(hook.result.current.incomingOffer).toBeNull();
+
+    playCue.mockClear();
+    await offer({ transferId: 't2', name: 'b.txt', size: 3 });
+    deliver(wire.withdraw('t2'));
+    finish(null);
+    await flush();
+
+    expect(playCue).not.toHaveBeenCalled();
+    expect(hook.result.current.incomingOffer).toBeNull();
+  });
+
+  it('holds the per-sender cap for a trusted sender whose saves cannot start', async () => {
+    trustSender();
+    bridge.beginAutoSave.mockResolvedValue(null);
+    const { hook, sent, offers } = mount();
+    await offers(['t1', 't2', 't3', 't4', 't5'].map((transferId) => ({ transferId, name: 'a.txt', size: 3 })));
+    await flush();
+
+    expect(['t1', 't2', 't3', 't4', 't5'].map((id) => wire.declined(sent, id))).toEqual([false, false, false, true, true]);
+    expect(hook.result.current.incomingOffer?.transferId).toBe('t1');
+  });
+
   it('declines a push the picked destination has no room for, on a card that says so', async () => {
     bridge.freeSpace.mockResolvedValue(2);
     const { hook, sent, offer } = mount();

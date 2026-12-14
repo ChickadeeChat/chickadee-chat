@@ -96,7 +96,7 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
   windowFocusedRef.current = args.windowFocused;
 
   const cards = useTransferCards({ onSettled });
-  const { has, dismiss, settle, clearTimers } = cards;
+  const { dismiss, settle, clearTimers } = cards;
 
   // Each pull carries both directions. Its requests are answered by the half
   // that serves, which needs the pull itself, so it is bound once that half exists.
@@ -139,7 +139,6 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
     acceptIncoming,
     declineIncoming,
     receiveOffer,
-    isKnownOffer,
     handleSenderCancel,
   } = useFileReceive({
     store: cards,
@@ -204,7 +203,6 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
           const fromUserId = presence?.peer.userId ?? '';
           void openOffer(msg, fromUserId).then((opened) => {
             if (!opened) return console.warn('file offer dropped: not sealed under our Space key');
-            if (isKnownOffer(id) || has(id)) return;
             const files = opened.files?.map((f) => ({ ...f, name: sanitizeSaveFileName(f.name) }));
             receiveOffer({
               transferId: id,
@@ -234,7 +232,7 @@ export function useFileTransfers(args: FileTransfersArgs): FileTransfers {
           break;
       }
     });
-  }, [subscribe, isKnownOffer, receiveOffer, handleSenderCancel, handleDecline]);
+  }, [subscribe, receiveOffer, handleSenderCancel, handleDecline]);
 
   useEffect(() => pushPull.watch(subscribe), [subscribe, pushPull]);
   useEffect(() => folderPull.watch(subscribe), [subscribe, folderPull]);
