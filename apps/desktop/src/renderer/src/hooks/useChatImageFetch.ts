@@ -52,6 +52,8 @@ export function createChatImageFetch(
   /** Settled with no bytes. Retryable by hand; never re-planned automatically. */
   const failed = new Set<string>();
   const probed = new Set<string>();
+  /** Bumped by a Clear, so a probe that started before it is dropped. */
+  let generation = 0;
   /** Images pulled from each sender this session, keyed on the STABLE userId. */
   const fetchedByPeer = new Map<string, number>();
   /** Waiting for the next drain: coalesces a burst of messages into one request. */
@@ -133,9 +135,11 @@ export function createChatImageFetch(
       const unknown = images.filter((image) => !probed.has(image.hash));
       if (unknown.length === 0) return;
       for (const image of unknown) probed.add(image.hash);
+      const gen = generation;
       void window.chickadee.chatImages
         .hasMany(unknown.map((image) => ({ hash: image.hash, mime: image.mime })))
         .then((results) => {
+          if (gen !== generation) return;
           const found = unknown.filter((_, i) => results[i]);
           for (const image of found) cached.add(image.hash);
           if (found.length > 0) changed();
@@ -159,6 +163,7 @@ export function createChatImageFetch(
       // makes false. `requested` stays: an image on its way lands after the
       // Clear, and dropping it would ask the sender for it a second time.
       const offCleared = storage.onCleared(() => {
+        generation += 1;
         cached.clear();
         failed.clear();
         probed.clear();
