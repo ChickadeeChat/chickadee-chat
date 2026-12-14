@@ -1,3 +1,4 @@
+import { createModuleStore } from '../lib/moduleStore';
 import { cacheWriteIo } from '../lib/saveIo';
 import { readPresence, subscribePresence } from '../lib/presence';
 import { allowsDirectLink, onLinkVerdicts } from '../lib/spaceCipher';
@@ -48,19 +49,12 @@ export function createSoundboardFetch(pull: Pull<'soundboard'>): SoundboardFetch
   const cached = new Set<string>();
   /** Queued or in flight this session, which no re-plan asks for again. */
   const requested = new Set<string>();
-  const listeners = new Set<() => void>();
-  let version = 0;
-  const changed = (): void => {
-    version += 1;
-    for (const listener of listeners) listener();
-  };
+  const version = createModuleStore(0);
+  const changed = (): void => version.write(version.read() + 1);
   const availability: SoundboardAvailability = {
     of: (hash) => (cached.has(hash) ? 'ready' : requested.has(hash) ? 'syncing' : 'unavailable'),
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    version: () => version,
+    subscribe: version.subscribe,
+    version: version.read,
   };
 
   /** Bytes pulled from each peer in the current window: the SYNC_BYTE_BUDGET_PER_PEER ledger. */

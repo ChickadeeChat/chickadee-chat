@@ -1,6 +1,7 @@
 import { defaultSettings, type SoundboardTrimRange } from '@chickadee/shared';
 import { useSetting } from '../hooks/useSetting';
 import { getMasterBus, getSharedAudioContext } from './audioContext';
+import { createModuleStore } from './moduleStore';
 import { onSettingChange, readSetting, writeSetting, writeSettings } from './settings';
 import { playCue } from './sfx';
 import { getPresetUrl } from './soundboardAssets';
@@ -33,8 +34,7 @@ const DECODED_CACHE_CAP = 12;
 const playing = new Map<string, { src: AudioBufferSourceNode; tag?: string }>();
 /** Triggered clips decoding or sounding, previews excluded: what the voice cap counts. */
 let voices = 0;
-let activePreview: { src: AudioBufferSourceNode; clipId: string } | null = null;
-const previewListeners = new Set<() => void>();
+const activePreview = createModuleStore<{ src: AudioBufferSourceNode; clipId: string } | null>(null);
 // Bumped on every stop, so a preview whose decode resolves after a newer click
 // (or after the manager unmounts) is discarded instead of starting late.
 let previewSeq = 0;
@@ -80,22 +80,14 @@ export function toggleLocalSoundboardMute(): void {
   playCue('mute-other');
 }
 
-function setActivePreview(next: typeof activePreview): void {
-  activePreview = next;
-  previewListeners.forEach((listener) => listener());
-}
-
 export function activeVoices(): number {
   return voices;
 }
 
-export function subscribeClipPreview(listener: () => void): () => void {
-  previewListeners.add(listener);
-  return () => previewListeners.delete(listener);
-}
+export const subscribeClipPreview = activePreview.subscribe;
 
 export function previewingClipId(): string | null {
-  return activePreview?.clipId ?? null;
+  return activePreview.read()?.clipId ?? null;
 }
 
 /** Silences the triggered clips `match` names by `clipRef` and by the tag their press carried (every one when omitted), sounding or still decoding. A preview plays on. */
@@ -107,9 +99,10 @@ export function stopClips(match: (ref: string, tag: string | undefined) => boole
 
 export function stopClipPreview(): void {
   previewSeq += 1;
-  if (!activePreview) return;
-  activePreview.src.stop();
-  setActivePreview(null);
+  const preview = activePreview.read();
+  if (!preview) return;
+  preview.src.stop();
+  activePreview.write(null);
 }
 
 /**
@@ -272,7 +265,7 @@ export async function playClip(
     gain.connect(soundboardBus(ctx, preview));
     const cacheKey = clipRef(source, clipId);
     src.onended = () => {
-      if (activePreview?.src === src) setActivePreview(null);
+      if (activePreview.read()?.src === src) activePreview.write(null);
       // Only if it is still OURS: a restart registers its replacement before
       // this fires, and deleting blindly would drop the live node's entry.
       if (playing.get(cacheKey)?.src === src) playing.delete(cacheKey);
@@ -289,7 +282,7 @@ export async function playClip(
     // it for the session.
     if (slice) src.start(0, slice.startMs / 1000, (slice.endMs - slice.startMs) / 1000);
     else src.start();
-    if (preview) setActivePreview({ src, clipId });
+    if (preview) activePreview.write({ src, clipId });
     else playing.set(cacheKey, { src, tag });
     return 'started';
   } catch {

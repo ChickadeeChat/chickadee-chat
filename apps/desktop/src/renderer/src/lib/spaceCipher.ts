@@ -55,6 +55,7 @@ import {
   type WhisperPeer,
 } from './chatCrypto';
 import { readCurrentRoom } from './currentRoom';
+import { createModuleStore } from './moduleStore';
 import { readPresence, subscribePresence, writePresence } from './presence';
 import {
   PEER_BOXES,
@@ -618,12 +619,10 @@ export type WhisperUnreachable = 'Offline' | 'Whispers are off' | 'You need the 
 const verdicts = new Map<string, boolean | null>();
 const verdictKey = (pair: string, userId: string, published: string): string => `${pair}\n${userId}\n${published}`;
 let scanned: { spacePresence: unknown; pair: string } = { spacePresence: null, pair: '' };
-let version = 0;
-const versionListeners = new Set<() => void>();
+const version = createModuleStore(0);
 
 function bump(): void {
-  version++;
-  for (const listener of versionListeners) listener();
+  version.write(version.read() + 1);
 }
 
 function scanKeys(): void {
@@ -658,14 +657,11 @@ subscribePresence(scanKeys);
 onActiveSpaceKey(scanKeys);
 
 /** Calls `listener` when a verification lands or the Space key changes. */
-export function onLinkVerdicts(listener: () => void): () => void {
-  versionListeners.add(listener);
-  return () => versionListeners.delete(listener);
-}
+export const onLinkVerdicts = version.subscribe;
 
 /** Re-renders when a verification lands or the Space key changes, which `whisperReach` reads. */
 export function useWhisperReachVersion(): number {
-  return useSyncExternalStore(onLinkVerdicts, () => version);
+  return useSyncExternalStore(version.subscribe, version.read);
 }
 
 export type LinkVerdict = 'allow' | 'pending' | 'we-lack-key' | 'they-lack-key';
@@ -707,7 +703,8 @@ let summary: LinkSummary & { spacePresence: unknown; version: number } = {
  * and the roster survives those by identity.
  */
 export function directLinkSummary(spacePresence: readonly SeenSpacePresence[]): LinkSummary {
-  if (summary.spacePresence === spacePresence && summary.version === version) return summary;
+  const current = version.read();
+  if (summary.spacePresence === spacePresence && summary.version === current) return summary;
   const linkable = new Set<string>();
   const whisperable = new Set<string>();
   const gates = new Map<PeerId, 'ours' | 'theirs'>();
@@ -719,7 +716,7 @@ export function directLinkSummary(spacePresence: readonly SeenSpacePresence[]): 
     } else if (verdict === 'we-lack-key') gates.set(peer.id, 'ours');
     else if (verdict === 'they-lack-key') gates.set(peer.id, 'theirs');
   }
-  summary = { spacePresence, version, linkable, whisperable, gates };
+  summary = { spacePresence, version: current, linkable, whisperable, gates };
   return summary;
 }
 

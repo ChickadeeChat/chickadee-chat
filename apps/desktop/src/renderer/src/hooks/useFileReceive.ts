@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore, type RefObject 
 import type { NonMirrorMessage, PeerId } from '@chickadee/shared';
 import { formatBytes } from '../webrtc/fileTransferPolicy';
 import { batchFileIo, claimDestination, openSaveIo, releaseDestination } from '../lib/saveIo';
+import { createModuleStore } from '../lib/moduleStore';
 import { MAX_QUEUED_OFFERS_PER_SENDER, declinesOffer } from '../lib/filePolicy';
 import { trustedSenders } from '../lib/personLists';
 import { readSetting, store } from '../lib/settings';
@@ -50,34 +51,26 @@ interface OfferEntry {
 
 /** Every offer from arrival until its receive starts or it is declined; holds no IO. */
 function createOfferQueue() {
-  let entries: OfferEntry[] = [];
-  const listeners = new Set<() => void>();
-  const change = (next: OfferEntry[]): void => {
-    entries = next;
-    listeners.forEach((l) => l());
-  };
-  const find = (id: string) => entries.find((e) => e.offer.transferId === id);
-  const without = (entry: OfferEntry) => entries.filter((e) => e !== entry);
+  const entries = createModuleStore<OfferEntry[]>([]);
+  const find = (id: string) => entries.read().find((e) => e.offer.transferId === id);
+  const without = (entry: OfferEntry) => entries.read().filter((e) => e !== entry);
   return {
-    subscribe(listener: () => void): () => void {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
+    subscribe: entries.subscribe,
     head(): IncomingOffer | null {
-      if (entries.some((e) => e.state === 'dialog')) return null;
-      return entries.find((e) => e.state === 'waiting')?.offer ?? null;
+      if (entries.read().some((e) => e.state === 'dialog')) return null;
+      return entries.read().find((e) => e.state === 'waiting')?.offer ?? null;
     },
     has: (id: string): boolean => find(id) !== undefined,
     add(offer: IncomingOffer, claiming: boolean): boolean {
-      if (entries.filter((e) => e.offer.fromPeerId === offer.fromPeerId).length >= MAX_QUEUED_OFFERS_PER_SENDER) return false;
-      change([...entries, { offer, state: claiming ? 'claiming' : 'waiting', cancelled: false }]);
+      if (entries.read().filter((e) => e.offer.fromPeerId === offer.fromPeerId).length >= MAX_QUEUED_OFFERS_PER_SENDER) return false;
+      entries.write([...entries.read(), { offer, state: claiming ? 'claiming' : 'waiting', cancelled: false }]);
       return true;
     },
     claim(id: string, dialog: boolean): IncomingOffer | null {
       const entry = find(id);
-      if (entry?.state !== 'waiting' || (dialog && entries.some((e) => e.state === 'dialog'))) return null;
+      if (entry?.state !== 'waiting' || (dialog && entries.read().some((e) => e.state === 'dialog'))) return null;
       entry.state = dialog ? 'dialog' : 'claiming';
-      change([...entries]);
+      entries.write([...entries.read()]);
       return entry.offer;
     },
     /** The claim came back: false when the sender took the offer back meanwhile. */
@@ -85,23 +78,23 @@ function createOfferQueue() {
       const entry = find(id);
       if (!entry) return false;
       if (entry.cancelled || next === 'leave') {
-        change(without(entry));
+        entries.write(without(entry));
         return !entry.cancelled;
       }
       entry.state = 'waiting';
-      change([...without(entry), entry]);
+      entries.write([...without(entry), entry]);
       return true;
     },
     remove(id: string): IncomingOffer | null {
       const entry = find(id);
       if (entry?.state !== 'waiting') return null;
-      change(without(entry));
+      entries.write(without(entry));
       return entry.offer;
     },
     senderCancel(id: string, from: PeerId): boolean {
       const entry = find(id);
       if (entry?.offer.fromPeerId !== from) return false;
-      if (entry.state === 'waiting') change(without(entry));
+      if (entry.state === 'waiting') entries.write(without(entry));
       else entry.cancelled = true;
       return true;
     },

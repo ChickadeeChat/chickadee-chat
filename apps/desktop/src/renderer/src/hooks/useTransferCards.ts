@@ -1,4 +1,5 @@
 import { useRef, useState, type RefObject } from 'react';
+import { createModuleStore } from '../lib/moduleStore';
 import {
   dismissDelayMs,
   isTerminalStatus,
@@ -94,26 +95,17 @@ export function useTransferCards(args: TransferCardStoreArgs): TransferCardStore
 function createTransferCards(onSettledRef: RefObject<TransferCardStoreArgs['onSettled']>): TransferCardStore {
   // The live list: every change lands here before a subscriber renders it, so a
   // second settle in the same tick sees the first.
-  let live: TransferCard[] = [];
-  const listeners = new Set<() => void>();
+  const live = createModuleStore<TransferCard[]>([]);
   // Kept until the card is dismissed, not just settled: `dismissed` fires then.
   const hooks = new Map<string, TransferHooks>();
   const rates = new Map<string, RateSample>();
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
 
   const commit = (update: (list: TransferCard[]) => TransferCard[]): void => {
-    live = update(live);
-    for (const l of listeners) l();
+    live.write(update(live.read()));
   };
 
-  const subscribe = (listener: () => void): (() => void) => {
-    listeners.add(listener);
-    return () => {
-      listeners.delete(listener);
-    };
-  };
-
-  const has = (id: string): boolean => live.some((t) => t.id === id);
+  const has = (id: string): boolean => live.read().some((t) => t.id === id);
 
   const clearTimer = (id: string): void => {
     clearTimeout(timers.get(id));
@@ -144,7 +136,7 @@ function createTransferCards(onSettledRef: RefObject<TransferCardStoreArgs['onSe
 
   /** Move a card to a terminal status, clean up, and arm its auto-dismiss. */
   const settle = (id: string, status: TransferStatus, extra?: Partial<TransferCard>): void => {
-    const card = live.find((t) => t.id === id);
+    const card = live.read().find((t) => t.id === id);
     if (!card || isTerminalStatus(card.status)) return;
     rates.delete(id);
     clearTimer(id);
@@ -181,5 +173,5 @@ function createTransferCards(onSettledRef: RefObject<TransferCardStoreArgs['onSe
     timers.clear();
   };
 
-  return { subscribe, read: () => live, open, has, settle, dismiss, clearTimers };
+  return { subscribe: live.subscribe, read: live.read, open, has, settle, dismiss, clearTimers };
 }

@@ -51,6 +51,7 @@ npm run probe:webrtc   # measures real WebRTC encoding (~2.5 min; -- --quick for
 - **Renderer layers**: `hooks/useSignaling.ts` (WebSocket transport, presence, the Local Peer) → `webrtc/peerLink.ts` (one `RTCPeerConnection`, perfect negotiation) → `lib/localCapture.ts` (the mic, camera and share) → `hooks/usePeerMesh.ts` (one link per peer) → `App.tsx`, which orchestrates the shell and delegates to focused hooks (`useSpaces`, `useSpaceSync`, `useStageSlotSync`, `useCustomStatus`, `useVoiceGate`, `useKeybinds`, `useChat` (in the renderless `ChatEngine` leaf), `useSoundboardSync`, …).
 - **Decisions are pure, unit-tested functions** (`lib/*.ts`, `webrtc/*Policy.ts`, `apps/signaling/src/logic.ts`, `main/*Logic.ts`); hooks and handlers own only state, refs, timers and IO.
 - **Settings**: one per-key store (`lib/settings.ts`), read with `useSetting('key')` in components and `readSetting` elsewhere; persisted by main to `userData`.
+- **Module state that renders is a module store** (`createModuleStore` in `lib/moduleStore.ts`): it holds the value, its listeners and its change test (`Object.is` unless the module passes its own), so a write that changes nothing notifies no one; each store module keeps its own exported readers, verbs and reset.
 
 ## Invariants every change can trip
 
