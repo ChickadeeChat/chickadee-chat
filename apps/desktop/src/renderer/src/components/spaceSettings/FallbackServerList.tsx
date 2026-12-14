@@ -39,6 +39,7 @@ export function FallbackServerList({
 
   const editable = canEdit && isLive && writer === 'owner' && !onBackup;
   const atCap = urls.length >= MANUAL_LIMIT;
+  const canAdd = editable && !atCap;
 
   const addUrl = (): void => {
     const normalized = normalizeEndpoint(draft);
@@ -84,7 +85,7 @@ export function FallbackServerList({
       ))}
 
       <SettingsRow
-        label={urls.length === 0 ? 'No backup servers' : writer === 'here' ? 'Hosted here' : writer === 'hosts' ? 'Set by the backup hosts' : 'Add a backup server'}
+        label={urls.length === 0 ? 'No backup servers' : writer === 'here' ? 'Hosted here' : writer === 'hosts' ? 'Set by the backup hosts' : canAdd ? 'Add a backup server' : 'Backup servers'}
         hint={
           error ??
           (writer === 'here'
@@ -102,7 +103,7 @@ export function FallbackServerList({
                   : "Tried in order if this Space's server is unreachable. Shared with everyone in the Space, so you all end up in the same place.")
         }
       >
-        {editable && !atCap && (
+        {canAdd && (
           <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
             <input
               className="input"

@@ -50,6 +50,17 @@ describe('FallbackServerList', () => {
     expect(screen.queryByLabelText('Backup signaling server')).toBeNull();
     expect(screen.getByText(/Limit of 4 reached/)).toBeTruthy();
   });
+
+  it.each([
+    ['not the owner', { urls: URLS, canEdit: false, isLive: true }],
+    ['offline', { urls: URLS, canEdit: true, isLive: false }],
+    ['on a backup', { urls: URLS, canEdit: true, isLive: true, onBackup: true }],
+    ['at the limit', { urls: ['wss://a.example', 'wss://b.example', 'wss://c.example', 'wss://d.example'], canEdit: true, isLive: true }],
+  ])('offers no add in its label when %s', (_case, props) => {
+    render(<FallbackServerList onChange={vi.fn()} writer="owner" {...props} />);
+    expect(screen.queryByText('Add a backup server')).toBeNull();
+    expect(screen.getByText('Backup servers')).toBeTruthy();
+  });
 });
 
 describe('SpaceConnectionTab: hosted', () => {
