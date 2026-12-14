@@ -1,3 +1,5 @@
+import { createModuleStore, sameFields } from './moduleStore';
+
 /**
  * Which binding the next pad press binds, and whether a controller is there to
  * press it, plus the last pad or button press. useMidiTriggers writes the status and
@@ -20,25 +22,14 @@ export interface MidiLearnState {
 
 const NO_DEVICES: readonly string[] = [];
 const IDLE: MidiLearnState = { learnTarget: null, available: false, devices: NO_DEVICES, lastPress: null };
-let state = IDLE;
-const listeners = new Set<() => void>();
+const state = createModuleStore(IDLE, sameFields);
 
-export function readMidiLearn(): MidiLearnState {
-  return state;
-}
+export const readMidiLearn = state.read;
 
-export function subscribeMidiLearn(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+export const subscribeMidiLearn = state.subscribe;
 
 function write(patch: Partial<MidiLearnState>): void {
-  const next = { ...state, ...patch };
-  if (next.learnTarget === state.learnTarget && next.available === state.available && next.devices === state.devices && next.lastPress === state.lastPress) return;
-  state = next;
-  for (const listener of listeners) listener();
+  state.write({ ...state.read(), ...patch });
 }
 
 /** Arms the binding the next pad press binds; null disarms. */
@@ -52,7 +43,8 @@ export function setMidiStatus(available: boolean, devices: readonly string[] = N
 
 export function setMidiLastPress(kind: MidiPress['kind'], number: number): void {
   // A knob sweep repeats one controller many times a second, so only a new one notifies.
-  if (state.lastPress?.kind === kind && state.lastPress.number === number) return;
+  const last = state.read().lastPress;
+  if (last?.kind === kind && last.number === number) return;
   write({ lastPress: { kind, number } });
 }
 

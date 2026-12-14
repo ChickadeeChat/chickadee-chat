@@ -1,5 +1,6 @@
 import { evaluateRoomEntry, type RoomEntryDecision } from '@chickadee/shared';
 import { fnv1aHash } from './hash';
+import { createModuleStore } from './moduleStore';
 import { othersInRoom, readCantConnect, readPresence } from './presence';
 import { readSetting } from './settings';
 import { lacksSpaceKey } from './spaceKey';
@@ -14,23 +15,15 @@ export type RoomRefusal = Exclude<RoomEntryDecision, 'ok'>;
  * join reads it as its socket opens, and the wire, local capture and the view
  * follow it rather than being told.
  */
-let current: string | null = null;
+const current = createModuleStore<string | null>(null);
 let joinedAt = 0;
-const listeners = new Set<() => void>();
 
 /** A second click on the room just joined is the rest of a double-click, not a leave. */
 const DOUBLE_CLICK_MS = 600;
 
-export function readCurrentRoom(): string | null {
-  return current;
-}
+export const readCurrentRoom = current.read;
 
-export function subscribeCurrentRoom(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+export const subscribeCurrentRoom = current.subscribe;
 
 /** A room's id is its name's slug, so the log gets a hash: two peers' reports of one call still share it. */
 function callMarker(room: string | null): string {
@@ -38,10 +31,9 @@ function callMarker(room: string | null): string {
 }
 
 function write(next: string | null): void {
-  if (next === current) return;
-  console.info(next ? `[room] joined ${callMarker(next)}` : `[room] left ${callMarker(current)}`);
-  current = next;
-  for (const listener of listeners) listener();
+  if (next === current.read()) return;
+  console.info(next ? `[room] joined ${callMarker(next)}` : `[room] left ${callMarker(current.read())}`);
+  current.write(next);
 }
 
 /**
@@ -91,7 +83,7 @@ export function decideRoomClick(p: {
 export function clickRoom(id: string): RoomRefusal | undefined {
   const click = decideRoomClick({
     id,
-    current,
+    current: current.read(),
     sinceJoinMs: Date.now() - joinedAt,
     hasSpace: readSetting('activeSpaceId') !== null,
     refused: !!readCantConnect(),

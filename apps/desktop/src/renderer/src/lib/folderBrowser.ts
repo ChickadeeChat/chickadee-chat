@@ -1,28 +1,16 @@
+import { createModuleStore } from './moduleStore';
+
 /** The shared folder being browsed, if any: the one copy, so any row or menu opens it and the host renders it. */
-let target: { userId: string; name: string } | null = null;
-const listeners = new Set<() => void>();
+const target = createModuleStore<{ userId: string; name: string } | null>(null, (a, b) => a?.userId === b?.userId && a?.name === b?.name);
 
-export function readFolderBrowser(): { userId: string; name: string } | null {
-  return target;
-}
+export const readFolderBrowser = target.read;
 
-export function subscribeFolderBrowser(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function write(next: { userId: string; name: string } | null): void {
-  if (next?.userId === target?.userId && next?.name === target?.name) return;
-  target = next;
-  for (const listener of listeners) listener();
-}
+export const subscribeFolderBrowser = target.subscribe;
 
 export function openFolderBrowser(userId: string, name: string): void {
-  write({ userId, name });
+  target.write({ userId, name });
 }
 
 export function closeFolderBrowser(): void {
-  write(null);
+  target.write(null);
 }

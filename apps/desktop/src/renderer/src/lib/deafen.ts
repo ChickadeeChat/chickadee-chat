@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { createModuleStore } from './moduleStore';
 import { readSetting } from './settings';
 
 /**
@@ -7,29 +8,17 @@ import { readSetting } from './settings';
  * writer. Seeded from the `startDeafened` preference, a default, never a remembered
  * live state.
  */
-let deafened = readSetting('startDeafened');
-const listeners = new Set<() => void>();
+const deafened = createModuleStore(readSetting('startDeafened'));
 
-export function readDeafened(): boolean {
-  return deafened;
-}
+export const readDeafened = deafened.read;
 
-export function subscribeDeafened(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+export const subscribeDeafened = deafened.subscribe;
 
 export function useDeafened(): boolean {
   return useSyncExternalStore(subscribeDeafened, readDeafened);
 }
 
-export function writeDeafened(next: boolean): void {
-  if (next === deafened) return;
-  deafened = next;
-  for (const listener of listeners) listener();
-}
+export const writeDeafened = deafened.write;
 
 /** Module state outlives a test, so a test that touches it starts from the preference again. */
 export function resetDeafened(): void {

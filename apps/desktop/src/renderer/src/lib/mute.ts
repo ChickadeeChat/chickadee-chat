@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { readDeafened, subscribeDeafened } from './deafen';
+import { createModuleStore } from './moduleStore';
 import { readSetting } from './settings';
 
 /**
@@ -8,19 +9,11 @@ import { readSetting } from './settings';
  * `lib/voiceGate.ts` is the only writer. Seeded from the `startMuted`
  * preference, a default, never a remembered live state.
  */
-let muted = readSetting('startMuted');
-const listeners = new Set<() => void>();
+const muted = createModuleStore(readSetting('startMuted'));
 
-export function readMuted(): boolean {
-  return muted;
-}
+export const readMuted = muted.read;
 
-export function subscribeMuted(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+export const subscribeMuted = muted.subscribe;
 
 /** A component shared with peers passes `isSelf` false for theirs, so our own mute never re-renders it. */
 export function useMuted(isSelf = true): boolean {
@@ -29,7 +22,7 @@ export function useMuted(isSelf = true): boolean {
 
 /** Muted or deafened: what the gate, the mic button, our own row and peers go by; cues and the talking-while-muted nudge go by the mute intent alone. */
 export function readMicOff(): boolean {
-  return muted || readDeafened();
+  return muted.read() || readDeafened();
 }
 
 export function subscribeMicOff(listener: () => void): () => void {
@@ -45,11 +38,7 @@ export function useMicOff(isSelf = true): boolean {
   return useSyncExternalStore(subscribeMicOff, () => isSelf && readMicOff());
 }
 
-export function writeMuted(next: boolean): void {
-  if (next === muted) return;
-  muted = next;
-  for (const listener of listeners) listener();
-}
+export const writeMuted = muted.write;
 
 /** Module state outlives a test, so a test that touches it starts from the preference again. */
 export function resetMuted(): void {

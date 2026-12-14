@@ -9,6 +9,7 @@ import {
 } from '@chickadee/shared';
 import { applyDropAction, panelState, setActiveTab, setSplitRatio, unmergePanel, type BentoDropAction } from './bentoLayout';
 import { readCurrentRoom, subscribeCurrentRoom } from './currentRoom';
+import { createModuleStore } from './moduleStore';
 import { onSettingChange, readSetting, subscribeSetting, writeSetting, writeSettings } from './settings';
 import {
   computeLayout,
@@ -65,7 +66,7 @@ let draft: Draft = {};
 let overlayWidth = 0;
 /** The panel last brought forward; fronts the narrow window's transient tab group, which is never stored. */
 let front: PanelId | null = null;
-let layout = computeLayout(readInput());
+const layout = createModuleStore(computeLayout(readInput()));
 /** What main was last told of; undefined until the first sync, so that sync states both, after a reload under an open overlay too. */
 let sentDock: string | undefined;
 let sentOverlay: number | undefined;
@@ -75,7 +76,6 @@ let fromWindow = false;
 let held: PanelLayout | null = null;
 let heldTimer = 0;
 const HOLD_MS = 200;
-const listeners = new Set<() => void>();
 
 function storedLayout(): PersistedSettings['panelLayout'] {
   return draft.panelLayout ?? readSetting('panelLayout');
@@ -122,19 +122,20 @@ function windowPx(cssPx: number): number {
   return Math.round(cssPx * (readSetting('uiScale') || 1));
 }
 
-function publishSidebarWidth(): void {
-  document.documentElement.style.setProperty('--sidebar-width', `${layout.sidebarWidth}px`);
+function publishSidebarWidth(l: PanelLayout): void {
+  document.documentElement.style.setProperty('--sidebar-width', `${l.sidebarWidth}px`);
 }
 
-function publishRoomFloor(): void {
-  document.documentElement.style.setProperty('--room-min-width', String(layout.roomFloor));
+function publishRoomFloor(l: PanelLayout): void {
+  document.documentElement.style.setProperty('--room-min-width', String(l.roomFloor));
 }
 
 function refresh(): void {
-  const next = share(held ?? layout, computeLayout(readInput()));
+  const current = layout.read();
+  const next = share(held ?? current, computeLayout(readInput()));
   // A dock layout painted at the old window size stretches or squeezes its columns
   // until main has resized it; so main hears now and the DOM follows on the window's own resize.
-  const holds = !fromWindow && layout.dock && next.dock && next.dock.width !== layout.dock.width;
+  const holds = !fromWindow && current.dock && next.dock && next.dock.width !== current.dock.width;
   if (holds) {
     held = next;
     clearTimeout(heldTimer);
@@ -149,13 +150,13 @@ function refresh(): void {
 function apply(next: PanelLayout): void {
   held = null;
   clearTimeout(heldTimer);
-  if (next === layout) return;
-  const sidebarMoved = next.sidebarWidth !== layout.sidebarWidth;
-  const floorMoved = next.roomFloor !== layout.roomFloor;
-  layout = next;
-  if (sidebarMoved) publishSidebarWidth();
-  if (floorMoved) publishRoomFloor();
-  for (const listener of listeners) listener();
+  const current = layout.read();
+  if (next === current) return;
+  const sidebarMoved = next.sidebarWidth !== current.sidebarWidth;
+  const floorMoved = next.roomFloor !== current.roomFloor;
+  if (sidebarMoved) publishSidebarWidth(next);
+  if (floorMoved) publishRoomFloor(next);
+  layout.write(next);
 }
 
 function applyHeld(): void {
@@ -164,7 +165,7 @@ function applyHeld(): void {
 
 function syncWindow(): void {
   const wc = window.chickadee?.windowControls;
-  const d = (held ?? layout).dock;
+  const d = (held ?? layout.read()).dock;
   const dock = d && { width: windowPx(d.width), min: windowPx(d.min), max: windowPx(d.max), panelCount: d.panelCount };
   const key = JSON.stringify(dock);
   if (key !== sentDock) {
@@ -186,11 +187,12 @@ function syncWindow(): void {
 /** The docked window's OS edge was dragged to `px` window pixels. */
 function onWindowWidth(px: number): void {
   // A width arriving outside the dock isn't a dock width, whatever main sent it for.
-  if (!layout.dock) return;
+  const current = layout.read();
+  if (!current.dock) return;
   const cssWidth = px / (readSetting('uiScale') || 1);
   // The OUTERMOST column is the dock's elastic one, as the room is in full
   // view; with no panel docked the dock is the sidebar plus .app-body's padding.
-  const owners = layout.columns.map((c) => c.owner);
+  const owners = current.columns.map((c) => c.owner);
   const outer = owners.pop();
   fromWindow = true;
   try {
@@ -199,9 +201,9 @@ function onWindowWidth(px: number): void {
         WIDTH_KEY[outer],
         resolveDockEdge({
           dockWidth: cssWidth,
-          sidebarWidth: layout.sidebarWidth,
-          innerPanelsWidth: owners.reduce((sum, id) => sum + panelOuterWidth(layout.frames[id].width), 0),
-          floor: layout.frames[outer].floor,
+          sidebarWidth: current.sidebarWidth,
+          innerPanelsWidth: owners.reduce((sum, id) => sum + panelOuterWidth(current.frames[id].width), 0),
+          floor: current.frames[outer].floor,
         }),
       );
     } else {
@@ -222,8 +224,8 @@ export function startPanelLayout(): () => void {
   const root = document.documentElement.style;
   // styles/*.css clamp against the same numbers a divider drag does, not a copy of them.
   root.setProperty('--panel-max-width', String(PANEL_MAX_WIDTH));
-  publishSidebarWidth();
-  publishRoomFloor();
+  publishSidebarWidth(layout.read());
+  publishRoomFloor(layout.read());
   // Resize steps run before the frame paints, so the held layout lands in the window's first frame at its new size.
   window.addEventListener('resize', onResize);
   const stops = [
@@ -243,16 +245,9 @@ export function startPanelLayout(): () => void {
   };
 }
 
-export function readPanelLayout(): PanelLayout {
-  return layout;
-}
+export const readPanelLayout = layout.read;
 
-export function subscribePanelLayout(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+export const subscribePanelLayout = layout.subscribe;
 
 /** Runs a resize drag from its pointerdown; `move` returns the whole patch from the drag's start. A release after the handle unmounted still lands on the window, and a cancel drops the draft. */
 function runDrag(e: React.PointerEvent<HTMLElement>, move: (dx: number, dy: number) => Draft): void {
@@ -282,39 +277,43 @@ function runDrag(e: React.PointerEvent<HTMLElement>, move: (dx: number, dy: numb
 }
 
 function roomWidth(): number {
-  const panels = layout.columns.reduce((sum, c) => sum + panelOuterWidth(layout.frames[c.owner].width), 0);
-  return roomWidthFor(window.innerWidth, layout.sidebarWidth, panels);
+  const current = layout.read();
+  const panels = current.columns.reduce((sum, c) => sum + panelOuterWidth(current.frames[c.owner].width), 0);
+  return roomWidthFor(window.innerWidth, current.sidebarWidth, panels);
 }
 
 /** The widest a sidebar drag may reach: the window's cap in full view, and before the stage would drop below its floor and the grid squeeze the panels instead. */
 function sidebarDragCap(): number {
-  const windowCap = layout.dock ? Infinity : sidebarCapFor(window.innerWidth);
-  const roomCap = layout.dock || layout.stageChat ? Infinity : layout.sidebarWidth + Math.max(0, roomWidth() - layout.roomFloor);
+  const current = layout.read();
+  const windowCap = current.dock ? Infinity : sidebarCapFor(window.innerWidth);
+  const roomCap = current.dock || current.stageChat ? Infinity : current.sidebarWidth + Math.max(0, roomWidth() - current.roomFloor);
   return Math.min(windowCap, roomCap);
 }
 
 /** `panel`'s divider is dragged; measured from the widths at pointerdown so it cannot accumulate rounding. */
 export function startDividerDrag(e: React.PointerEvent<HTMLElement>, panel: PanelId): void {
-  const start = { chat: layout.frames.chat.width, soundboard: layout.frames.soundboard.width };
+  const frames = layout.read().frames;
+  const start = { chat: frames.chat.width, soundboard: frames.soundboard.width };
   const startRoomWidth = roomWidth();
   runDrag(e, (dx) => {
     // The divider is on the stage-facing edge, so the panel grows leftward, or rightward when mirrored.
     const deltaPx = readSetting('sidebarSide') === 'right' ? dx : -dx;
     const patch: Draft = {};
-    if (!layout.dock) {
+    const current = layout.read();
+    if (!current.dock) {
       // The room is the elastic column: only this panel changes.
       patch[WIDTH_KEY[panel]] = resolveRoomDivider({
         startPanelWidth: start[panel],
         deltaPx,
         roomWidth: startRoomWidth,
-        roomFloor: layout.roomFloor,
-        floor: layout.frames[panel].floor,
+        roomFloor: current.roomFloor,
+        floor: current.frames[panel].floor,
       });
     } else {
       // The dock has no room to pay, so its one divider shifts width between its
       // two columns. It lives on the outer one's inner edge, so a growing outer
       // column is the inner one (the left of the pair) giving that up.
-      const [first, second] = layout.columns;
+      const [first, second] = current.columns;
       if (!first || !second) return {};
       const inner = first.owner;
       const outer = second.owner;
@@ -322,8 +321,8 @@ export function startDividerDrag(e: React.PointerEvent<HTMLElement>, panel: Pane
         startLeftWidth: start[inner],
         startRightWidth: start[outer],
         deltaPx: -deltaPx,
-        leftFloor: layout.frames[inner].floor,
-        rightFloor: layout.frames[outer].floor,
+        leftFloor: current.frames[inner].floor,
+        rightFloor: current.frames[outer].floor,
       });
       patch[WIDTH_KEY[inner]] = next.leftWidth;
       patch[WIDTH_KEY[outer]] = next.rightWidth;
@@ -342,7 +341,7 @@ export function selectTab(index: number, tab: PanelId): void {
 }
 
 export function isPanelShown(panel: PanelId): boolean {
-  return panelState(layout.columns, panel) === 'shown';
+  return panelState(layout.read().columns, panel) === 'shown';
 }
 
 /** Read from the live inputs, not the held layout: a key pressed right after a feature switch-off must write nothing. */
@@ -397,7 +396,7 @@ export function startSplitDrag(e: React.PointerEvent<HTMLElement>, index: number
 
 /** The sidebar's edge is dragged. A drag that ends in the rail keeps the stored full width to return to. */
 export function startSidebarDrag(e: React.PointerEvent<HTMLElement>): void {
-  const start = layout.sidebarWidth;
+  const start = layout.read().sidebarWidth;
   const cap = sidebarDragCap();
   // No rail without a Space: the Space picker is the whole sidebar there.
   const allowMini = readSpace(readSetting('activeSpaceId')) !== undefined;
