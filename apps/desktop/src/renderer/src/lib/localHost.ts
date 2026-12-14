@@ -2,11 +2,9 @@
 
 import { useSyncExternalStore } from 'react';
 import { isLoopbackEndpoint } from '@chickadee/shared';
-import type { LocalSignalingStatus, ServedSnapshot } from '../../../ipc/channels';
+import type { LocalSignalingStatus } from '../../../ipc/channels';
 import { Power } from 'lucide-react';
-import { onSettingChange, readSetting, store, writeSetting } from './settings';
-import { patchSpace, readSpace } from './spaceRecord';
-import { servedSnapshotPatch } from './spaceSync';
+import { onSettingChange, readSetting, writeSetting } from './settings';
 import { showToast } from './toasts';
 
 export const HOSTING_DOWN = "Hosting isn't running · see Settings → Connection";
@@ -80,18 +78,5 @@ onSettingChange('hostOnly', (on) => {
   if (on) writeSetting('launchOnStartup', true);
 });
 
-function receiveServed(batch: ServedSnapshot[]): void {
-  const userId = store.getUserId();
-  const fp = readSetting('hostTls').fp;
-  for (const { spaceId, snap } of batch) {
-    const space = readSpace(spaceId);
-    const patch = space && servedSnapshotPatch(space, snap, userId, fp);
-    if (patch) patchSpace(spaceId, patch);
-  }
-}
-
 window.chickadee?.localSignaling?.onStatus(apply);
 void refreshLocalHost();
-window.chickadee?.localSignaling?.onServedSnapshots(receiveServed);
-// After subscribing, since pushes before then were lost; the claim makes this renderer the records' writer.
-void window.chickadee?.localSignaling?.claimServedRecords().then(receiveServed);
