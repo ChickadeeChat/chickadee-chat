@@ -1,5 +1,6 @@
 import type { SoundboardIconName } from '@chickadee/shared';
 import { subscribeCurrentRoom } from './currentRoom';
+import { createModuleStore } from './moduleStore';
 import { planFloat, type FloatPlan, type Rect } from './floatReactions';
 
 /** Every kind shares ONE set of keyframes: they are told apart by glyph, size and color at the render site. */
@@ -35,28 +36,15 @@ export interface FloatParticle {
  */
 const MAX_FLOATS = 30;
 
-let floats: readonly FloatParticle[] = [];
+const floats = createModuleStore<readonly FloatParticle[]>([]);
 let nextId = 0;
 let visible = true;
 // Pending removals, so a room change can cancel them.
 const timers = new Set<ReturnType<typeof setTimeout>>();
-const listeners = new Set<() => void>();
 
-export function readFloats(): readonly FloatParticle[] {
-  return floats;
-}
+export const readFloats = floats.read;
 
-export function subscribeFloats(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function write(next: readonly FloatParticle[]): void {
-  floats = next;
-  for (const listener of listeners) listener();
-}
+export const subscribeFloats = floats.subscribe;
 
 function readRect(el: Element | null | undefined): Rect | null {
   if (!el) return null;
@@ -108,11 +96,11 @@ export function spawn(glyph: string, fromId: string, kind: FloatKind, color?: st
     spin: Math.random() * 16 - 8,
     duration: 2900 + Math.random() * 600,
   };
-  write([...floats, float].slice(-MAX_FLOATS));
+  floats.write([...floats.read(), float].slice(-MAX_FLOATS));
 
   const timer = setTimeout(() => {
     timers.delete(timer);
-    write(floats.filter((i) => i.id !== id));
+    floats.write(floats.read().filter((i) => i.id !== id));
   }, float.duration);
   timers.add(timer);
 }
@@ -126,5 +114,5 @@ window.chickadee?.onWindowVisibilityChange?.((v) => {
 subscribeCurrentRoom(() => {
   for (const t of timers) clearTimeout(t);
   timers.clear();
-  if (floats.length > 0) write([]);
+  if (floats.read().length > 0) floats.write([]);
 });

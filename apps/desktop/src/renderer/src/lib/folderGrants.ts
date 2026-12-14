@@ -1,4 +1,5 @@
 import type { PeerId, ServerMessage } from '@chickadee/shared';
+import { createModuleStore } from './moduleStore';
 import { readShareHost, subscribeShareHost } from './sharedFolderHost';
 
 /**
@@ -9,36 +10,24 @@ import { readShareHost, subscribeShareHost } from './sharedFolderHost';
  * re-granted, and a stale grant simply stops matching anyone. The host still
  * authorizes every request; a grant only decides whether a button shows.
  */
-let granted: ReadonlySet<PeerId> = new Set();
+const granted = createModuleStore<ReadonlySet<PeerId>>(new Set());
 let selfId = '';
-const listeners = new Set<() => void>();
 
-export function readFolderGrants(): ReadonlySet<PeerId> {
-  return granted;
-}
+export const readFolderGrants = granted.read;
 
-export function subscribeFolderGrants(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function write(next: ReadonlySet<PeerId>): void {
-  granted = next;
-  for (const listener of listeners) listener();
-}
+export const subscribeFolderGrants = granted.subscribe;
 
 function clearGrants(): void {
-  if (granted.size > 0) write(new Set());
+  if (granted.read().size > 0) granted.write(new Set());
 }
 
 export function applyFolderNotice(msg: Extract<ServerMessage, { type: 'shared-folder-notice' }>): void {
-  if (granted.has(msg.from) === msg.shared) return;
-  const next = new Set(granted);
+  const current = granted.read();
+  if (current.has(msg.from) === msg.shared) return;
+  const next = new Set(current);
   if (msg.shared) next.add(msg.from);
   else next.delete(msg.from);
-  write(next);
+  granted.write(next);
 }
 
 /** Every welcome passes through; only a new session invalidates what was granted to the old one. */
@@ -52,10 +41,11 @@ export function noteWelcome(id: PeerId): void {
 
 /** The host's session turned this client away, so its notice withdrawing the grant never arrived. */
 export function revokeFolderGrant(host: PeerId): void {
-  if (!granted.has(host)) return;
-  const next = new Set(granted);
+  const current = granted.read();
+  if (!current.has(host)) return;
+  const next = new Set(current);
   next.delete(host);
-  write(next);
+  granted.write(next);
 }
 
 // The server drops every notice while the owner's switch is off, a host's

@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { isLoopbackEndpoint } from '@chickadee/shared';
 import type { LocalSignalingStatus } from '../../../ipc/channels';
 import { Power } from 'lucide-react';
+import { createModuleStore } from './moduleStore';
 import { onSettingChange, readSetting, writeSetting } from './settings';
 import { showToast } from './toasts';
 
@@ -27,24 +28,17 @@ export function onlyLan(status: LocalSignalingStatus, hostAddress: string): bool
 
 const IDLE: LocalSignalingStatus = { running: false, port: null, urls: [], error: null, reach: 'off', ipv6: null };
 
-let status = IDLE;
-const listeners = new Set<() => void>();
+const status = createModuleStore(IDLE);
 
 function apply(next: LocalSignalingStatus): void {
-  status = next;
+  status.write(next);
   // The one place a scanned port is saved: a saved port is never replaced, since codes and router mappings name it.
   if (next.running && next.port && readSetting('hostPort') === 0) writeSetting('hostPort', next.port);
-  for (const listener of listeners) listener();
 }
 
-export const readLocalHost = (): LocalSignalingStatus => status;
+export const readLocalHost = status.read;
 
-export function subscribeLocalHost(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+export const subscribeLocalHost = status.subscribe;
 
 export const useLocalHost = (): LocalSignalingStatus => useSyncExternalStore(subscribeLocalHost, readLocalHost);
 
@@ -52,7 +46,7 @@ export const useLocalHost = (): LocalSignalingStatus => useSyncExternalStore(sub
 export async function refreshLocalHost(): Promise<LocalSignalingStatus> {
   const next = await window.chickadee?.localSignaling?.status();
   if (next) apply(next);
-  return status;
+  return status.read();
 }
 
 /** Offered when hosting starts: a hosted Space is joinable only while this PC runs Chickadee. */
