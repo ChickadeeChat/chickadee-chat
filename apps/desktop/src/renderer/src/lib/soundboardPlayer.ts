@@ -30,7 +30,7 @@ const DECODED_CACHE_CAP = 12;
  * nothing to do here: a clip already sounding finishes (or is stopped) on its
  * own either way.
  */
-const playing = new Map<string, AudioBufferSourceNode>();
+const playing = new Map<string, { src: AudioBufferSourceNode; tag?: string }>();
 /** Triggered clips decoding or sounding, previews excluded: what the voice cap counts. */
 let voices = 0;
 let activePreview: { src: AudioBufferSourceNode; clipId: string } | null = null;
@@ -98,16 +98,11 @@ export function previewingClipId(): string | null {
   return activePreview?.clipId ?? null;
 }
 
-/** How many times `stopClips` has run: a press whose clip failed after a stop is not worth holding. */
-export function stopCount(): number {
-  return stops;
-}
-
-/** Silences the triggered clips whose `clipRef` `match` names (every one when omitted), sounding or still decoding. A preview plays on. */
-export function stopClips(match: (ref: string) => boolean = () => true): void {
+/** Silences the triggered clips `match` names by `clipRef` and by the tag their press carried (every one when omitted), sounding or still decoding. A preview plays on. */
+export function stopClips(match: (ref: string, tag: string | undefined) => boolean = () => true): void {
   // Any stop drops every clip still decoding, matched or not: a decode lasts milliseconds, not worth tracking per press.
   stops += 1;
-  for (const [ref, src] of playing) if (match(ref)) src.stop();
+  for (const [ref, { src, tag }] of playing) if (match(ref, tag)) src.stop();
 }
 
 export function stopClipPreview(): void {
@@ -198,6 +193,8 @@ export async function decodeClip(clipId: string, source: SoundboardClipSource): 
   }
 }
 
+export type PlayOutcome = 'started' | 'missing' | 'stopped' | 'failed';
+
 /** Part of a clip, with a fade in ms on each edge (0 leaves that edge alone), for auditioning a trim before it is cut. */
 export interface ClipSlice extends SoundboardTrimRange {
   fadeInMs: number;
@@ -216,10 +213,12 @@ export interface ClipSlice extends SoundboardTrimRange {
  * until it ends, or releases it at once if it never starts (no context, no
  * decodable bytes, or a THROWN failure).
  *
- * Resolves with whether playback actually STARTED: the commonest false is a
- * custom clip whose bytes this device has not synced yet, and that is the one
- * case a caller can still act on (see useSoundboardPlayback's pending-trigger
- * replay).
+ * Resolves with how the play ended: 'started'; 'stopped' (a stop, or a newer
+ * preview, landed while it decoded); 'failed' (no context, or a thrown fetch);
+ * or 'missing' (no bytes, or an undecodable clip). 'missing' is the one a
+ * caller can still act on: a custom clip this device has not synced yet (see
+ * useSoundboardPlayback's held presses). `tag` labels the voice for
+ * `stopClips` (a peer press passes the sender's userId).
  *
  * The throw case is why the whole body is wrapped: `getDecodedClip` returns
  * null for a failed decode but still propagates a rejection from the bytes
@@ -232,7 +231,8 @@ export async function playClip(
   source: SoundboardClipSource,
   preview = false,
   slice?: ClipSlice,
-): Promise<boolean> {
+  tag?: string,
+): Promise<PlayOutcome> {
   if (preview) stopClipPreview();
   const seq = preview ? previewSeq : stops;
   // From the call, not the start: a clip still decoding already holds its voice.
@@ -244,12 +244,16 @@ export async function playClip(
     const ctx = getSharedAudioContext();
     if (!ctx) {
       release();
-      return false;
+      return 'failed';
     }
     const buffer = await getDecodedClip(ctx, clipId, source);
-    if (!buffer || seq !== (preview ? previewSeq : stops)) {
+    if (seq !== (preview ? previewSeq : stops)) {
       release();
-      return false;
+      return 'stopped';
+    }
+    if (!buffer) {
+      release();
+      return 'missing';
     }
 
     const src = ctx.createBufferSource();
@@ -271,14 +275,14 @@ export async function playClip(
       if (activePreview?.src === src) setActivePreview(null);
       // Only if it is still OURS: a restart registers its replacement before
       // this fires, and deleting blindly would drop the live node's entry.
-      if (playing.get(cacheKey) === src) playing.delete(cacheKey);
+      if (playing.get(cacheKey)?.src === src) playing.delete(cacheKey);
       release();
     };
     // Retrigger restarts rather than layering. Stacking four copies of one
     // buffer phases against itself, and it spends the concurrency cap on a
     // sound already playing. `stop()` fires the old node's `onended`, which
     // releases its voice.
-    if (!preview) playing.get(cacheKey)?.stop();
+    if (!preview) playing.get(cacheKey)?.src.stop();
     // `start()` before `set`, never after: a node registered and then failing to
     // start would leave an unstarted node in the map, and `stop()` on one of
     // those throws, which the next press of this clip would swallow, breaking
@@ -286,10 +290,10 @@ export async function playClip(
     if (slice) src.start(0, slice.startMs / 1000, (slice.endMs - slice.startMs) / 1000);
     else src.start();
     if (preview) setActivePreview({ src, clipId });
-    else playing.set(cacheKey, src);
-    return true;
+    else playing.set(cacheKey, { src, tag });
+    return 'started';
   } catch {
     release();
-    return false;
+    return 'failed';
   }
 }

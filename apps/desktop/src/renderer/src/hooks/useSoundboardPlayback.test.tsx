@@ -22,8 +22,8 @@ vi.mock('../lib/floatParticles', () => ({ spawn: spawnFloat }));
  * that knows how the hook counts voices.
  */
 const player = vi.hoisted(() => {
-  /** Each live voice's end, with the clipRef it plays. */
-  const live = new Map<() => void, string>();
+  /** Each live voice's end, with the clipRef it plays and the tag its press carried. */
+  const live = new Map<() => void, { ref: string; tag?: string }>();
   return {
     played: [] as string[],
     missing: new Set<string>(),
@@ -33,27 +33,30 @@ const player = vi.hoisted(() => {
       for (const end of [...live.keys()]) end();
     },
     /** The refs still sounding. */
-    sounding: (): string[] => [...live.values()],
+    sounding: (): string[] => [...live.values()].map((v) => v.ref),
   };
 });
 
 vi.mock('../lib/soundboardPlayer', () => ({
   activeVoices: () => player.live.size,
   clearDecodedCache: vi.fn(),
-  playClip: vi.fn(async (clipId: string, source: string) => {
-    if (player.missing.has(clipId)) return false;
+  playClip: vi.fn(async (clipId: string, source: string, _preview?: boolean, _slice?: unknown, tag?: string) => {
+    if (player.missing.has(clipId)) {
+      const at = player.stops;
+      await Promise.resolve();
+      return player.stops === at ? 'missing' : 'stopped';
+    }
     player.played.push(`${source}:${clipId}`);
     const end = (): void => {
       player.live.delete(end);
     };
-    player.live.set(end, `${source}:${clipId}`);
-    return true;
+    player.live.set(end, { ref: `${source}:${clipId}`, tag });
+    return 'started';
   }),
-  stopClips: vi.fn((match: (ref: string) => boolean = () => true) => {
+  stopClips: vi.fn((match: (ref: string, tag: string | undefined) => boolean = () => true) => {
     player.stops += 1;
-    for (const [end, ref] of [...player.live]) if (match(ref)) end();
+    for (const [end, v] of [...player.live]) if (match(v.ref, v.tag)) end();
   }),
-  stopCount: () => player.stops,
 }));
 
 let cacheAdded: ((hash: string) => void) | null = null;
