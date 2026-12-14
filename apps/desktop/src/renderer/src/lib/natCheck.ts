@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { createModuleStore } from './moduleStore';
 
 export type NatVerdict = 'open' | 'strict' | 'blocked' | 'no-stun';
 
@@ -25,22 +26,13 @@ export function classifyNat(candidates: GatheredCandidate[]): NatVerdict {
   return portsByBase.size > 0 ? 'open' : 'blocked';
 }
 
-let verdict: NatVerdict | null = null;
+const verdict = createModuleStore<NatVerdict | null>(null);
 let running: Promise<NatVerdict> | null = null;
-const listeners = new Set<() => void>();
 
-export function lastNatVerdict(): NatVerdict | null {
-  return verdict;
-}
+export const lastNatVerdict = verdict.read;
 
 export function useNatVerdict(): NatVerdict | null {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    lastNatVerdict,
-  );
+  return useSyncExternalStore(verdict.subscribe, verdict.read);
 }
 
 async function gather(iceServers: RTCIceServer[], Pc: typeof RTCPeerConnection): Promise<NatVerdict> {
@@ -74,8 +66,7 @@ async function gather(iceServers: RTCIceServer[], Pc: typeof RTCPeerConnection):
 export function checkNetwork(iceServers: RTCIceServer[], Pc: typeof RTCPeerConnection = RTCPeerConnection): Promise<NatVerdict> {
   running ??= gather(iceServers, Pc)
     .then((v) => {
-      verdict = v;
-      for (const listener of listeners) listener();
+      verdict.write(v);
       console.info(`[net] network check: ${v}`);
       return v;
     })
@@ -87,6 +78,6 @@ export function checkNetwork(iceServers: RTCIceServer[], Pc: typeof RTCPeerConne
 
 /** Test seam: forget the stored verdict. */
 export function resetNatCheck(): void {
-  verdict = null;
+  verdict.write(null);
   running = null;
 }

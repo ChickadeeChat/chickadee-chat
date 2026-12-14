@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { createModuleStore } from './moduleStore';
 import { emit } from './outbox';
 import { readLocalCapture, stopScreenShare } from './localCapture';
 import type { StageKind } from './stage';
@@ -16,23 +17,12 @@ let intent: StageKind | null = null;
 // change can drop before the answer lands.
 let waiting: StageKind | null = null;
 // Set when our (non-force) claim lost to the current holder.
-let takeover: Takeover | null = null;
-const listeners = new Set<() => void>();
-
-function setTakeover(next: Takeover | null): void {
-  takeover = next;
-  for (const listener of listeners) listener();
-}
+const takeover = createModuleStore<Takeover | null>(null);
 
 export const readStageIntent = (): StageKind | null => intent;
-export const readPendingTakeover = (): Takeover | null => takeover;
+export const readPendingTakeover = takeover.read;
 
-export function subscribePendingTakeover(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+export const subscribePendingTakeover = takeover.subscribe;
 
 export const usePendingTakeover = (): Takeover | null => useSyncExternalStore(subscribePendingTakeover, readPendingTakeover);
 
@@ -52,7 +42,7 @@ export function offerTakeover(holderName: string): void {
   const kind = waiting;
   waiting = null;
   const capture = readLocalCapture();
-  if (kind && (kind === 'screen' ? capture.screen : capture.camera) != null) setTakeover({ kind, holderName });
+  if (kind && (kind === 'screen' ? capture.screen : capture.camera) != null) takeover.write({ kind, holderName });
 }
 
 export const spotlightCamera = (): void => claimStage('camera');
@@ -63,25 +53,25 @@ export function unspotlight(): void {
 }
 
 export function confirmTakeover(): void {
-  if (!takeover) return;
-  const { kind } = takeover;
-  setTakeover(null);
-  claimStage(kind, true);
+  const held = takeover.read();
+  if (!held) return;
+  takeover.write(null);
+  claimStage(held.kind, true);
 }
 
 /** The capture a take-over prompt asks about has ended, so there is nothing left to take the stage with. */
 export function dropTakeover(kind: StageKind): void {
   if (waiting === kind) waiting = null;
-  if (takeover?.kind === kind) setTakeover(null);
+  if (takeover.read()?.kind === kind) takeover.write(null);
 }
 
 export function cancelTakeover(): void {
-  if (takeover?.kind === 'screen' && readLocalCapture().screen != null) stopScreenShare();
-  setTakeover(null);
+  if (takeover.read()?.kind === 'screen' && readLocalCapture().screen != null) stopScreenShare();
+  takeover.write(null);
 }
 
 export function resetStageSlot(): void {
   intent = null;
   waiting = null;
-  setTakeover(null);
+  takeover.write(null);
 }

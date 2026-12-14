@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from 'react';
+import { createModuleStore } from './moduleStore';
 import { setOverlayWidth } from './panelLayout';
 
 /**
@@ -27,7 +28,7 @@ interface Entry {
 }
 
 const stack: Entry[] = [];
-const listeners = new Set<() => void>();
+const open = createModuleStore(false);
 let appliedWidth = 0;
 
 const FOCUSABLE = 'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -80,8 +81,8 @@ function publish(): void {
 function join(entry: Entry): () => void {
   if (stack.length === 0) window.addEventListener('keydown', onKeyDown);
   stack.push(entry);
+  open.write(true);
   publish();
-  for (const l of listeners) l();
   const root = entry.root?.current;
   const opener = document.activeElement;
   // Not off a field the dialog focused itself (autoFocus runs before this layout effect).
@@ -89,8 +90,8 @@ function join(entry: Entry): () => void {
   return () => {
     stack.splice(stack.indexOf(entry), 1);
     if (stack.length === 0) window.removeEventListener('keydown', onKeyDown);
+    open.write(stack.length > 0);
     publish();
-    for (const l of listeners) l();
     // Still attached here: React runs this before it removes the frame. A scrim click leaves the body focused.
     const active = document.activeElement;
     const ownsFocus = !active || active === document.body || !!root?.contains(active);
@@ -116,17 +117,9 @@ export function useOverlay({
 }
 
 /** For handlers: whether any overlay is open right now. */
-export function overlayOpen(): boolean {
-  return stack.length > 0;
-}
+export const overlayOpen = open.read;
 
 /** For render: re-renders only when the stack goes empty or non-empty. */
 export function useOverlayOpen(): boolean {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    overlayOpen,
-  );
+  return useSyncExternalStore(open.subscribe, open.read);
 }

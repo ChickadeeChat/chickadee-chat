@@ -1,6 +1,7 @@
 import type { CustomSfxSlot } from '@chickadee/shared';
 import { getSharedAudioContext } from './audioContext';
 import { loadAndDecodeSlot } from './customSfxPlayer';
+import { createModuleStore } from './moduleStore';
 import { readSetting } from './settings';
 import { SFX_SLOTS, playSfx, setCustomSfxBuffer } from './sfx';
 
@@ -19,25 +20,16 @@ export interface CustomSfxState {
 
 const ERROR_MS = 3000;
 
-let state: CustomSfxState = { slots: [], busy: null, error: null, previewing: null };
+const state = createModuleStore<CustomSfxState>({ slots: [], busy: null, error: null, previewing: null });
 let previewSrc: AudioBufferSourceNode | null = null;
-const listeners = new Set<() => void>();
 let errorTimer: ReturnType<typeof setTimeout> | undefined;
 
-export function readCustomSfx(): CustomSfxState {
-  return state;
-}
+export const readCustomSfx = state.read;
 
-export function subscribeCustomSfx(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+export const subscribeCustomSfx = state.subscribe;
 
 function write(patch: Partial<CustomSfxState>): void {
-  state = { ...state, ...patch };
-  for (const listener of listeners) listener();
+  state.write({ ...state.read(), ...patch });
 }
 
 async function hydrate(slot: CustomSfxSlot): Promise<void> {
@@ -78,15 +70,16 @@ export function chooseCustomSfx(slot: CustomSfxSlot): void {
       return;
     }
     await hydrate(slot);
-    if (!state.slots.includes(slot)) write({ slots: [...state.slots, slot] });
+    const { slots } = state.read();
+    if (!slots.includes(slot)) write({ slots: [...slots, slot] });
   });
 }
 
 export function resetCustomSfx(slot: CustomSfxSlot): void {
-  if (state.previewing === slot) stopCustomSfxPreview();
+  if (state.read().previewing === slot) stopCustomSfxPreview();
   void window.chickadee?.customSfx.reset(slot).then(() => {
     setCustomSfxBuffer(slot, null);
-    write({ slots: state.slots.filter((s) => s !== slot) });
+    write({ slots: state.read().slots.filter((s) => s !== slot) });
   });
 }
 

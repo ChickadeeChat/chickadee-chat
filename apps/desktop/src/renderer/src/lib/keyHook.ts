@@ -1,21 +1,11 @@
 import { useSyncExternalStore } from 'react';
+import { createModuleStore } from './moduleStore';
 
 /** Whether a global binding has no keyboard hook in main, so it fires only while Chickadee is focused: each `set-keybinds` answer. */
-let blocked = false;
-const listeners = new Set<() => void>();
+const blocked = createModuleStore(false);
 
-export function writeKeyHookBlocked(next: boolean): void {
-  if (next === blocked) return;
-  blocked = next;
-  for (const listener of listeners) listener();
-}
+export const writeKeyHookBlocked = blocked.write;
 
 export function useKeyHookBlocked(): boolean {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => blocked,
-  );
+  return useSyncExternalStore(blocked.subscribe, blocked.read);
 }

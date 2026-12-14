@@ -11,6 +11,7 @@ import {
 import { getSharedAudioContext } from './audioContext';
 import { readCurrentRoom, subscribeCurrentRoom } from './currentRoom';
 import { setMicAnalyser } from './micLevel';
+import { createModuleStore } from './moduleStore';
 import { createRnnoiseNode } from './rnnoise';
 import { onSettingChange, readSetting, writeSetting } from './settings';
 import { playCue } from './sfx';
@@ -49,24 +50,16 @@ export interface LocalCapture {
  * and discarded, so nothing opened for a room we left goes live.
  */
 const INITIAL: LocalCapture = { mic: null, micFailed: false, camera: null, screen: null, screenSource: null };
-let state = INITIAL;
+const state = createModuleStore(INITIAL);
 let outbound = NO_OUTBOUND;
-const listeners = new Set<() => void>();
 const outboundListeners = new Set<(out: Outbound) => void>();
 
-export function readLocalCapture(): LocalCapture {
-  return state;
-}
+export const readLocalCapture = state.read;
 
-export function subscribeLocalCapture(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+export const subscribeLocalCapture = state.subscribe;
 
 export function useLocalCapture<T>(select: (capture: LocalCapture) => T, isEqual?: (a: T, b: T) => boolean): T {
-  return useSlice(subscribeLocalCapture, () => state, select, isEqual);
+  return useSlice(state.subscribe, state.read, select, isEqual);
 }
 
 export function readOutbound(): Outbound {
@@ -81,8 +74,7 @@ export function subscribeOutbound(listener: (out: Outbound) => void): () => void
 }
 
 function patch(change: Partial<LocalCapture>): void {
-  state = { ...state, ...change };
-  for (const listener of listeners) listener();
+  state.write({ ...state.read(), ...change });
 }
 
 function setOutbound(change: Partial<Outbound>, force = false): void {
@@ -203,8 +195,9 @@ export function setMicEnabled(on: boolean): void {
     bus.gate.gain.cancelScheduledValues(t);
     bus.gate.gain.setTargetAtTime(on ? 1 : 0, t, 0.004);
   }
-  if (!state.mic) return;
-  if (!bus) for (const track of state.mic.getAudioTracks()) track.enabled = on;
+  const mic = state.read().mic;
+  if (!mic) return;
+  if (!bus) for (const track of mic.getAudioTracks()) track.enabled = on;
   writeTransmitting(on);
 }
 
@@ -214,7 +207,7 @@ function installMic(raw: MediaStream): void {
   const graph = ctx && bus ? createMicProcessingGraph(ctx, raw, readSetting('micVolume'), bus.gate) : null;
   const mic = graph && bus ? bus.stream : raw;
   const oldRaw = rawMic;
-  const oldMic = state.mic;
+  const oldMic = state.read().mic;
   // The shared AudioContext is never closed here; SFX needs it across join/leave cycles.
   sourceNode?.disconnect();
   gainNode?.disconnect();
@@ -243,7 +236,8 @@ function installMic(raw: MediaStream): void {
 function dropMic(): void {
   for (const track of rawMic?.getTracks() ?? []) track.onended = null;
   stopTracks(rawMic);
-  if (state.mic !== rawMic && state.mic !== bus?.stream) stopTracks(state.mic);
+  const mic = state.read().mic;
+  if (mic !== rawMic && mic !== bus?.stream) stopTracks(mic);
   sourceNode?.disconnect();
   gainNode?.disconnect();
   analyserNode?.disconnect();
@@ -254,7 +248,7 @@ function dropMic(): void {
 }
 
 function releaseMic(): void {
-  if (!rawMic && !micPending && !state.micFailed) return;
+  if (!rawMic && !micPending && !state.read().micFailed) return;
   micRequest += 1;
   micPending = null;
   dropMic();
@@ -387,7 +381,7 @@ function startCamera(): void {
       track.contentHint = 'motion';
       // Auto-disable if the camera is unplugged or revoked.
       track.onended = () => {
-        if (state.camera === stream) stopCamera();
+        if (state.read().camera === stream) stopCamera();
       };
       openedCameraId = deviceId;
       setOutbound({ camera: stream });
@@ -397,7 +391,7 @@ function startCamera(): void {
       if (req !== cameraRequest) return;
       cameraOpening = false;
       // A restart's new camera failed, and the old one is stopped already: now it goes off for real.
-      if (state.camera) stopCamera();
+      if (state.read().camera) stopCamera();
       console.error('camera getUserMedia failed', err);
       showToast('Could not start the camera.', { icon: CameraOff });
     });
@@ -406,7 +400,7 @@ function startCamera(): void {
 export function stopCamera(): void {
   cameraRequest += 1;
   cameraOpening = false;
-  const camera = state.camera;
+  const camera = state.read().camera;
   if (!camera) return;
   setOutbound({ camera: null });
   stopTracks(camera);
@@ -415,7 +409,7 @@ export function stopCamera(): void {
 
 /** A press while the camera is opening cancels it. The cue follows the press, so a device restart stays silent; out of a room a press starts nothing and plays nothing. */
 export function toggleCamera(): void {
-  if (state.camera || cameraOpening) {
+  if (state.read().camera || cameraOpening) {
     stopCamera();
     playCue('camera-off');
   } else if (readCurrentRoom() !== null) {
@@ -429,8 +423,8 @@ export function toggleCamera(): void {
 // the stale fallback, which persists '', cannot restart it twice. The old tracks stop without
 // publishing a null between: the stage reads a camera gone null as turned off, and would release it.
 onSettingChange('cameraDeviceId', (id) => {
-  if (clearingStalePin || !(cameraOpening || (state.camera && id !== openedCameraId))) return;
-  if (state.camera) stopTracks(state.camera);
+  if (clearingStalePin || !(cameraOpening || (state.read().camera && id !== openedCameraId))) return;
+  if (state.read().camera) stopTracks(state.read().camera);
   startCamera();
 });
 
@@ -463,7 +457,7 @@ function stopScreenAudio(): void {
 
 export function stopScreenShare(): void {
   screenRequest += 1;
-  const screen = state.screen;
+  const screen = state.read().screen;
   if (!screen) return;
   setOutbound({ screen: null });
   stopTracks(screen);
@@ -517,7 +511,7 @@ export function startScreenShare(sourceId: string, withAudio: boolean): void {
       }
 
       const screenVideoTrack = screen.getVideoTracks()[0];
-      const prev = state.screen;
+      const prev = state.read().screen;
       const keepAudio = audioMode === 'process' ? screenAudio : null;
       const wire = (screenWire ??= new MediaStream());
       for (const track of wire.getTracks()) if (track !== keepAudio?.generator) wire.removeTrack(track);
@@ -582,7 +576,7 @@ export function startScreenShare(sourceId: string, withAudio: boolean): void {
     } catch (err) {
       console.error('screen share failed', err);
       // A failed switch ends the share: main already dropped the old window's audio.
-      if (state.screen) stopScreenShare();
+      if (state.read().screen) stopScreenShare();
       showToast('Could not start screen share.', { icon: MonitorX });
       void window.chickadee?.stopScreenAudioCapture?.();
     } finally {
@@ -614,6 +608,6 @@ export function resetLocalCapture(): void {
   bus = null;
   screenWire = null;
   screenStarting = false;
-  state = INITIAL;
+  state.write(INITIAL);
   outbound = NO_OUTBOUND;
 }

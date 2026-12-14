@@ -1,4 +1,5 @@
-import { shareHost, type ShareHost } from './sharedFolderPolicy';
+import { createModuleStore } from './moduleStore';
+import { shareHost } from './sharedFolderPolicy';
 
 const OFF = shareHost({
   enabled: false,
@@ -15,25 +16,13 @@ const OFF = shareHost({
  * serve's authorization, the sidebar label and Settings. useSharedFolderHost is
  * the only writer, so no consumer assembles the audience on its own.
  */
-let host = OFF;
-const listeners = new Set<() => void>();
+const host = createModuleStore(OFF);
 
-export function readShareHost(): ShareHost {
-  return host;
-}
+export const readShareHost = host.read;
 
-export function subscribeShareHost(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+export const subscribeShareHost = host.subscribe;
 
-export function writeShareHost(next: ShareHost): void {
-  if (next === host) return;
-  host = next;
-  for (const listener of listeners) listener();
-}
+export const writeShareHost = host.write;
 
 /** Module state outlives a test, so a test that touches it starts from here. */
 export function resetShareHost(): void {

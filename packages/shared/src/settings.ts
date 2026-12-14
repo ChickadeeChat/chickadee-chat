@@ -693,11 +693,14 @@ type SettingRow<K extends keyof PersistedSettings> = {
   (K extends ArraySettingKey
     ? {
         /**
-         * What its entries must be: Load and Import keep only `'string'` entries of a string list, and leave a
-         * `'sanitized'` list to its own sanitizer. The positional soundboard lists are `'sanitized'` because dropping a
-         * bad slot would shift every later binding onto another clip; their per-slot normalizers fix each slot in place.
+         * What its entries must be: `'string'` keeps only a string list's strings; a function is that list's sanitizer,
+         * which Load, every Save and Import all run, since every reader trusts the stored list. `'positional'` marks the
+         * soundboard lists, normalized per slot at read, because dropping a bad slot would shift every later binding
+         * onto another clip.
          */
-        entries: PersistedSettings[K] extends readonly string[] ? 'string' | 'sanitized' : 'sanitized';
+        entries: PersistedSettings[K] extends readonly string[]
+          ? 'string' | 'positional'
+          : 'positional' | ((entries: unknown[]) => PersistedSettings[K]);
       }
     : unknown);
 
@@ -710,8 +713,8 @@ const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
   userId: { default: '', reset: 'preserve', export: 'skip', report: 'omit' },
   identitySeed: { default: '', reset: 'preserve', export: 'skip', report: 'omit' },
   displayName: { default: '', reset: 'preserve', export: 'export', report: 'omit' },
-  spaces: { default: [], reset: 'preserve', export: 'export', report: summarizeSpaces, entries: 'sanitized' },
-  movedFromSpaces: { default: [], reset: 'preserve', export: 'export', report: 'count', entries: 'sanitized' },
+  spaces: { default: [], reset: 'preserve', export: 'export', report: summarizeSpaces, entries: wellFormedSpaces },
+  movedFromSpaces: { default: [], reset: 'preserve', export: 'export', report: 'count', entries: sanitizeMovedMarks },
   activeSpaceId: { default: null, reset: 'preserve', export: 'skip', report: 'omit' },
   hostPort: { default: 0, reset: 'preserve', export: 'skip', report: 'include', range: [0, 65_535] },
   hostPortMapping: { default: true, reset: 'reset', export: 'export', report: 'include' },
@@ -779,7 +782,7 @@ const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
   playingSharedWindow: { default: true, reset: 'reset', export: 'export', report: 'include' },
   playingAutoDetect: { default: false, reset: 'reset', export: 'export', report: 'include' },
   // Matched on the exe's file name, so a list restored on another PC still finds its games.
-  playingGames: { default: [], reset: 'preserve', export: 'export', report: 'count', entries: 'sanitized' },
+  playingGames: { default: [], reset: 'preserve', export: 'export', report: 'count', entries: sanitizePlayingGames },
   notGames: { default: [], reset: 'preserve', export: 'export', report: 'count', entries: 'string' },
   micVolume: { default: 1.0, reset: 'reset', export: 'export', report: 'include', range: [0, 2] },
   outputVolume: { default: 1.0, reset: 'reset', export: 'export', report: 'include', range: [0, 2] },
@@ -900,7 +903,7 @@ const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
   hideSpaceBanner: { default: false, reset: 'reset', export: 'export', report: 'include' },
   alwaysShowSharedFolderButton: { default: true, reset: 'reset', export: 'export', report: 'include' },
   customEmojis: { default: [], reset: 'preserve', export: 'export', report: 'count', entries: 'string' },
-  pronunciations: { default: [], reset: 'preserve', export: 'export', report: 'count', entries: 'sanitized' },
+  pronunciations: { default: [], reset: 'preserve', export: 'export', report: 'count', entries: sanitizePronunciations },
   quickReactions: { default: [...DEFAULT_QUICK_REACTIONS], reset: 'reset', export: 'export', report: 'include', entries: 'string' },
   sharedEmojis: {
     default: 'off', reset: 'reset', export: 'export', report: 'include',
@@ -909,7 +912,7 @@ const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
   reactionsEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
   reactionsButtonEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
   autoAcceptEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
-  autoAcceptUsers: { default: [], reset: 'preserve', export: 'export', report: 'count', entries: 'sanitized' },
+  autoAcceptUsers: { default: [], reset: 'preserve', export: 'export', report: 'count', entries: sanitizePersonList },
   downloadDirectory: { default: '', reset: 'reset', export: 'skip', report: 'omit' },
   incomingFiles: {
     default: 'everyone', reset: 'reset', export: 'export', report: 'include',
@@ -925,7 +928,7 @@ const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
   sharedFolderPath: { default: '', reset: 'reset', export: 'skip', report: 'omit' },
   sharedFolderIncludeHidden: { default: false, reset: 'reset', export: 'export', report: 'include' },
   sharedFolderSpaces: { default: {}, reset: 'reset', export: 'skip', report: 'omit' },
-  trustedFolderViewers: { default: [], reset: 'preserve', export: 'export', report: 'count', entries: 'sanitized' },
+  trustedFolderViewers: { default: [], reset: 'preserve', export: 'export', report: 'count', entries: sanitizePersonList },
   notifySharedFolder: { default: false, reset: 'reset', export: 'export', report: 'include' },
   soundboardEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
   soundboardVolume: { default: 0.5, reset: 'reset', export: 'export', report: 'include', range: [0, 1] },
@@ -933,7 +936,7 @@ const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
   soundboardButtonEnabled: { default: true, reset: 'reset', export: 'export', report: 'include' },
   soundboardPanelVisible: { default: false, reset: 'reset', export: 'skip', report: 'omit' },
   soundboardPanelWidth: { default: PANEL_DEFAULT_WIDTH, reset: 'reset', export: 'export', report: 'include', range: PANEL_WIDTH_RANGE },
-  panelLayout: { default: DEFAULT_PANEL_LAYOUT, reset: 'reset', export: 'export', report: 'include', entries: 'sanitized' },
+  panelLayout: { default: DEFAULT_PANEL_LAYOUT, reset: 'reset', export: 'export', report: 'include', entries: sanitizePanelLayout },
   sidebarSide: { default: 'left', reset: 'reset', export: 'export', report: 'include', options: { left: true, right: true } },
   sidebarDensity: { default: 'comfortable', reset: 'reset', export: 'export', report: 'include', options: { comfortable: true, dense: true } },
   controlBarSide: { default: 'bottom', reset: 'reset', export: 'export', report: 'include', options: { bottom: true, top: true } },
@@ -955,11 +958,11 @@ const SETTINGS: { [K in keyof PersistedSettings]-?: SettingRow<K> } = {
     options: { off: true, icon: true, label: true },
   },
   soundboardColorSource: { default: 'clip', reset: 'reset', export: 'export', report: 'include', options: { clip: true, position: true } },
-  soundboardHotkeys: { default: [], reset: 'reset', export: 'export', report: 'include', entries: 'sanitized' },
-  soundboardMidiNotes: { default: [], reset: 'reset', export: 'export', report: 'include', entries: 'sanitized' },
+  soundboardHotkeys: { default: [], reset: 'reset', export: 'export', report: 'include', entries: 'positional' },
+  soundboardMidiNotes: { default: [], reset: 'reset', export: 'export', report: 'include', entries: 'positional' },
   soundboardGroupHotkeys: { default: {}, reset: 'reset', export: 'export', report: 'count' },
   soundboardGroupMidiNotes: { default: {}, reset: 'reset', export: 'export', report: 'count' },
-  soundboardPositionColors: { default: [], reset: 'reset', export: 'export', report: 'include', entries: 'sanitized' },
+  soundboardPositionColors: { default: [], reset: 'reset', export: 'export', report: 'include', entries: 'positional' },
   soundboardHotkeysGlobal: { default: true, reset: 'reset', export: 'export', report: 'include' },
   soundboardCollapsedGroups: { default: [], reset: 'reset', export: 'skip', report: 'omit', entries: 'string' },
   pronunciationsUngroupedCollapsed: { default: false, reset: 'reset', export: 'skip', report: 'omit' },
@@ -1001,7 +1004,9 @@ export const SETTING_OPTIONS = settingColumn<{ [K in OptionSettingKey]: Record<P
 export const SETTING_RANGES = settingColumn<{ [K in NumberSettingKey]: readonly [min: number, max: number] }>('range');
 
 export const SETTING_ARRAY_ENTRIES = settingColumn<{
-  [K in ArraySettingKey]: PersistedSettings[K] extends readonly string[] ? 'string' | 'sanitized' : 'sanitized';
+  [K in ArraySettingKey]: PersistedSettings[K] extends readonly string[]
+    ? 'string' | 'positional'
+    : 'positional' | ((entries: unknown[]) => PersistedSettings[K]);
 }>('entries');
 
 /** The patch a "Reset to defaults" applies: every `reset` key at its default. */
@@ -1126,16 +1131,16 @@ export function readIdentityBackup(raw: unknown): IdentityBackup | null {
 /**
  * The value to store under `key`, or undefined when it may not be stored: the type of its schema default
  * `reference` (a null default allows null or a string) and, for a union setting, one of its `SETTING_OPTIONS`;
- * for a numeric one, within its `SETTING_RANGES`; for a list, only the entries its `SETTING_ARRAY_ENTRIES` keeps.
+ * for a numeric one, within its `SETTING_RANGES`; for a list, what its `SETTING_ARRAY_ENTRIES` row keeps: its sanitizer's
+ * result, only the strings of a `'string'` list, or a `'positional'` list whole.
  */
 export function sameShape(value: unknown, reference: unknown, key: keyof PersistedSettings): unknown {
   if (reference === null) return value === null || typeof value === 'string' ? value : undefined;
   if (Array.isArray(reference)) {
     if (!Array.isArray(value)) return undefined;
-    if (key === 'pronunciations') return sanitizePronunciations(value);
-    if (key === 'playingGames') return sanitizePlayingGames(value);
-    if (key === 'movedFromSpaces') return sanitizeMovedMarks(value);
-    return SETTING_ARRAY_ENTRIES[key as ArraySettingKey] === 'string' ? value.filter((e) => typeof e === 'string') : value;
+    const entries = SETTING_ARRAY_ENTRIES[key as ArraySettingKey] as 'string' | 'positional' | ((entries: unknown[]) => unknown);
+    if (typeof entries === 'function') return entries(value);
+    return entries === 'string' ? value.filter((e) => typeof e === 'string') : value;
   }
   if (value === null || typeof value !== typeof reference) return undefined;
   const range: readonly [number, number] | undefined = (SETTING_RANGES as Partial<Record<keyof PersistedSettings, readonly [number, number]>>)[key];
@@ -1192,14 +1197,23 @@ function importedSpace(sp: SpaceInfo): SpaceInfo {
   };
 }
 
+/** The Space records a list may hold: an object with a name and an id that is its own sanitized form. Records are kept whole, since load must keep local state. */
+function wellFormedSpaces(entries: unknown[]): SpaceInfo[] {
+  return entries.filter(
+    (sp): sp is SpaceInfo =>
+      typeof sp === 'object' && sp !== null && typeof (sp as SpaceInfo).name === 'string' &&
+      typeof (sp as SpaceInfo).id === 'string' && (sp as SpaceInfo).id !== '' && sanitizeSpaceOrRoomId((sp as SpaceInfo).id) === (sp as SpaceInfo).id,
+  );
+}
+
 /**
  * The settings a backup file carries, or null when it is not one. Validated per
  * key against the schema defaults so one bad entry drops alone rather than
  * rejecting the file (the `normalizeManifestEntry` rule), and re-filtered by the
  * export policy so a hand-edited file can't smuggle in a `userId` or a device
  * id. Tokens are stripped again on the way in: a foreign token is never trusted.
- * The display name, avatar, accents and the two trusted-people lists pass the
- * rules the wire's copies pass, since every reader trusts them unchecked.
+ * The display name, avatar and accents pass the rules the wire's
+ * copies pass, since every reader trusts them unchecked.
  */
 export function readSettingsBackup(raw: unknown): Partial<PersistedSettings> | null {
   if (typeof raw !== 'object' || raw === null || isNewerBackup(raw)) return null;
@@ -1224,9 +1238,6 @@ export function readSettingsBackup(raw: unknown): Partial<PersistedSettings> | n
   if (out.avatarDataUrl !== undefined) out.avatarDataUrl = sanitizeAvatarDataUrl(out.avatarDataUrl);
   if (out.accentColor !== undefined) out.accentColor = sanitizeAccentColor(out.accentColor);
   if (out.uiAccentColor !== undefined) out.uiAccentColor = sanitizeAccentColor(out.uiAccentColor);
-  if (out.panelLayout) out.panelLayout = sanitizePanelLayout(out.panelLayout);
-  if (out.autoAcceptUsers) out.autoAcceptUsers = sanitizePersonList(out.autoAcceptUsers);
-  if (out.trustedFolderViewers) out.trustedFolderViewers = sanitizePersonList(out.trustedFolderViewers);
   // The deadline travels only with the status it ends: without it a timed status would never end.
   delete out.customStatusExpiresAt;
   if (out.customStatusText !== undefined || out.customStatusEmoji !== undefined) {
@@ -1238,15 +1249,7 @@ export function readSettingsBackup(raw: unknown): Partial<PersistedSettings> | n
       out.customStatusExpiresAt = expiresAt;
     }
   }
-  if (out.spaces) {
-    out.spaces = out.spaces
-      .filter(
-        (sp): sp is SpaceInfo =>
-          typeof sp === 'object' && sp !== null && typeof sp.name === 'string' &&
-          typeof sp.id === 'string' && sp.id !== '' && sanitizeSpaceOrRoomId(sp.id) === sp.id,
-      )
-      .map(importedSpace);
-  }
+  if (out.spaces) out.spaces = out.spaces.map(importedSpace);
   return out;
 }
 

@@ -8,6 +8,7 @@ import type {
 } from '@chickadee/shared';
 import { MAX_ACTIVE_SOUNDBOARD_CLIPS, activeClips, groupShareState } from '@chickadee/shared';
 import { readOpenModal } from './modals';
+import { createModuleStore, sameFields } from './moduleStore';
 import { readSetting, writeSettings } from './settings';
 import { normalizeGroupHotkeys, normalizeGroupMidiNotes, positionsByHash } from './soundboardPositions';
 import { showToast } from './toasts';
@@ -42,14 +43,14 @@ export interface SoundboardLibraryStatus {
   notice: SoundboardLibraryNotice | null;
 }
 
-let library: SoundboardLibraryView = { clips: [], groups: [], active: [], positions: new Map() };
-let status: SoundboardLibraryStatus = { adding: false, addError: null, notice: null };
-const listeners = new Set<() => void>();
+const soundboardLibrary = createModuleStore<{ library: SoundboardLibraryView; status: SoundboardLibraryStatus }>(
+  {
+    library: { clips: [], groups: [], active: [], positions: new Map() },
+    status: { adding: false, addError: null, notice: null },
+  },
+  sameFields,
+);
 let connected = false;
-
-function notify(): void {
-  for (const listener of listeners) listener();
-}
 
 /**
  * A group's key, pad and collapsed state are settings keyed by its id, so they
@@ -74,12 +75,11 @@ function forgetGroups(gone: ReadonlySet<string>): void {
 }
 
 function receive(next: SoundboardLibrary): void {
-  const gone = new Set(library.groups.map((g) => g.id));
+  const gone = new Set(readSoundboardLibrary().groups.map((g) => g.id));
   for (const g of next.groups) gone.delete(g.id);
   if (gone.size > 0) forgetGroups(gone);
   const active = activeClips(next.clips, next.groups);
-  library = { ...next, active, positions: positionsByHash(active) };
-  notify();
+  soundboardLibrary.write({ ...soundboardLibrary.read(), library: { ...next, active, positions: positionsByHash(active) } });
 }
 
 /** Listed once when the first reader subscribes, then kept current by every commit main pushes. */
@@ -93,23 +93,20 @@ function connect(): void {
 
 export function subscribeSoundboardLibrary(listener: () => void): () => void {
   connect();
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+  return soundboardLibrary.subscribe(listener);
 }
 
 export function readSoundboardLibrary(): SoundboardLibraryView {
-  return library;
+  return soundboardLibrary.read().library;
 }
 
 export function readSoundboardLibraryStatus(): SoundboardLibraryStatus {
-  return status;
+  return soundboardLibrary.read().status;
 }
 
 function setStatus(patch: Partial<SoundboardLibraryStatus>): void {
-  status = { ...status, ...patch };
-  notify();
+  const s = soundboardLibrary.read();
+  soundboardLibrary.write({ ...s, status: { ...s.status, ...patch } });
 }
 
 const NOTICE_MS = 3000;
@@ -123,7 +120,7 @@ function flash(notice: SoundboardLibraryNotice): void {
 }
 
 export function clearAddError(): void {
-  if (status.addError) setStatus({ addError: null });
+  if (readSoundboardLibraryStatus().addError) setStatus({ addError: null });
 }
 
 /** Asks main for nothing while the soundboard is off, and reports whatever `noticeFor` makes of the answer. */
@@ -185,7 +182,7 @@ export const renameClip = (hash: string, name: string): void =>
 
 /** One clip's row, or the group row when several were set at once. */
 function appearanceAnchor(hashes: readonly string[]): string | undefined {
-  return hashes.length === 1 ? hashes[0] : library.clips.find((c) => c.hash === hashes[0])?.groupId;
+  return hashes.length === 1 ? hashes[0] : readSoundboardLibrary().clips.find((c) => c.hash === hashes[0])?.groupId;
 }
 
 export const setClipIcon = (hashes: readonly string[], icon: SoundboardIconName | null): void =>
@@ -205,11 +202,11 @@ export function groupToggleTurnsOn(state: GroupShareState): boolean {
 }
 
 export function toggleGroup(id: string): void {
-  setGroupShared(id, groupToggleTurnsOn(groupShareState(library.clips, id)));
+  setGroupShared(id, groupToggleTurnsOn(groupShareState(readSoundboardLibrary().clips, id)));
 }
 
 /** The top bank the panel currently shows: the first group holding an active clip, or undefined for main's first group. */
-export function panelAddTarget(lib: SoundboardLibrary = library): string | undefined {
+export function panelAddTarget(lib: SoundboardLibrary = readSoundboardLibrary()): string | undefined {
   return lib.groups.find((g) => lib.clips.some((c) => c.groupId === g.id && c.shared))?.id;
 }
 
@@ -218,7 +215,7 @@ function ingest(
   activate: boolean | undefined,
   pick: () => Promise<{ errors: string[]; capped: number }> | undefined,
 ): void {
-  if (!readSetting('soundboardEnabled') || !readSetting('soundboardCustomEnabled') || status.adding) return;
+  if (!readSetting('soundboardEnabled') || !readSetting('soundboardCustomEnabled') || readSoundboardLibraryStatus().adding) return;
   const picking = pick();
   if (!picking) return;
   setStatus({ adding: true, addError: null });

@@ -2,6 +2,7 @@ import { clampGameName, type Playing } from '@chickadee/shared';
 import type { PlayingScan, Program } from '../../../ipc/channels';
 import { useSlice } from '../hooks/useSlice';
 import { readLocalCapture, subscribeLocalCapture } from './localCapture';
+import { createModuleStore } from './moduleStore';
 import { detect, mayName, pickPlaying, type Detection } from './playingLogic';
 import { readPresence, subscribePresence } from './presence';
 import { onSettingChange, readSetting } from './settings';
@@ -17,8 +18,10 @@ export interface PlayingState {
 
 const SCAN_MS = 15_000;
 
-let state: PlayingState = { playing: null, detected: null };
-const listeners = new Set<() => void>();
+const state = createModuleStore<PlayingState>(
+  { playing: null, detected: null },
+  (a, b) => a.playing?.name === b.playing?.name && a.playing?.leads === b.playing?.leads && a.detected === b.detected,
+);
 let scan: PlayingScan | null = null;
 let detection: Detection = { streak: null, detected: null };
 let timer: ReturnType<typeof setInterval> | undefined;
@@ -27,23 +30,12 @@ let shared: { sourceId: string; program?: Program | null } | null = null;
 let shareSource: string | null = null;
 let connected = false;
 
-export const readPlaying = (): PlayingState => state;
+export const readPlaying = state.read;
 
-export function subscribePlaying(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+export const subscribePlaying = state.subscribe;
 
 export function usePlaying<T>(select: (state: PlayingState) => T): T {
   return useSlice(subscribePlaying, readPlaying, select);
-}
-
-function set(next: PlayingState): void {
-  if (next.playing?.name === state.playing?.name && next.playing?.leads === state.playing?.leads && next.detected === state.detected) return;
-  state = next;
-  for (const listener of listeners) listener();
 }
 
 function sources(): { games: boolean; share: boolean; auto: boolean } {
@@ -64,8 +56,9 @@ function apply(): void {
   const name = clampGameName(
     pickPlaying({ shared: program, scan, games: games ? readSetting('playingGames') : [], detected: detection.detected }) ?? '',
   );
-  const playing = name ? { name, leads: state.playing?.name === name ? state.playing.leads : true } : null;
-  set({ playing, detected: detection.detected });
+  const last = state.read().playing;
+  const playing = name ? { name, leads: last?.name === name ? last.leads : true } : null;
+  state.write({ playing, detected: detection.detected });
 }
 
 async function tick(): Promise<void> {
@@ -107,7 +100,8 @@ for (const key of ['playingStatus', 'playingAddedGames', 'playingSharedWindow', 
 // The custom status just set is newer than the game.
 for (const key of ['customStatusEmoji', 'customStatusText'] as const) {
   onSettingChange(key, () => {
-    if (state.playing?.leads) set({ ...state, playing: { ...state.playing, leads: false } });
+    const now = state.read();
+    if (now.playing?.leads) state.write({ ...now, playing: { ...now.playing, leads: false } });
   });
 }
 

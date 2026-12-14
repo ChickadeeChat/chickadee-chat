@@ -1,6 +1,7 @@
 import type { UpdateSnapshot } from '../../../ipc/channels';
 import { readCurrentRoom, subscribeCurrentRoom } from './currentRoom';
 import { openModal } from './modals';
+import { createModuleStore, sameFields } from './moduleStore';
 
 export type UpdateStatus = 'idle' | UpdateSnapshot['status'];
 
@@ -17,46 +18,33 @@ const IDLE_STATE: AppUpdateState = {
   releaseNotes: null,
 };
 
-let state: AppUpdateState = IDLE_STATE;
-let view: CardView = 'auto';
+const appUpdate = createModuleStore<{ state: AppUpdateState; view: CardView }>({ state: IDLE_STATE, view: 'auto' }, sameFields);
 let pushed = false;
-const listeners = new Set<() => void>();
 
 export function readAppUpdate(): AppUpdateState {
-  return state;
+  return appUpdate.read().state;
 }
 
 export function readUpdateView(): CardView {
-  return view;
+  return appUpdate.read().view;
 }
 
-export function subscribeAppUpdate(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function emit(): void {
-  for (const listener of listeners) listener();
-}
+export const subscribeAppUpdate = appUpdate.subscribe;
 
 function setSnapshot(snapshot: AppUpdateState, fromPush: boolean): void {
-  state = snapshot;
-  if (fromPush && snapshot.status === 'available') view = 'auto';
-  emit();
+  const view = fromPush && snapshot.status === 'available' ? 'auto' : appUpdate.read().view;
+  appUpdate.write({ state: snapshot, view });
   downloadOutsideRoom();
 }
 
 function setView(next: CardView): void {
-  if (next === view) return;
-  view = next;
-  emit();
+  appUpdate.write({ ...appUpdate.read(), view: next });
 }
 
 // Never in a room: an Electron bump is ~110 MB against the call's downlink. Main refuses a second ask while one runs.
 function downloadOutsideRoom(): void {
-  if (state.status === 'available' && !state.error && readCurrentRoom() === null) download();
+  const { status, error } = readAppUpdate();
+  if (status === 'available' && !error && readCurrentRoom() === null) download();
 }
 
 /** Starts the download now, in a call too. */
@@ -84,7 +72,7 @@ export function show(): void {
 
 /** Installs a downloaded update, else opens About and checks. */
 export function update(): void {
-  if (state.status === 'downloaded') {
+  if (readAppUpdate().status === 'downloaded') {
     install();
     return;
   }
@@ -93,7 +81,7 @@ export function update(): void {
 }
 
 subscribeCurrentRoom(() => {
-  if (view === 'summoned') setView('auto');
+  if (readUpdateView() === 'summoned') setView('auto');
   downloadOutsideRoom();
 });
 

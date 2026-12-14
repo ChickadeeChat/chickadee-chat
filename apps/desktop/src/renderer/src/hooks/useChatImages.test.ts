@@ -211,6 +211,23 @@ describe('chat images: pulling', () => {
     await land(await connect(m, 'peer-a', requestId));
     expect(m.hook.result.current.stateFor('h1')).toBe('ready');
   });
+
+  it('drops a cache probe answered after a Clear, so a cleared image never reads ready', async () => {
+    let cleared = (): void => {};
+    chatImages.storage.onCleared.mockImplementation((listener: () => void) => {
+      cleared = listener;
+      return () => {};
+    });
+    let answer = (_found: boolean[]): void => {};
+    chatImages.hasMany.mockImplementation(() => new Promise<boolean[]>((resolve) => (answer = resolve)));
+    const m = mount({ mode: 'manual' });
+
+    act(() => m.hook.result.current.probe([image('h1')]));
+    act(() => cleared());
+    answer([true]);
+    await flush();
+    expect(m.hook.result.current.stateFor('h1')).toBe('manual');
+  });
 });
 
 describe('chat images: serving', () => {

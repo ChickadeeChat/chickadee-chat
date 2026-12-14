@@ -1,4 +1,5 @@
-import { cantConnect, readPresence, sameFields, subscribePresence, type CantConnect } from '../lib/presence';
+import { sameFields } from '../lib/moduleStore';
+import { cantConnect, readPresence, subscribePresence, type CantConnect } from '../lib/presence';
 import type { SignalingState } from './useSignaling';
 import { useSlice } from './useSlice';
 

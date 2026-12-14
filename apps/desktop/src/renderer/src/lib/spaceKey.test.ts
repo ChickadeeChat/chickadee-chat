@@ -31,7 +31,7 @@ beforeAll(async () => {
     settings: { userId: 'u-test' },
     saveSettings,
     writeClipboard,
-    localSignaling: { status: async () => hostNow, onStatus: (listener: typeof pushHost) => { pushHost = listener; return () => {}; }, claimServedRecords: async () => [], onServedSnapshots: () => () => {} },
+    localSignaling: { status: async () => hostNow, onStatus: (listener: typeof pushHost) => { pushHost = listener; return () => {}; } },
   } satisfies BridgeStub as unknown as typeof window.chickadee;
   ({ enterInviteCode, adoptSpaceKey, awaitingVouch, lacksSpaceKey, parseInviteCode, inviteCode, copyInviteCode, activeSpaceKey, onActiveSpaceKey } = await import('./spaceKey'));
   ({ readSetting, writeSettings } = await import('./settings'));

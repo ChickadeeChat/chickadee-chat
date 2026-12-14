@@ -2,6 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { sanitizePanelLayout } from '@chickadee/shared';
 import { isIdentityPair, mintIdentity } from './identityLogic';
 import { isHostTls, mintHostTls } from './hostTlsLogic';
 
@@ -217,6 +218,21 @@ describe('the settings writer', () => {
     const save = { theme: 'neon', vadReleaseMs: 50, chatPanelWidth: '300', retiredSetting: 1, quickReactions: ['a', 7], sfxVolume: 0.5 };
     expect(knownSettings(save)).toStrictEqual({ quickReactions: ['a'], sfxVolume: 0.5 });
     expect(knownSettings(null)).toStrictEqual({});
+  });
+
+  it('runs each object list through its sanitizer, so a junk entry never loads raw', async () => {
+    const { knownSettings } = await setup({ ...ME });
+    const space = { id: 'sp', name: 'Sp', rooms: [], pending: ['name'], roomsRev: 4 };
+    const out = knownSettings({
+      autoAcceptUsers: [null, { userId: 'a', displayName: 'A' }],
+      trustedFolderViewers: [42],
+      panelLayout: [null],
+      spaces: [null, space],
+    });
+    expect(out.autoAcceptUsers).toStrictEqual([{ userId: 'a', displayName: 'A' }]);
+    expect(out.trustedFolderViewers).toStrictEqual([]);
+    expect(out.panelLayout).toStrictEqual(sanitizePanelLayout([]));
+    expect(out.spaces).toStrictEqual([space]);
   });
 });
 

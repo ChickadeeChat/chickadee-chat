@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { NonMirrorMessage, ServerMessage, SoundboardIconName } from '@chickadee/shared';
 import { createTriggerGate, type RestListener, type TriggerConditions } from '../lib/soundboardTriggers';
-import { activeVoices, clearDecodedCache, playClip, stopClips, stopCount, type SoundboardClipSource } from '../lib/soundboardPlayer';
+import { activeVoices, clearDecodedCache, playClip, stopClips, type SoundboardClipSource } from '../lib/soundboardPlayer';
 import { clipRef } from '../lib/soundboardRefs';
 import { noteRecentClip } from '../lib/soundboardRecents';
 import { STOP_COLOR, STOP_GLYPH, clipIcon, pickNoteGlyph } from '../lib/floatReactions';
@@ -88,8 +88,6 @@ function pressIcon(source: SoundboardClipSource, clipId: string, fromPeerId: str
 export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardPlayback {
   const { subscribe, send, enabled, customEnabled, roomOff, selfColor } = args;
   const [gate] = useState(createTriggerGate);
-  /** The userId behind each clipRef's latest peer press, so muting that peer can silence it. */
-  const [pressedBy] = useState(() => new Map<string, string>());
   // Read at press time, so the subscriptions below never re-subscribe on a setting change.
   const argsRef = useRef(args);
   argsRef.current = args;
@@ -121,10 +119,7 @@ export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardP
     if (!customEnabled) stopClips((ref) => ref.startsWith(clipRef('custom', '')));
   }, [customEnabled]);
 
-  useEffect(
-    () => onSettingChange('soundboardMutedUsers', (muted) => stopClips((ref) => muted.includes(pressedBy.get(ref) ?? ''))),
-    [pressedBy],
-  );
+  useEffect(() => onSettingChange('soundboardMutedUsers', (muted) => stopClips((_, tag) => !!tag && muted.includes(tag))), []);
 
   // A moderator switching the room's soundboard off silences it for the room, which the server enforces only for new presses.
   useEffect(() => {
@@ -168,14 +163,11 @@ export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardP
       // is no worse than keying the sender's bucket on it throughout.
       const fromUserId = readPresence().peers.find((p) => p.id === from)?.userId ?? from;
       if (!gate.inbound(source, clipId, fromUserId, conditionsOf(argsRef.current), Date.now())) return;
-      pressedBy.set(clipRef(source, clipId), fromUserId);
-      const stops = stopCount();
-      void playClip(clipId, source).then((played) => {
+      void playClip(clipId, source, false, undefined, fromUserId).then((outcome) => {
         // Sync is a background pull, so a peer can fire a clip before this
         // device holds it. Hold the press for its bytes rather than dropping
         // it: the note has already spawned, so silence here reads as broken.
-        // Unless a stop landed meanwhile: it silenced this press too.
-        if (!played && source === 'custom' && stopCount() === stops) gate.hold(clipId, from, fromUserId, Date.now());
+        if (outcome === 'missing' && source === 'custom') gate.hold(clipId, from, fromUserId, Date.now());
       });
       spawnNoteFor(from, source, clipId);
     });
@@ -188,8 +180,7 @@ export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardP
     return window.chickadee?.soundboard.cache.onAdded((hash) => {
       const press = gate.replay(hash, conditionsOf(argsRef.current), Date.now());
       if (!press) return;
-      pressedBy.set(clipRef('custom', hash), press.fromUserId);
-      void playClip(hash, 'custom');
+      void playClip(hash, 'custom', false, undefined, press.fromUserId);
       spawnNoteFor(press.fromPeerId, 'custom', hash);
     });
   }, [gate, spawnNoteFor]);
@@ -197,7 +188,6 @@ export function useSoundboardPlayback(args: SoundboardPlaybackArgs): SoundboardP
   const triggerClip = useCallback(
     (source: SoundboardClipSource, clipId: string): void => {
       if (!gate.local(source, clipId, conditionsOf(argsRef.current), Date.now())) return;
-      pressedBy.delete(clipRef(source, clipId));
       void playClip(clipId, source);
       noteRecentClip(clipRef(source, clipId));
       // The server never echoes a trigger back to its sender, so this is the

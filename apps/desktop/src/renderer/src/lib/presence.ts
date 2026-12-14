@@ -1,5 +1,6 @@
 import { fingerprintOf } from '@chickadee/shared';
 import { INITIAL } from '../hooks/presenceReducer';
+import { createModuleStore } from './moduleStore';
 import type { SeenSpacePresence } from './peerBoxes';
 import type { SignalingState } from '../hooks/useSignaling';
 
@@ -8,26 +9,16 @@ import type { SignalingState } from '../hooks/useSignaling';
  * useSignaling is the only writer but for what members' boxes open to, which lib/spaceCipher.ts writes onto them. Render code reads a slice through
  * `usePresence`; handlers and timers read the latest through `readPresence`.
  */
-let state: SignalingState = INITIAL;
-const listeners = new Set<() => void>();
+const state = createModuleStore(INITIAL);
 
 /** The same object until the next write, so it can be a useSyncExternalStore snapshot. */
-export function readPresence(): SignalingState {
-  return state;
-}
+export const readPresence = state.read;
 
-export function subscribePresence(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+export const subscribePresence = state.subscribe;
 
 export function writePresence(next: SignalingState | ((prev: SignalingState) => SignalingState)): void {
-  const value = typeof next === 'function' ? next(state) : next;
-  if (value === state) return;
-  state = value;
-  for (const listener of listeners) listener();
+  const value = typeof next === 'function' ? next(state.read()) : next;
+  state.write(value);
 }
 
 /** Module state outlives a test, so a test that touches presence starts from here. */
@@ -71,11 +62,3 @@ export const readCantConnect = (): CantConnect | null => cantConnect(readPresenc
 /** Connected below the primary on a PC host, which takes no unsigned Space write; a cloud backup, naming no certificate, keeps today's rules. Callers needing "live" add `isSpaceLive`. */
 export const onBackupHost = (s: Pick<SignalingState, 'usingFallback' | 'endpoint'>): boolean =>
   s.usingFallback && fingerprintOf(s.endpoint) !== null;
-
-/** Both null, or flat objects holding the same values under the same keys. */
-export function sameFields<T extends object>(a: T | null, b: T | null): boolean {
-  if (a === b) return true;
-  if (!a || !b) return false;
-  const keys = Object.keys(a) as (keyof T)[];
-  return keys.length === Object.keys(b).length && keys.every((key) => Object.is(a[key], b[key]));
-}

@@ -2,6 +2,7 @@ import { STAGE_WINDOW_NAME } from '@chickadee/shared';
 import { useSyncExternalStore } from 'react';
 import type { StageWindowState } from '../../../ipc/channels';
 import { subscribeCurrentRoom } from './currentRoom';
+import { createModuleStore } from './moduleStore';
 
 /**
  * The stage's own window: a same-process child of ours, so we render into its document through a portal
@@ -12,14 +13,8 @@ export interface StageWindow extends StageWindowState {
 }
 
 let child: Window | null = null;
-let current: StageWindow | null = null;
+const current = createModuleStore<StageWindow | null>(null);
 let stopMirror: (() => void) | null = null;
-const listeners = new Set<() => void>();
-
-function set(next: StageWindow | null): void {
-  current = next;
-  for (const listener of listeners) listener();
-}
 
 /** Our `<html>` attributes (theme, motion, the accent and layout variables) on its root, now and on every change. */
 function mirrorRoot(to: HTMLElement): () => void {
@@ -37,18 +32,10 @@ function mirrorRoot(to: HTMLElement): () => void {
   return () => observer.disconnect();
 }
 
-export function readStageWindow(): StageWindow | null {
-  return current;
-}
+export const readStageWindow = current.read;
 
 export function useStageWindow(): StageWindow | null {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => current,
-  );
+  return useSyncExternalStore(current.subscribe, current.read);
 }
 
 /** Opens the stage window, or raises the open one: a second `window.open` by name would blank it. */
@@ -72,14 +59,14 @@ export function popOutStage(): void {
   root.id = 'root';
   doc.body.append(root);
   stopMirror = mirrorRoot(doc.documentElement);
-  set({ root, visible: true, fullScreen: false });
+  current.write({ root, visible: true, fullScreen: false });
 }
 
 function forget(): void {
   stopMirror?.();
   stopMirror = null;
   child = null;
-  set(null);
+  current.write(null);
 }
 
 /** Unmounts the portal first, so the stage's video lets go before its document does. */
@@ -101,7 +88,10 @@ export function stageWindowAspect(ratio: number): void {
 window.chickadee?.stageWindow?.onState((state) => {
   if (!state) {
     if (child) forget();
-  } else if (current) set({ ...current, ...state });
+  } else {
+    const open = current.read();
+    if (open) current.write({ ...open, ...state });
+  }
 });
 
 // It shows the room's stage, so it goes with the room.

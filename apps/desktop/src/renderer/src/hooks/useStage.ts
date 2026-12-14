@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { sameFields, sameMembers, samePresenceList, selectMembers } from '../lib/presence';
+import { sameFields } from '../lib/moduleStore';
+import { sameMembers, samePresenceList, selectMembers } from '../lib/presence';
 import { ownStageKind, stageView, type StageKind, type StageView } from '../lib/stage';
 import { useLocalCapture } from '../lib/localCapture';
 import { useRemoteMedia } from '../lib/remoteMedia';

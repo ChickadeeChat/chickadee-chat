@@ -11,7 +11,6 @@ import {
   previewingClipId,
   stopClips,
   stopClipPreview,
-  stopCount,
   subscribeClipPreview,
   toggleLocalSoundboardMute,
   useSoundboardSilenced,
@@ -210,12 +209,12 @@ describe('playClip', () => {
     const firstPlay = playClip('clip-slow', 'custom', true);
     const secondPlay = playClip('clip-fast', 'custom', true);
 
-    await secondPlay;
+    expect(await secondPlay).toBe('started');
     expect(createdSources).toHaveLength(1);
     expect(createdSources[0].start).toHaveBeenCalledTimes(1);
 
     resolveFirstRead(new Uint8Array([1, 2, 3]));
-    await firstPlay;
+    expect(await firstPlay).toBe('stopped');
 
     expect(createdSources).toHaveLength(1);
   });
@@ -279,7 +278,7 @@ describe('playClip', () => {
     const base = activeVoices();
     const started = playClip('clip-1', 'custom');
     expect(activeVoices()).toBe(base + 1);
-    expect(await started).toBe(true);
+    expect(await started).toBe('started');
     expect(activeVoices()).toBe(base + 1);
     createdSources[0].onended?.();
     expect(activeVoices()).toBe(base);
@@ -290,8 +289,8 @@ describe('playClip', () => {
     vi.mocked(window.chickadee!.soundboard.cache.read)
       .mockResolvedValueOnce(null)
       .mockRejectedValueOnce(new Error('cache read failed'));
-    expect(await playClip('not-synced', 'custom')).toBe(false);
-    expect(await playClip('unreadable', 'custom')).toBe(false);
+    expect(await playClip('not-synced', 'custom')).toBe('missing');
+    expect(await playClip('unreadable', 'custom')).toBe('failed');
     expect(activeVoices()).toBe(base);
   });
 
@@ -329,13 +328,25 @@ describe('playClip', () => {
     expect(createdSources[1].stop).toHaveBeenCalledTimes(1);
   });
 
+  it('stops only the voices whose tag a match names, and a retrigger carries the new tag', async () => {
+    await playClip('clip-a', 'custom', false, undefined, 'a');
+    await playClip('clip-b', 'custom', false, undefined, 'b');
+    await playClip('clip-c', 'custom');
+    stopClips((_, tag) => tag === 'a');
+    expect(createdSources.map((s) => s.stop.mock.calls.length)).toEqual([1, 0, 0]);
+
+    await playClip('clip-b', 'custom', false, undefined, 'c');
+    stopClips((_, tag) => tag === 'b');
+    expect(createdSources[3].stop).not.toHaveBeenCalled();
+    stopClips((_, tag) => tag === 'c');
+    expect(createdSources[3].stop).toHaveBeenCalledTimes(1);
+  });
+
   it('never starts a triggered clip still decoding when stopClips ran, and releases its voice', async () => {
     const base = activeVoices();
-    const before = stopCount();
     const started = playClip('clip-1', 'custom');
     stopClips();
-    expect(await started).toBe(false);
-    expect(stopCount()).toBe(before + 1);
+    expect(await started).toBe('stopped');
     expect(createdSources).toHaveLength(0);
     expect(activeVoices()).toBe(base);
   });

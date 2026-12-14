@@ -1,6 +1,7 @@
 import type { PeerId } from '@chickadee/shared';
 import { useSlice } from '../hooks/useSlice';
 import type { HealthUi } from '../webrtc/connectionHealthPolicy';
+import { createModuleStore } from './moduleStore';
 import type { SeenPeer } from './peerBoxes';
 
 export interface RemoteMedia {
@@ -32,19 +33,11 @@ export interface RemoteMediaState {
 }
 
 /** What each linked peer's link brings us, and the carried peers. The mesh (hooks/usePeerMesh.ts) is the only writer. */
-let state: RemoteMediaState = { media: {}, carried: [] };
-const listeners = new Set<() => void>();
+const state = createModuleStore<RemoteMediaState>({ media: {}, carried: [] });
 
-export function readRemoteMedia(): RemoteMediaState {
-  return state;
-}
+export const readRemoteMedia = state.read;
 
-export function subscribeRemoteMedia(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+export const subscribeRemoteMedia = state.subscribe;
 
 /** One slice of remote media; its reader re-renders only when the slice changes by `isEqual`. */
 export function useRemoteMedia<T>(
@@ -54,22 +47,19 @@ export function useRemoteMedia<T>(
   return useSlice(subscribeRemoteMedia, readRemoteMedia, select, isEqual);
 }
 
-function write(next: RemoteMediaState): void {
-  state = next;
-  for (const listener of listeners) listener();
-}
-
 /** An updater that returns its argument changes nothing and notifies no one. */
 export function setRemoteMedia(update: (prev: Record<PeerId, RemoteMedia>) => Record<PeerId, RemoteMedia>): void {
-  const media = update(state.media);
-  if (media !== state.media) write({ ...state, media });
+  const prev = state.read();
+  const media = update(prev.media);
+  if (media !== prev.media) state.write({ ...prev, media });
 }
 
 export function setCarriedPeers(update: (prev: SeenPeer[]) => SeenPeer[]): void {
-  const carried = update(state.carried);
-  if (carried !== state.carried) write({ ...state, carried });
+  const prev = state.read();
+  const carried = update(prev.carried);
+  if (carried !== prev.carried) state.write({ ...prev, carried });
 }
 
 export function resetRemoteMedia(): void {
-  write({ media: {}, carried: [] });
+  state.write({ media: {}, carried: [] });
 }

@@ -1,17 +1,10 @@
 import { vi, type Mock } from 'vitest';
 import { useSlice } from '../hooks/useSlice';
+import { createModuleStore } from './moduleStore';
 import type { LocalCapture } from './localCapture';
 
 const INITIAL: LocalCapture = { mic: null, micFailed: false, camera: null, screen: null, screenSource: null };
-let state = INITIAL;
-const listeners = new Set<() => void>();
-
-const subscribeLocalCapture = (listener: () => void): (() => void) => {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-};
+const state = createModuleStore(INITIAL);
 
 interface LocalCaptureFake {
   readLocalCapture: () => LocalCapture;
@@ -29,10 +22,10 @@ interface LocalCaptureFake {
 
 /** Test-only stand-in for lib/localCapture.ts: `vi.mock` the module with it and drive state with `set`. */
 export const localCaptureFake: LocalCaptureFake = {
-  readLocalCapture: (): LocalCapture => state,
-  subscribeLocalCapture,
+  readLocalCapture: state.read,
+  subscribeLocalCapture: state.subscribe,
   useLocalCapture: <T>(select: (capture: LocalCapture) => T, isEqual?: (a: T, b: T) => boolean): T =>
-    useSlice(subscribeLocalCapture, () => state, select, isEqual),
+    useSlice(state.subscribe, state.read, select, isEqual),
   toggleCamera: vi.fn(),
   stopCamera: vi.fn(),
   startScreenShare: vi.fn(),
@@ -40,12 +33,10 @@ export const localCaptureFake: LocalCaptureFake = {
   setMicEnabled: vi.fn(),
   holdMic: vi.fn(() => () => {}),
   set(change: Partial<LocalCapture>): void {
-    state = { ...state, ...change };
-    for (const listener of listeners) listener();
+    state.write({ ...state.read(), ...change });
   },
   reset(): void {
-    state = INITIAL;
-    for (const listener of listeners) listener();
+    state.write(INITIAL);
     for (const fn of [this.toggleCamera, this.stopCamera, this.startScreenShare, this.stopScreenShare, this.setMicEnabled]) fn.mockReset();
     this.holdMic.mockReset().mockImplementation(() => () => {});
   },

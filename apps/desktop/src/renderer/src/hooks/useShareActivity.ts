@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { createModuleStore } from '../lib/moduleStore';
 
 /** One download someone made from this client's shared folder. */
 export interface ShareActivity {
@@ -16,19 +17,12 @@ export interface ShareActivity {
 const MAX_ENTRIES = 50;
 
 // Memory only, by design: a log of who took what is for the session it happened in.
-let entries: ShareActivity[] = [];
-const listeners = new Set<() => void>();
+const entries = createModuleStore<ShareActivity[]>([]);
 
 export function recordShareActivity(entry: ShareActivity): void {
-  entries = [entry, ...entries].slice(0, MAX_ENTRIES);
-  for (const listener of listeners) listener();
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+  entries.write([entry, ...entries.read()].slice(0, MAX_ENTRIES));
 }
 
 export function useShareActivity(): ShareActivity[] {
-  return useSyncExternalStore(subscribe, () => entries);
+  return useSyncExternalStore(entries.subscribe, entries.read);
 }

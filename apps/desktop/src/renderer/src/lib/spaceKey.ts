@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { backupListWriter, fingerprintOf, hostRanks, isLoopbackEndpoint, isSpaceKey, MAX_SPACE_FALLBACKS, parseEndpointList, type SpaceInfo, type SpacePresence } from '@chickadee/shared';
 import { usePresence } from '../hooks/usePresence';
 import { copyText } from './clipboard';
+import { createModuleStore } from './moduleStore';
 import { keyMatchesMembers, newSpaceKey } from './chatCrypto';
 import { HOSTING_DOWN, onlyLan, readLocalHost, refreshLocalHost } from './localHost';
 import { cantConnect, readPresence, subscribePresence } from './presence';
@@ -40,24 +41,17 @@ export function activeSpaceKey(): ActiveSpaceKey | null {
   return active;
 }
 
-const keyListeners = new Set<() => void>();
 // Apart from `active`: a read between a write and this check must not swallow the change.
-let notified = activeSpaceKey();
+const notified = createModuleStore(activeSpaceKey());
 
 function checkActiveKey(): void {
-  const now = activeSpaceKey();
-  if (now === notified) return;
-  notified = now;
-  for (const listener of keyListeners) listener();
+  notified.write(activeSpaceKey());
 }
 onSettingChange('spaces', checkActiveKey);
 onSettingChange('activeSpaceId', checkActiveKey);
 
 /** Calls `listener` only when `activeSpaceKey()` changes, not on every write to the Space record. */
-export function onActiveSpaceKey(listener: () => void): () => void {
-  keyListeners.add(listener);
-  return () => keyListeners.delete(listener);
-}
+export const onActiveSpaceKey = notified.subscribe;
 
 /** We hold no key for the active Space while another member publishes one: a room of them would never link to us. */
 export function lacksSpaceKey(): boolean {

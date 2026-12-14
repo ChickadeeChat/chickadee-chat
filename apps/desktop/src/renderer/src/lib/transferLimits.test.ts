@@ -34,21 +34,25 @@ describe('downloadLimit', () => {
     expect(limits.downloadLimit.current()).toBe(3_125_000);
   });
 
-  it('tells its listeners when anything it depends on changes, and nothing else', () => {
+  it('tells its listeners when the limit changes, and only then', () => {
     const listener = vi.fn();
     const unsubscribe = limits.downloadLimit.subscribe(listener);
     room.joinRoom('general');
     room.joinRoom('lounge');
     writeSetting('downloadLimitMbps', 10);
     writeSetting('transferLimitScope', 'always');
-    expect(listener).toHaveBeenCalledTimes(3);
+    expect(listener).toHaveBeenCalledTimes(2);
 
+    room.leaveRoom();
     writeSetting('uploadLimitMbps', 50);
     writeSetting('sfxVolume', 0.5);
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    writeSetting('transferLimitScope', 'room');
     expect(listener).toHaveBeenCalledTimes(3);
 
     unsubscribe();
-    room.leaveRoom();
+    writeSetting('transferLimitScope', 'always');
     expect(listener).toHaveBeenCalledTimes(3);
   });
 });

@@ -283,8 +283,9 @@ setting itself (`lib/spaceRecord.ts`). There is no second copy: `useSpaces`
 reads it, and every change, local or from the wire, goes through one write,
 `patchSpace`, which reads the record at call time and writes nothing when
 nothing changes. What this PC's own server learns of a served Space has one
-writer at a time (`main/servedRecords.ts`): the renderer that claimed the
-served records as it loaded, through `patchSpace` like any change, else main,
+writer at a time (`main/servedRecords.ts`, the renderer's half in
+`lib/servedRecords.ts`): the renderer that claimed the served records as it
+loaded, through `patchSpace` like any change, else main,
 which takes them back when that renderer is gone (its window closed, crashed or
 reloaded) and writes them itself. Every join reads the record as its socket opens, since a
 restarted server seeds itself from the first join after it.
@@ -399,7 +400,10 @@ to ask for, how to serve it, where the bytes land, and its numbers.
 One person sending files to another: an **offer** the receiver consents to (the
 prompt, a Trusted File Sender's auto-accept, or "Who can send me files"), then
 accepts by pulling it. The sender holds the files until then and serves them
-once, only to the session it offered them to. A batch is one offer.
+once, only to the session it offered them to. A batch is one offer. Offers
+wait in the **offer queue** until their receive starts or they are declined:
+one prompt at a time, and at most three from one sender, a Trusted File Sender
+included.
 
 ## Shared folder
 

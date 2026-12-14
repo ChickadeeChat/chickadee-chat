@@ -234,20 +234,12 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
   const entry = room ? roomEntryFor(spaceId, room, userId, spaces.get(spaceId) ?? joinRooms) : 'ok';
   const admittedRoom = entry === 'ok' ? room : null;
   const fullRoomId = admittedRoom ? `${spaceId}:${admittedRoom}` : null;
-  const members = fullRoomId ? (rooms.get(fullRoomId) ?? new Map<PeerId, Connection>()) : null;
 
   const peer = buildPeer(randomUUID(), msg);
-  const conn: Connection = { socket, peer, space: spaceId, room: fullRoomId };
+  const conn: Connection = { socket, peer, space: spaceId, room: null };
 
   const spaceRooms = spaces.get(spaceId) ?? joinRooms;
-
-  // Snapshot existing peers before adding the newcomer.
-  const existingPeers: Peer[] = members ? [...members.values()].map((c) => c.peer) : [];
-
-  if (fullRoomId && members) {
-    members.set(peer.id, conn);
-    rooms.set(fullRoomId, members);
-  }
+  const existingPeers = fullRoomId ? enterRoom(conn, fullRoomId) : [];
 
   const spaceConns = spaceConnections.get(spaceId) ?? new Map<PeerId, Connection>();
   spaceConns.set(peer.id, conn);
@@ -260,7 +252,7 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
 
   if (fullRoomId) {
     broadcast(fullRoomId, { type: 'peer-joined', peer }, peer.id);
-    console.log(`[join] ${logTag(peer.userId)} (${peer.id}) p${msg.protocol} -> room ${logTag(fullRoomId)} (${members!.size}/${MAX_PEERS_HYBRID})`);
+    console.log(`[join] ${logTag(peer.userId)} (${peer.id}) p${msg.protocol} -> room ${logTag(fullRoomId)} (${existingPeers.length + 1}/${MAX_PEERS_HYBRID})`);
   } else {
     console.log(`[join] ${logTag(peer.userId)} (${peer.id}) p${msg.protocol} -> Space ${logTag(spaceId)} (no room)`);
   }
@@ -269,19 +261,34 @@ export function handleJoin(socket: WebSocket, msg: Extract<ClientMessage, { type
   return conn;
 }
 
+/** Puts `conn` in a room and returns who was already there, the snapshot its welcome carries. */
+function enterRoom(conn: Connection, fullRoomId: RoomId): Peer[] {
+  const members = rooms.get(fullRoomId) ?? new Map<PeerId, Connection>();
+  const existingPeers = [...members.values()].map((c) => c.peer);
+  members.set(conn.peer.id, conn);
+  rooms.set(fullRoomId, members);
+  conn.room = fullRoomId;
+  return existingPeers;
+}
+
+type RoomExit = 'left' | 'switched' | 'kicked' | 'room-deleted' | 'closed' | 'dropped' | 'replaced' | 'banned';
+
 /**
  * Takes `conn` out of a room, however it goes: frees the stage it held (or the
  * room stays stuck in theater), tells the room, and passes the moderator on
  * (longest-present) or ends the emptied room.
  */
-function exitRoom(conn: Connection, fullRoomId: RoomId, tag: string, dropped = false): void {
+function exitRoom(conn: Connection, fullRoomId: RoomId, reason: RoomExit): void {
+  const dropped = reason === 'dropped' || reason === 'replaced';
+  // A lock blocks newcomers, not blips: only a blip keeps the member's place.
+  if (!dropped && reason !== 'closed') roomLocks.get(fullRoomId)?.delete(conn.peer.userId);
   clearSpotlightIfHeld(fullRoomId, conn.peer.id);
   const members = rooms.get(fullRoomId);
   if (!members) return;
   const prevMod = roomModeratorId(fullRoomId);
   members.delete(conn.peer.id);
   broadcast(fullRoomId, { type: 'peer-left', peerId: conn.peer.id, ...(dropped ? { dropped: true as const } : {}) });
-  console.log(`[${tag}] ${logTag(conn.peer.userId)} (${conn.peer.id}) <- room ${logTag(fullRoomId)} (${members.size})`);
+  console.log(`[exit:${reason}] ${logTag(conn.peer.userId)} (${conn.peer.id}) <- room ${logTag(fullRoomId)} (${members.size})`);
   if (members.size === 0) endRoomSession(conn.space, fullRoomId);
   else syncRoomModerator(fullRoomId, prevMod);
 }
@@ -297,13 +304,12 @@ function landInNoRoom(conn: Connection, spaceRooms: Room[]): void {
   move(conn, null);
 }
 
-/** The member leaves their room and stays in the Space. A deliberate leave gives up a place in the lock; endConnection keeps it. */
+/** The member leaves their room and stays in the Space. */
 export function leaveRoom(conn: Connection, reason: 'left' | 'kicked' | 'room-deleted'): void {
   const room = conn.room;
   if (!room) return;
   if (reason !== 'left') send(conn.socket, { type: 'kicked', scope: 'room', room: room.slice(conn.space.length + 1), reason });
-  roomLocks.get(room)?.delete(conn.peer.userId);
-  exitRoom(conn, room, 'leave-room');
+  exitRoom(conn, room, reason);
   landInNoRoom(conn, spaces.get(conn.space) ?? []);
 }
 
@@ -315,10 +321,7 @@ export function handleJoinRoom(conn: Connection, newRoom: RoomId | null): void {
 
   const spaceRooms = spaces.get(conn.space) ?? [];
 
-  if (oldFullRoomId) {
-    roomLocks.get(oldFullRoomId)?.delete(conn.peer.userId);
-    exitRoom(conn, oldFullRoomId, 'leave-room');
-  }
+  if (oldFullRoomId) exitRoom(conn, oldFullRoomId, 'switched');
 
   // The old room is already left, so a refused switch lands in no room rather
   // than back where it started.
@@ -326,17 +329,13 @@ export function handleJoinRoom(conn: Connection, newRoom: RoomId | null): void {
 
   if (entry === 'ok') {
     const fullRoomId = `${conn.space}:${newRoom}`;
-    const members = rooms.get(fullRoomId) ?? new Map<PeerId, Connection>();
-    conn.room = fullRoomId;
-    const existingPeers = [...members.values()].map((c) => c.peer);
-    members.set(conn.peer.id, conn);
-    rooms.set(fullRoomId, members);
+    const existingPeers = enterRoom(conn, fullRoomId);
 
     send(conn.socket, roomWelcome(conn, fullRoomId, existingPeers, spaceRooms));
 
     broadcast(fullRoomId, { type: 'peer-joined', peer: conn.peer }, conn.peer.id);
     countStat('roomJoins');
-    console.log(`[join-room] ${logTag(conn.peer.userId)} (${conn.peer.id}) -> room ${logTag(fullRoomId)} (${members.size}/${MAX_PEERS_HYBRID})`);
+    console.log(`[join-room] ${logTag(conn.peer.userId)} (${conn.peer.id}) -> room ${logTag(fullRoomId)} (${existingPeers.length + 1}/${MAX_PEERS_HYBRID})`);
     move(conn, newRoom);
   } else {
     send(conn.socket, { type: 'kicked', scope: 'room', room: newRoom, reason: entry });
@@ -371,13 +370,11 @@ export function relay(conn: Connection, msg: ClientMessage & { to: PeerId }): vo
 export function endConnection(conn: Connection, reason: 'closed' | 'dropped' | 'replaced' | 'kicked' | 'banned'): void {
   if (spaceConnections.get(conn.space)?.get(conn.peer.id) !== conn) return;
   if (reason === 'kicked' || reason === 'banned') {
-    if (conn.room) roomLocks.get(conn.room)?.delete(conn.peer.userId);
     evict(conn.space, conn.peer.userId);
     send(conn.socket, { type: 'kicked', scope: 'space', spaceId: conn.space, reason });
     conn.socket.close(SERVER_CLOSE_CODES.moderated, reason);
   } else if (reason === 'replaced') conn.socket.close(SERVER_CLOSE_CODES.replaced, 'Connected from another device');
-  const dropped = reason === 'dropped' || reason === 'replaced';
-  if (conn.room) exitRoom(conn, conn.room, dropped ? 'drop' : 'leave', dropped);
+  if (conn.room) exitRoom(conn, conn.room, reason);
 
   const spaceConns = spaceConnections.get(conn.space);
   spaceConns?.delete(conn.peer.id);

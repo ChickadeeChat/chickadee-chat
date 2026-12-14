@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { createModuleStore } from '../lib/moduleStore';
 
 export interface MediaDeviceOption {
   deviceId: string;
@@ -66,14 +67,13 @@ export function deviceOptions(devices: readonly MediaDeviceOption[], defaultLabe
   return [{ value: '', label: 'System Default', ...(detail ? { detail } : {}) }, ...devices.map((d) => ({ value: d.deviceId, ...splitDeviceLabel(d.label) }))];
 }
 
-let state: MediaDevicesState = { inputs: [], outputs: [], videoInputs: [], scanned: false };
-const listeners = new Set<() => void>();
+const state = createModuleStore<MediaDevicesState>({ inputs: [], outputs: [], videoInputs: [], scanned: false });
+let readers = 0;
 
 async function refresh(): Promise<void> {
   try {
     const devices = await navigator.mediaDevices.enumerateDevices();
-    state = { ...splitDevices(devices), scanned: true };
-    for (const listener of listeners) listener();
+    state.write({ ...splitDevices(devices), scanned: true });
   } catch {
     /* ignore: keep last known list */
   }
@@ -81,21 +81,26 @@ async function refresh(): Promise<void> {
 
 /** The first reader starts the scan and the last stops it; the list outlives the scan, so a reopened menu shows it at once. */
 export function subscribeMediaDevices(listener: () => void): () => void {
-  listeners.add(listener);
-  if (listeners.size === 1 && typeof navigator.mediaDevices?.enumerateDevices === 'function') {
+  const off = state.subscribe(listener);
+  readers += 1;
+  if (readers === 1 && typeof navigator.mediaDevices?.enumerateDevices === 'function') {
     navigator.mediaDevices.addEventListener('devicechange', refresh);
     void refresh();
   }
   return () => {
-    listeners.delete(listener);
-    if (listeners.size === 0) navigator.mediaDevices?.removeEventListener('devicechange', refresh);
+    off();
+    readers -= 1;
+    if (readers === 0) navigator.mediaDevices?.removeEventListener('devicechange', refresh);
   };
 }
 
 // Two stable functions, so toggling `active` never churns the subscription identity.
 const noSubscribe = (): (() => void) => () => {};
-export const readMediaDevices = (): MediaDevicesState => state;
-const readHasCamera = (): boolean => !state.scanned || state.videoInputs.length > 0;
+export const readMediaDevices = state.read;
+const readHasCamera = (): boolean => {
+  const { scanned, videoInputs } = state.read();
+  return !scanned || videoInputs.length > 0;
+};
 
 /** Labels are only populated once mic permission is granted, so callers must acquire the mic before relying on readable ones. */
 export function useMediaDevices(active = true): MediaDevicesState {

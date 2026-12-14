@@ -615,6 +615,18 @@ describe('room lock: blocks newcomers, not blips', () => {
     expect(presenceOf('space-1', 'user-bob')?.roomId).toBeNull();
   });
 
+  it('forgets someone who switched straight to another room', () => {
+    const both = [{ id: 'general', box: BOX }, { id: 'lounge', box: BOX }];
+    join(socket(), { userId: 'user-ada', rooms: both });
+    const bob = join(socket(), { userId: 'user-bob', rooms: both })!;
+    roomLocks.set('space-1:general', new Set(['user-ada', 'user-bob']));
+
+    handleJoinRoom(bob, 'lounge');
+
+    expect(bob.room).toBe('space-1:lounge');
+    expect(roomLocks.get('space-1:general')).toEqual(new Set(['user-ada']));
+  });
+
   it('announces the lock lifting when the last member leaves', () => {
     const ada = join(socket(), { userId: 'user-ada' })!;
     const lobby = socket();
