@@ -421,6 +421,10 @@
   min-height: 32px;
 }
 
+:root[data-sidebar-density="dense"] .room-row__settings {
+  top: var(--s-1);
+}
+
 .friend-row__main {
   display: flex;
   align-items: center;
