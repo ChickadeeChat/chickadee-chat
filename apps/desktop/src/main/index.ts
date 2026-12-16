@@ -277,9 +277,15 @@ app.whenReady().then(() => {
   configureSoundboard();
   configureChatHistory();
   configureChatImageCache();
-  protocol.handle('chickadee', (request) => {
+  protocol.handle('chickadee', async (request) => {
     const file = rendererFile(request.url, RENDERER_ROOT);
-    return file ? net.fetch(pathToFileURL(file).toString()) : new Response(null, { status: 404 });
+    if (!file) return new Response(null, { status: 404 });
+    const res = await net.fetch(pathToFileURL(file).toString());
+    if (!file.endsWith('.html')) return res;
+    const headers = new Headers(res.headers);
+    // Without it Chromium answers collectJavaScriptCallStack() with an opt-out notice instead of the hung stack.
+    headers.set('Document-Policy', 'include-js-call-stacks-in-crash-reports');
+    return new Response(res.body, { status: res.status, headers });
   });
   configureCustomSfx();
   configureTranscode();

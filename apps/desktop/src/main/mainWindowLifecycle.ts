@@ -87,7 +87,16 @@ export function attachMainWindow(window: BrowserWindow, { minimize }: { minimize
   window.webContents.on('preload-error', (_e, preloadPath, error) => {
     console.error('preload-error', preloadPath, error);
   });
-  window.webContents.on('unresponsive', () => console.warn('[window] renderer unresponsive'));
+  window.webContents.on('unresponsive', () => {
+    console.warn('[window] renderer unresponsive');
+    // Settles only once JavaScript runs: an unresponsive line with no stack after it means the renderer was blocked outside JavaScript.
+    void window.webContents.mainFrame.collectJavaScriptCallStack().then(
+      (stack) => {
+        if (stack) console.warn(`[window] hung renderer stack: ${stack.trim().replace(/\n\s*/g, ' | ')}`);
+      },
+      () => {},
+    );
+  });
   window.webContents.on('responsive', () => console.info('[window] renderer responsive again'));
 
   let lastReloadAt: number | null = null;
