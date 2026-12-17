@@ -19,6 +19,7 @@ export default defineConfig({
         input: resolve(__dirname, 'src/renderer/index.html'),
       },
     },
+    server: { headers: { 'Document-Policy': 'include-js-call-stacks-in-crash-reports' } },
     plugins: [react()],
   },
 });

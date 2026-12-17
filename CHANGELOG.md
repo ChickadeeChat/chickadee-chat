@@ -8,6 +8,16 @@ The section for the current version is extracted at build time by
 prompt shows. Draft a new section with `/patch-notes`,
 then edit it before releasing.
 
+## 0.16.1 - 2026-12-17
+
+- Fixed a file offer sometimes arriving twice, or starting after its sender cancelled it.
+- Fixed a damaged entry in saved settings breaking every incoming file offer.
+- Fixed a chat image sometimes staying an empty box after clearing chat.
+- Space settings no longer labels the backup server list with Add when no server can be added.
+- The room settings cog sits centered in dense sidebar rows.
+- Soundboard group chips no longer cover the panel's edge line.
+- When the app stops responding, its log now records where it froze.
+
 ## 0.16.0 - 2026-12-13
 
 - A new Void theme paints true black for OLED screens.
