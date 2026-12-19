@@ -14,7 +14,7 @@ interface PanelHeadProps {
   onCloseSearch: () => void;
   onStartDrag?: (e: React.PointerEvent) => void;
   className?: string;
-  /** Buttons ahead of the ⋮ while the search is folded. */
+  /** Buttons between the open search field and its ⚙. */
   actions?: React.ReactNode;
   children?: React.ReactNode;
 }
@@ -77,6 +77,7 @@ export function PanelHead({
           <div className="panel-search">
             {search}
             <div className="panel-head__actions">
+              {actions}
               <button
                 type="button"
                 className="icon-btn icon-btn--32"
@@ -95,7 +96,6 @@ export function PanelHead({
           <>
             {children}
             <div className="panel-head__actions">
-              {actions}
               {onOpenSearch && (
                 <button
                   type="button"
