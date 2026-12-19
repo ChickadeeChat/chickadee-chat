@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Settings, X } from 'lucide-react';
+import { ChevronRight, Settings } from 'lucide-react';
 import { PANEL_LABEL } from '@chickadee/shared';
 import { openModal } from '../lib/modals';
 import type { PanelId } from '../lib/sidePanels';
@@ -88,7 +88,7 @@ export function PanelHead({
                 <Settings size={16} />
               </button>
               <button type="button" className="icon-btn icon-btn--32" title="Close search" aria-label="Close search" onClick={onCloseSearch}>
-                <X size={16} />
+                <ChevronRight size={16} />
               </button>
             </div>
           </div>
