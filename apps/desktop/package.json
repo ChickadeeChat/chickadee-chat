@@ -20,7 +20,7 @@
     "@chickadee/win-keyhook": "*",
     "@chickadee/win-tts": "*",
     "electron-updater": "^6.8.9",
-    "ws": "^8.22.0"
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@chickadee/shared": "*",
@@ -33,7 +33,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
-    "electron": "45.6.1",
+    "electron": "45.8.2",
     "electron-builder": "^26.15.3",
     "electron-vite": "^6.0.0",
     "jsdom": "^31.0.1",
