@@ -211,7 +211,8 @@
 
 /* Corner styles (the cornerStyle setting): each keeps --r-2 = --r-1 + --inset; the avatar is --r-1 on 48px.
    Square zeroes the pill too, with units: a bare 0 is a number in calc() and voids every rule doing math on it.
-   Round's --r-1 is half the tallest control (48px): the browser scales an oversized radius to fit, so every control is a capsule. */
+   Round's --r-1 is half the tallest control (48px): the browser scales an oversized radius to fit, so every control is a capsule.
+   Its --r-2 is concentric with the --h-2 capsule (16 + 8) that tops most tiles, not with --r-1; the bar is a capsule instead. */
 :root[data-corners="square"] {
   --r-1: 0px;
   --r-2: 0px;
@@ -227,7 +228,7 @@
 
 :root[data-corners="round"] {
   --r-1: 24px;
-  --r-2: 32px;
+  --r-2: 24px;
   --r-avatar: 50%;
 }
 
