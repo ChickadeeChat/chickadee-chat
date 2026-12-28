@@ -1,7 +1,7 @@
 ---
 name: executor
 description: Implements a written brief from the architect (the main session) - code changes, mechanical refactors, test runs and the gate. Use once the design is decided; design questions stay with the architect.
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 tools: Read, Edit, Write, Glob, Grep, Bash, PowerShell
 effort: medium
 ---
