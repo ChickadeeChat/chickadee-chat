@@ -8,6 +8,15 @@ The section for the current version is extracted at build time by
 prompt shows. Draft a new section with `/patch-notes`,
 then edit it before releasing.
 
+## 0.16.2 - 2026-12-28
+
+- Corner styles are now named Square, Slight, Soft and Round, from least to most rounded.
+- Round tiles have gentler corners, and the control bar is a full capsule in that style.
+- Add sound now sits in the soundboard's search row.
+- A panel's search now folds back with an arrow instead of a close button.
+- Security updates for the app's browser engine and for hosting a Space from your PC.
+- Fixed an update sometimes downloading twice when the one before it was never installed.
+
 ## 0.16.1 - 2026-12-17
 
 - Fixed a file offer sometimes arriving twice, or starting after its sender cancelled it.

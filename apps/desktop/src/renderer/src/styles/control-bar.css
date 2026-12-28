@@ -13,6 +13,11 @@
   padding: var(--inset);
 }
 
+/* A capsule around capsules at one inset is always concentric; Round's --r-2 fits the 32px rows, not this. */
+:root[data-corners="round"] .control-bar {
+  border-radius: var(--r-pill);
+}
+
 /* One flat row with one gap: the audio and stage groups are only markup, so every button sits the
    same 4px from the next. */
 .control-bar__controls {

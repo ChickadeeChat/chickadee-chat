@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Settings, X } from 'lucide-react';
+import { ChevronRight, Settings } from 'lucide-react';
 import { PANEL_LABEL } from '@chickadee/shared';
 import { openModal } from '../lib/modals';
 import type { PanelId } from '../lib/sidePanels';
@@ -14,7 +14,7 @@ interface PanelHeadProps {
   onCloseSearch: () => void;
   onStartDrag?: (e: React.PointerEvent) => void;
   className?: string;
-  /** Buttons ahead of the ⋮ while the search is folded. */
+  /** Buttons between the open search field and its ⚙. */
   actions?: React.ReactNode;
   children?: React.ReactNode;
 }
@@ -77,6 +77,7 @@ export function PanelHead({
           <div className="panel-search">
             {search}
             <div className="panel-head__actions">
+              {actions}
               <button
                 type="button"
                 className="icon-btn icon-btn--32"
@@ -87,7 +88,7 @@ export function PanelHead({
                 <Settings size={16} />
               </button>
               <button type="button" className="icon-btn icon-btn--32" title="Close search" aria-label="Close search" onClick={onCloseSearch}>
-                <X size={16} />
+                <ChevronRight size={16} />
               </button>
             </div>
           </div>
@@ -95,7 +96,6 @@ export function PanelHead({
           <>
             {children}
             <div className="panel-head__actions">
-              {actions}
               {onOpenSearch && (
                 <button
                   type="button"
