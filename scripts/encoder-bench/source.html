@@ -1,0 +1,44 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>encoder bench source</title>
+<style>
+  body { margin: 0; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script>
+  // Game-like and seeded: a textured world panning, moving sprites, a fixed HUD line. Random noise would sink the frame rate.
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const world = document.createElement('canvas');
+  world.width = 3840;
+  world.height = 1080;
+  const g = world.getContext('2d');
+  g.fillStyle = '#24507a';
+  g.fillRect(0, 0, 3840, 1080);
+  for (let i = 0; i < 5000; i++) {
+    g.fillStyle = `hsla(${rnd() * 360}, 45%, ${20 + rnd() * 50}%, .55)`;
+    const s = 6 + rnd() * 60;
+    g.fillRect(rnd() * 3840, rnd() * 1080, s, s * 0.6);
+  }
+  const x = document.getElementById('c').getContext('2d');
+  let last = 0;
+  function draw(t) {
+    requestAnimationFrame(draw);
+    if (t - last < 15.5) return; // ~60 fps on any display
+    last = t;
+    const pan = (t * 0.45) % 3840;
+    x.drawImage(world, -pan, 0);
+    x.drawImage(world, 3840 - pan, 0);
+    for (let i = 0; i < 24; i++) {
+      x.fillStyle = `hsl(${i * 15}, 80%, 55%)`;
+      x.beginPath();
+      x.arc(960 + 800 * Math.sin(t / 700 + i), 540 + 440 * Math.cos(t / 900 + i * 1.7), 30 + i, 0, 7);
+      x.fill();
+    }
+    x.fillStyle = '#fff';
+    x.font = '32px sans-serif';
+    x.fillText(`HP 100  AMMO 30  ${Math.floor(t / 100)}`, 40, 1040);
+  }
+  requestAnimationFrame(draw);
+</script>
