@@ -35,6 +35,7 @@ export interface EncoderStatsEntry {
   kind?: string;
   codecId?: string;
   mimeType?: string;
+  frameHeight?: number;
   powerEfficientEncoder?: boolean;
 }
 
@@ -61,13 +62,17 @@ export function pickCodec(codecs: RTCRtpCodec[], codec: VideoCodec): RTCRtpCodec
   return vp8;
 }
 
-/** True when a video sender reports a software encoder (`powerEfficientEncoder === false`) running H.264. */
+/** Below this many lines Chromium may encode in software even beside a hardware encoder. */
+const HARDWARE_MIN_LINES = 360;
+
+/** True when a video sender runs H.264 in software (`powerEfficientEncoder === false`) at a size hardware would take. */
 export function softwareH264(entries: EncoderStatsEntry[]): boolean {
   return entries.some(
     (e) =>
       e.type === 'outbound-rtp' &&
       e.kind === 'video' &&
       e.powerEfficientEncoder === false &&
+      (e.frameHeight ?? 0) >= HARDWARE_MIN_LINES &&
       entries.find((c) => c.id === e.codecId)?.mimeType === 'video/H264',
   );
 }

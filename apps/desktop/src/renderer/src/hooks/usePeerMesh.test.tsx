@@ -803,7 +803,7 @@ describe('what the mesh keeps of each peer', () => {
     expect(shareTrack.contentHint).toBe('motion');
 
     a!.extraStats = [
-      { id: 'out', type: 'outbound-rtp', kind: 'video', codecId: 'codec', powerEfficientEncoder: false },
+      { id: 'out', type: 'outbound-rtp', kind: 'video', codecId: 'codec', powerEfficientEncoder: false, frameHeight: 1080 },
       { id: 'codec', type: 'codec', mimeType: 'video/H264' },
     ];
     await tick(HEALTH_TICK_MS);

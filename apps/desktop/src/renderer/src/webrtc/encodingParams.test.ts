@@ -298,13 +298,19 @@ describe('pickCodec', () => {
 });
 
 describe('softwareH264', () => {
-  const report = (mimeType: string, powerEfficientEncoder?: boolean) => [
-    { id: 'o', type: 'outbound-rtp', kind: 'video', codecId: 'c', powerEfficientEncoder },
+  const report = (mimeType: string, powerEfficientEncoder?: boolean, frameHeight = 1080) => [
+    { id: 'o', type: 'outbound-rtp', kind: 'video', codecId: 'c', powerEfficientEncoder, frameHeight },
     { id: 'c', type: 'codec', mimeType },
   ];
 
   it('is true for H.264 on a software encoder', () => {
     expect(softwareH264(report('video/H264', false))).toBe(true);
+  });
+
+  it('is false for H.264 too small for a hardware encoder, as a thumbnail to a peer without VP8 is', () => {
+    expect(softwareH264(report('video/H264', false, 240))).toBe(false);
+    expect(softwareH264(report('video/H264', false, 359))).toBe(false);
+    expect(softwareH264(report('video/H264', false, 360))).toBe(true);
   });
 
   it('is false for H.264 on a hardware encoder', () => {

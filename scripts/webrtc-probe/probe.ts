@@ -17,6 +17,7 @@ import {
   computeScreenAudioEncoding,
   computeVideoEncoding,
   pickCodec,
+  softwareH264,
 } from '../../apps/desktop/src/renderer/src/webrtc/encodingParams';
 
 const RAMP_MS = Number(new URLSearchParams(location.search).get('ramp') ?? 4000);
@@ -370,14 +371,19 @@ async function videoChecks(checks: Check[]): Promise<void> {
 }
 
 /** The outbound video entry and the mime type of the codec it reports. */
-async function encoderOf(pc: RTCPeerConnection): Promise<{ mimeType: string; impl: string; powerEfficient: unknown }> {
+async function encoderOf(pc: RTCPeerConnection): Promise<{ mimeType: string; impl: string; powerEfficient: unknown; endsH264: boolean }> {
   const report = await pc.getStats();
   let out: any;
   report.forEach((r: any) => {
     if (r.type === 'outbound-rtp' && r.kind === 'video') out = r;
   });
   const codec: any = out && report.get(out.codecId);
-  return { mimeType: codec?.mimeType ?? 'none', impl: out?.encoderImplementation ?? 'unknown', powerEfficient: out?.powerEfficientEncoder };
+  return {
+    mimeType: codec?.mimeType ?? 'none',
+    impl: out?.encoderImplementation ?? 'unknown',
+    powerEfficient: out?.powerEfficientEncoder,
+    endsH264: softwareH264([...(report as any).values()]),
+  };
 }
 
 async function codecChecks(checks: Check[]): Promise<void> {
@@ -451,6 +457,21 @@ async function codecChecks(checks: Check[]): Promise<void> {
       expected: 'video/VP8',
       actual: back.mimeType,
       pass: back.mimeType === 'video/VP8',
+    });
+
+    // A peer without VP8 leaves our thumbnail on the first negotiated codec, H.264 Baseline.
+    const small = sender.getParameters();
+    const baseline = (small.codecs as RTCRtpCodec[]).filter((c) => c.sdpFmtpLine?.includes('profile-level-id=4200'));
+    (small.encodings[0] as any).codec = pickCodec(baseline, 'H264');
+    (small.encodings[0] as any).scaleResolutionDownTo = { maxWidth: 426, maxHeight: 240 };
+    await sender.setParameters(small);
+    await sleep(RAMP_MS);
+    const thumbnail = await encoderOf(pc1);
+    checks.push({
+      name: 'a thumbnail in H.264 runs in software and does not end H.264 for the session',
+      expected: 'video/H264, powerEfficientEncoder false, ends H.264 false',
+      actual: `${thumbnail.mimeType}, ${thumbnail.impl}, powerEfficientEncoder ${thumbnail.powerEfficient}, ends H.264 ${thumbnail.endsH264}`,
+      pass: thumbnail.mimeType === 'video/H264' && thumbnail.powerEfficient === false && !thumbnail.endsH264,
     });
     pc1.close();
   }
