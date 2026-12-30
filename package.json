@@ -20,6 +20,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "probe:webrtc": "node scripts/webrtc-probe/run.mjs",
+    "bench:encoder": "node scripts/encoder-bench/run.mjs",
     "snapshot:styles": "node scripts/style-snapshot.mjs"
   },
   "devDependencies": {

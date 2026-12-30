@@ -32,6 +32,7 @@ npm run typecheck      # type-check all workspaces
 npm test               # vitest in apps/desktop, packages/shared, apps/signaling, apps/report-worker
 node scripts/smoke-test.mjs   # signaling protocol test; start a fresh server first
 npm run probe:webrtc   # measures real WebRTC encoding (~2.5 min; -- --quick for ~1 min)
+npm run bench:encoder  # what a share costs the sharer, per hardware encoder (~2.5 min; -- --quick for 1 round)
 ```
 
 ## Repo layout (npm workspaces)

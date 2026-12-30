@@ -84,7 +84,7 @@ npm install     # installs all workspaces and enables the pre-commit hook
 npm run dev     # signaling server (ws://localhost:8080) + desktop app together
 ```
 
-`npm run dev` frees port 8080 first. Other scripts: `npm run dev:desktop`, `npm run dev:signaling`, `npm run build`, `npm run typecheck`, `npm test`, `npm run probe:webrtc`.
+`npm run dev` frees port 8080 first. Other scripts: `npm run dev:desktop`, `npm run dev:signaling`, `npm run build`, `npm run typecheck`, `npm test`, `npm run probe:webrtc`, `npm run bench:encoder`.
 
 To run a second dev instance against the same server (for a two-person test on one PC), start it with `CHICKADEE_INSTANCE=1`, which gives it its own settings folder (`%TEMP%/chickadee-dev-1`).
 
@@ -182,6 +182,7 @@ A Space hosted on your own PC needs no TURN: the app asks your router to forward
 - **Pre-commit hook**: `npm install` enables `.githooks/pre-commit`, which runs `npm run typecheck` and `npm test` and refuses a commit while the tree has unstaged or untracked changes.
 - **Signaling smoke test**: `node scripts/smoke-test.mjs` exercises the live protocol end-to-end against `ws://localhost:8080`. Start the server first, and use a **freshly started** one: the moderation, governance, identity and Space-name phases fail on state left over from an earlier run.
 - **WebRTC probe**: `npm run probe:webrtc` measures what Chromium actually does with the encoding settings (~2.5 min; `-- --quick` for ~1 min).
+- **Encoder bench**: `npm run bench:encoder` measures what sharing a window costs the sharer in CPU, GPU, memory and power (Windows, ~2.5 min; `-- --quick` for one round).
 - **Manual media check**: WebRTC audio and video can't be verified headlessly. Run two app instances in the same room (see `CHICKADEE_INSTANCE` above), with headphones so speakers don't feed back into microphones.
 
 ## Licence

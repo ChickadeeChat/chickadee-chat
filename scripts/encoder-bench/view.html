@@ -1,0 +1,47 @@
+<!doctype html>
+<meta charset="utf-8" />
+<body>
+  <script>
+    let ws;
+    let links = [];
+
+    async function start(port) {
+      ws = new WebSocket(`ws://127.0.0.1:${port}/view`);
+      await new Promise((r) => (ws.onopen = r));
+      ws.onmessage = async (e) => {
+        const { id, sdp } = JSON.parse(e.data);
+        const pc = new RTCPeerConnection();
+        const video = document.createElement('video');
+        video.muted = video.autoplay = true;
+        document.body.append(video);
+        links.push({ pc, video });
+        pc.ontrack = (t) => (video.srcObject = new MediaStream([t.track]));
+        await pc.setRemoteDescription({ type: 'offer', sdp });
+        await pc.setLocalDescription();
+        if (pc.iceGatheringState !== 'complete') {
+          await new Promise((r) => (pc.onicegatheringstatechange = () => pc.iceGatheringState === 'complete' && r()));
+        }
+        ws.send(JSON.stringify({ id, sdp: pc.localDescription.sdp }));
+      };
+    }
+
+    function reset() {
+      for (const { pc, video } of links) {
+        pc.close();
+        video.remove();
+      }
+      links = [];
+    }
+
+    const stats = () =>
+      Promise.all(
+        links.map(async ({ pc }) => {
+          let o;
+          (await pc.getStats()).forEach((r) => {
+            if (r.type === 'inbound-rtp') o = r;
+          });
+          return { t: o.timestamp, frames: o.framesDecoded, freezes: o.freezeCount };
+        }),
+      );
+  </script>
+</body>

@@ -25,6 +25,7 @@ paths:
   - "apps/desktop/src/main/screenShare*.ts"
   - "packages/process-loopback/**"
   - "scripts/webrtc-probe/**"
+  - "scripts/encoder-bench/**"
 ---
 
 Before editing here, read [docs/agents/media.md](../../docs/agents/media.md): it holds this area's invariants and the reasons behind them.
