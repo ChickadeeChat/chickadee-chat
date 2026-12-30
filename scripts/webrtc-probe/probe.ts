@@ -488,7 +488,7 @@ async function micLineChecks(ctx: AudioContext, checks: Check[]): Promise<void> 
     if (theirOfferWaits) await them.setLocalDescription(await them.createOffer());
     link = createPeerLink({
       peerId: 'them',
-      polite: true,
+      polite: () => true,
       outbound: { mic: null, camera: null, screen },
       iceServers: [],
       send,
